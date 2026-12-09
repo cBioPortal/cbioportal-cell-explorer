@@ -1,5 +1,7 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { StrictMode } from 'react'
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
+import { openDatasetStores } from './openDatasetStores'
 import StrataTab from './tabs/StrataTab'
 import type { AdminDataset, AdminDatasource } from './types'
 
@@ -53,5 +55,33 @@ describe('StrataTab', () => {
     await waitFor(() => expect(screen.getByText(/credential mint failed/)).toBeTruthy())
     expect(screen.getByText('42')).toBeTruthy()
     expect(screen.queryByRole('button', { name: 'Load group sizes' })).toBeNull()
+  })
+
+  const mockStores = () => ({
+    strata: {
+      readStrataCounts: vi.fn().mockResolvedValue({ axes: ['a'], stratumKeys: [['B'], ['T']], nCells: new Int32Array([50, 3]) }),
+    },
+    adata: {},
+  })
+  const strataSummary = { schema_version: '1.0', atomic: { axes: ['a'], n_strata: 2 }, coarse: [] }
+
+  it('completes a panel action under StrictMode', async () => {
+    vi.mocked(openDatasetStores).mockResolvedValueOnce(mockStores() as never)
+    render(<StrictMode><StrataTab dataset={ds(strataSummary)} datasource={datasource} /></StrictMode>)
+    fireEvent.click(screen.getByRole('button', { name: 'Load group sizes' }))
+    await waitFor(() => expect(screen.getByText('B')).toBeTruthy())
+    expect(screen.getByText('T')).toBeTruthy()
+  })
+
+  it('retries after a failed open', async () => {
+    vi.mocked(openDatasetStores)
+      .mockRejectedValueOnce(new Error('credential mint failed'))
+      .mockResolvedValueOnce(mockStores() as never)
+    render(<StrataTab dataset={ds(strataSummary)} datasource={datasource} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Load group sizes' }))
+    await waitFor(() => expect(screen.getByText(/credential mint failed/)).toBeTruthy())
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Load group sizes' }))
+    await waitFor(() => expect(screen.getByText('B')).toBeTruthy())
   })
 })

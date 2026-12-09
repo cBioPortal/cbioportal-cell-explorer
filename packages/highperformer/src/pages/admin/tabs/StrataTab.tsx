@@ -42,13 +42,18 @@ export default function StrataTab({ dataset, datasource }: Props) {
   const [geneBusy, setGeneBusy] = useState(false)
 
   useEffect(() => {
-    const ctrl = abortRef.current
+    const ctrl = new AbortController()
+    abortRef.current = ctrl
     return () => ctrl.abort()
   }, [])
 
   const getStores = (): Promise<DatasetStores> => {
     if (!storesRef.current) {
-      storesRef.current = openDatasetStores(dataset.slug, dataset, datasource)
+      const p = openDatasetStores(dataset.slug, dataset, datasource)
+      storesRef.current = p
+      p.catch(() => {
+        if (storesRef.current === p) storesRef.current = null
+      })
     }
     return storesRef.current
   }
@@ -69,12 +74,12 @@ export default function StrataTab({ dataset, datasource }: Props) {
     }
     try {
       const c = await stores.strata.readStrataCounts(sizeTable, abortRef.current.signal)
-      if (abortRef.current.signal.aborted) return
+      if (abortRef.current.signal.aborted) { setSizeBusy(false); return }
       setSizeRows(c.stratumKeys.map((k, i) => ({ key: String(i), label: k.join(' · '), nCells: c.nCells[i] })))
     } catch (e) {
       if (!abortRef.current.signal.aborted) setSizeError(message(e))
     }
-    if (!abortRef.current.signal.aborted) setSizeBusy(false)
+    setSizeBusy(false)
   }
 
   const lookupGene = async () => {
@@ -98,13 +103,13 @@ export default function StrataTab({ dataset, datasource }: Props) {
         setGeneError(`Gene ${label} not found`)
       } else {
         const atomic = await stores.strata.readAtomicGenes([idx], abortRef.current.signal)
-        if (abortRef.current.signal.aborted) return
+        if (abortRef.current.signal.aborted) { setGeneBusy(false); return }
         setGeneRows(rollUp(atomic, table.axes))
       }
     } catch (e) {
       if (!abortRef.current.signal.aborted) setGeneError(message(e))
     }
-    if (!abortRef.current.signal.aborted) setGeneBusy(false)
+    setGeneBusy(false)
   }
 
   const tableOptions = tables.map((t) => ({ value: t.name, label: t.name }))
@@ -136,7 +141,13 @@ export default function StrataTab({ dataset, datasource }: Props) {
   let panels = null
   if (tables.length > 0) {
     panels = openError ? (
-      <Alert type="error" showIcon message="Could not open dataset" description={openError} />
+      <Alert
+        type="error"
+        showIcon
+        message="Could not open dataset"
+        description={openError}
+        action={<Button size="small" onClick={() => { storesRef.current = null; setOpenError(null) }}>Retry</Button>}
+      />
     ) : (
       <>
         <h3>Group sizes</h3>
