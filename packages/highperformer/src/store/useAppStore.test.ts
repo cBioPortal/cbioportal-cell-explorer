@@ -33,7 +33,7 @@ vi.mock('../api', () => ({
   api: { GET: mockGET, POST: mockPOST },
 }))
 
-const { default: useAppStore, getColorBuildVersion, resetColorBuildVersion, resetSelectionVersion, DEFAULT_OPACITY } = await import('./useAppStore')
+const { default: useAppStore, selectIsAdmin, getColorBuildVersion, resetColorBuildVersion, resetSelectionVersion, DEFAULT_OPACITY } = await import('./useAppStore')
 
 describe('useAppStore', () => {
   beforeEach(() => {
@@ -1579,4 +1579,20 @@ describe('useAppStore', () => {
       expect(useAppStore.getState().categoryLabelsObsColumn).toBe("leiden");
     });
   });
+})
+
+describe('selectIsAdmin', () => {
+  const stateWith = (user: unknown) => ({ ...useAppStore.getState(), user }) as any
+
+  it('is false when signed out', () => {
+    expect(selectIsAdmin(stateWith(null))).toBe(false)
+  })
+
+  it('is false for a viewer', () => {
+    expect(selectIsAdmin(stateWith({ roles: ['viewer'] }))).toBe(false)
+  })
+
+  it('is true for an admin', () => {
+    expect(selectIsAdmin(stateWith({ roles: ['admin'] }))).toBe(true)
+  })
 })

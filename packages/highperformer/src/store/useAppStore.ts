@@ -353,6 +353,7 @@ const GROUP_COLORS: [number, number, number][] = [
   [175, 82, 222],  // purple — expression filter
 ]
 
+export const selectIsAdmin = (s: AppState) => !!s.user?.roles?.includes('admin')
 export const CUSTOM_GROUP_ID = 4
 export const EXPRESSION_GROUP_ID = 5
 
