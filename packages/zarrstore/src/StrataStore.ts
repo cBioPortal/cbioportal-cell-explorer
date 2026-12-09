@@ -192,6 +192,37 @@ export class StrataStore {
     ) as Promise<CoarseStrataTable>;
   }
 
+  /**
+   * Read only stratum keys and per-group cell counts (no expression arrays).
+   * `table` is "atomic" or a coarse slug.
+   */
+  async readStrataCounts(
+    table: "atomic" | string,
+    signal?: AbortSignal,
+  ): Promise<{ axes: string[]; stratumKeys: string[][]; nCells: Int32Array }> {
+    let axes: string[];
+    let groupPath: string;
+    if (table === "atomic") {
+      if (!this.#atomicAxes) throw new Error("no atomic table in this dataset");
+      axes = [...this.#atomicAxes];
+      groupPath = "uns/strata/atomic";
+    } else {
+      axes = this.coarseAxes(table);
+      groupPath = `uns/strata/coarse_${table}`;
+    }
+    const cacheKey = `counts:${table}`;
+    if (signal && this.#cache.has(cacheKey) && !this.#settled.has(cacheKey)) {
+      this.#cache.delete(cacheKey);
+    }
+    return this.#cached(cacheKey, async () => {
+      const [stratumKeys, nCells] = await Promise.all([
+        this.#readStringMatrix(`${groupPath}/stratum_keys`, signal),
+        this.#readInt32(`${groupPath}/n_cells`, signal),
+      ]);
+      return { axes, stratumKeys, nCells };
+    });
+  }
+
   async #fetchCoarse(slug: string, signal?: AbortSignal): Promise<CoarseStrataTable> {
     const groupPath = `uns/strata/coarse_${slug}`;
     const [sumX, sumXX, nnz, nCells, stratumKeys] = await Promise.all([
