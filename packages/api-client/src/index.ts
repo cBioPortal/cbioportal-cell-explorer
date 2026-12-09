@@ -17,6 +17,8 @@ export interface paths {
          *
          *     ``next`` is the page to return to after login (a path on this site, e.g.
          *     ``/view?dataset=spectrum``). It is kept in a cookie for the round trip.
+         *     After a sign-out the provider is asked to show its account chooser, so the
+         *     user can pick a different account instead of being signed straight back in.
          */
         get: operations["login_api_auth_login_get"];
         put?: never;
@@ -102,7 +104,10 @@ export interface paths {
         put?: never;
         /**
          * Logout
-         * @description Clear auth cookies.
+         * @description Sign out: end the provider session, clear auth cookies, mark the browser.
+         *
+         *     Ending the provider's SSO session is best effort — if it fails the user is
+         *     still signed out here. The marker makes the next login ask for an account.
          */
         post: operations["logout_api_auth_logout_post"];
         delete?: never;
@@ -208,6 +213,26 @@ export interface paths {
          *     rather than a silence nobody notices.
          */
         get: operations["list_unmapped_columns_api_admin_facets_unmapped_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/facets/definitions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Facet Definitions
+         * @description Canonical facet definitions, in sidebar order.
+         */
+        get: operations["list_facet_definitions_api_admin_facets_definitions_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -327,6 +352,64 @@ export interface paths {
         post?: never;
         /** Delete Collection */
         delete: operations["delete_collection_api_admin_collections__slug__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/mcp-resources": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Mcp Resources */
+        get: operations["list_mcp_resources_api_admin_mcp_resources_get"];
+        put?: never;
+        /**
+         * Create Mcp Resource
+         * @description Register an MCP server. The key is returned here once and never again.
+         */
+        post: operations["create_mcp_resource_api_admin_mcp_resources_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/mcp-resources/{resource_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Revoke Mcp Resource */
+        delete: operations["revoke_mcp_resource_api_admin_mcp_resources__resource_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/oauth/grants/{user_sub}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Revoke User Grants
+         * @description End all of a user's MCP connections; their tokens stop working at once.
+         */
+        delete: operations["revoke_user_grants_api_admin_oauth_grants__user_sub__delete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -622,6 +705,20 @@ export interface components {
             can_chat: boolean;
             /** Reason */
             reason?: string | null;
+            /**
+             * Anonymous
+             * @default false
+             */
+            anonymous: boolean;
+        };
+        /** CoarseStrataTableSummary */
+        CoarseStrataTableSummary: {
+            /** Axes */
+            axes: string[];
+            /** N Strata */
+            n_strata: number;
+            /** Slug */
+            slug: string;
         };
         /** CollectionAdminListResponse */
         CollectionAdminListResponse: {
@@ -814,6 +911,10 @@ export interface components {
             } | null;
             /** Chat Enabled */
             chat_enabled: boolean;
+            /** Anonymous Chat */
+            anonymous_chat: boolean;
+            /** Mcp Enabled */
+            mcp_enabled: boolean;
             metadata?: components["schemas"]["DatasetMetadataAdminResponse"] | null;
         };
         /** DatasetCollectionRef */
@@ -870,6 +971,16 @@ export interface components {
              * @default false
              */
             chat_enabled: boolean;
+            /**
+             * Anonymous Chat
+             * @default false
+             */
+            anonymous_chat: boolean;
+            /**
+             * Mcp Enabled
+             * @default false
+             */
+            mcp_enabled: boolean;
         };
         /** DatasetListResponse */
         DatasetListResponse: {
@@ -901,6 +1012,7 @@ export interface components {
             x_dtype: string | null;
             /** X Encoding */
             x_encoding: string | null;
+            strata?: components["schemas"]["StrataSummary"] | null;
             /** Fetched At */
             fetched_at: string | null;
             /**
@@ -987,6 +1099,10 @@ export interface components {
             } | null;
             /** Chat Enabled */
             chat_enabled?: boolean | null;
+            /** Anonymous Chat */
+            anonymous_chat?: boolean | null;
+            /** Mcp Enabled */
+            mcp_enabled?: boolean | null;
             /** Collection Id */
             collection_id?: string | null;
         };
@@ -1038,6 +1154,22 @@ export interface components {
             /** Credential Ref */
             credential_ref?: string | null;
         };
+        /** FacetDefinitionListResponse */
+        FacetDefinitionListResponse: {
+            /** Facets */
+            facets: components["schemas"]["FacetDefinitionResponse"][];
+        };
+        /** FacetDefinitionResponse */
+        FacetDefinitionResponse: {
+            /** Key */
+            key: string;
+            /** Label */
+            label: string;
+            /** Order */
+            order: number;
+            /** Columns */
+            columns: string[];
+        };
         /** FeedbackRequest */
         FeedbackRequest: {
             /**
@@ -1063,6 +1195,11 @@ export interface components {
              */
             updated_at: string;
         };
+        /** GrantsRevokedResponse */
+        GrantsRevokedResponse: {
+            /** Revoked */
+            revoked: number;
+        };
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
@@ -1085,6 +1222,45 @@ export interface components {
             /** Access Contact */
             access_contact: string | null;
             brand: components["schemas"]["BrandInfo"] | null;
+        };
+        /** McpResourceCreate */
+        McpResourceCreate: {
+            /** Url */
+            url: string;
+            /** Name */
+            name: string;
+        };
+        /** McpResourceCreated */
+        McpResourceCreated: {
+            /** Id */
+            id: string;
+            /** Url */
+            url: string;
+            /** Name */
+            name: string;
+            /** Key */
+            key: string;
+        };
+        /** McpResourceListResponse */
+        McpResourceListResponse: {
+            /** Mcp Resources */
+            mcp_resources: components["schemas"]["McpResourceResponse"][];
+        };
+        /** McpResourceResponse */
+        McpResourceResponse: {
+            /** Id */
+            id: string;
+            /** Url */
+            url: string;
+            /** Name */
+            name: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Revoked At */
+            revoked_at: string | null;
         };
         /**
          * ObsColumnInfo
@@ -1127,6 +1303,21 @@ export interface components {
             status: string;
             /** Error */
             error?: string | null;
+        };
+        /** StrataSummary */
+        StrataSummary: {
+            /** Schema Version */
+            schema_version: string | null;
+            atomic: components["schemas"]["StrataTableSummary"] | null;
+            /** Coarse */
+            coarse: components["schemas"]["CoarseStrataTableSummary"][];
+        };
+        /** StrataTableSummary */
+        StrataTableSummary: {
+            /** Axes */
+            axes: string[];
+            /** N Strata */
+            n_strata: number;
         };
         /** ThreadDetailResponse */
         ThreadDetailResponse: {
@@ -1237,6 +1428,11 @@ export interface components {
              * @default []
              */
             roles: string[];
+            /**
+             * Via Mcp
+             * @default false
+             */
+            via_mcp: boolean;
         };
         /** ValidationError */
         ValidationError: {
@@ -1542,6 +1738,26 @@ export interface operations {
             };
         };
     };
+    list_facet_definitions_api_admin_facets_definitions_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FacetDefinitionListResponse"];
+                };
+            };
+        };
+    };
     list_datasets_admin_api_admin_datasets_get: {
         parameters: {
             query?: never;
@@ -1828,6 +2044,119 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_mcp_resources_api_admin_mcp_resources_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["McpResourceListResponse"];
+                };
+            };
+        };
+    };
+    create_mcp_resource_api_admin_mcp_resources_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["McpResourceCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["McpResourceCreated"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    revoke_mcp_resource_api_admin_mcp_resources__resource_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                resource_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    revoke_user_grants_api_admin_oauth_grants__user_sub__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                user_sub: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GrantsRevokedResponse"];
+                };
             };
             /** @description Validation Error */
             422: {
