@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react'
+import { lazy, Suspense, useEffect, useRef } from 'react'
 import { Layout } from 'antd'
 import { BrowserRouter, Routes, Route } from 'react-router-dom'
 import { ProfilePage } from '@cbioportal-cell-explorer/profiler'
@@ -15,6 +15,8 @@ import { useBrand } from './hooks/useBrand'
 import { applyBrandColors } from './brand/applyBrandColors'
 
 const { Content } = Layout
+
+const AdminRoutes = lazy(() => import('./pages/admin/AdminRoutes'))
 
 /**
  * Analytics has to live inside the router — it reports on route changes, and
@@ -87,6 +89,7 @@ function App() {
         <Route path="/" element={<LandingTheme><Home /></LandingTheme>} />
         {/* Like Home, Collection owns its own full-bleed layout. */}
         <Route path="/collections/:slug" element={<LandingTheme><Collection /></LandingTheme>} />
+        <Route path="/admin/*" element={<Suspense fallback={null}><AdminRoutes /></Suspense>} />
         <Route path="/view" element={<View />} />
         {ENABLE_ZARR_VIEW && (
           <Route path="/zarr_view" element={<ZarrView />} />
