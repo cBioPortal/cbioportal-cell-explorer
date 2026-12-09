@@ -2,6 +2,7 @@ import { Tabs } from 'antd'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 import ConfigTab from './tabs/ConfigTab'
 import InfoTab from './tabs/InfoTab'
+import StrataTab from './tabs/StrataTab'
 import TagsTab from './tabs/TagsTab'
 import { useAdminContext } from './useAdminData'
 
@@ -25,12 +26,13 @@ export default function AdminDataset() {
   const requested = params.get('tab') ?? 'info'
   const active = TAB_KEYS.includes(requested) ? requested : 'info'
 
-  // Task 12 replaces the strata placeholder.
+  const datasource = datasources.find((d) => d.id === dataset.datasource_id)
+
   const items = [
     { key: 'info', label: 'Info', children: <InfoTab dataset={dataset} collections={collections} datasources={datasources} /> },
     { key: 'config', label: 'Config', children: <ConfigTab dataset={dataset} /> },
     { key: 'tags', label: 'Tags', children: <TagsTab dataset={dataset} /> },
-    { key: 'strata', label: 'Strata', children: <div>Strata</div> },
+    { key: 'strata', label: 'Strata', children: datasource ? <StrataTab dataset={dataset} datasource={datasource} /> : <p>Datasource not found</p> },
   ]
 
   return (
