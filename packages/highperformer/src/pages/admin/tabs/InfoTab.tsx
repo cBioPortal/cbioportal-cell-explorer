@@ -47,7 +47,7 @@ export default function InfoTab({ dataset, collections, datasources }: Props) {
         <Descriptions.Item label="Zarr version">{md?.zarr_version ?? DASH}</Descriptions.Item>
       </Descriptions>
       {harvest.kind === 'error' && (
-        <Alert style={{ marginTop: 12 }} type="error" showIcon message="Harvest failed" description={harvest.error} />
+        <Alert style={{ marginTop: 12 }} type="error" showIcon title="Harvest failed" description={harvest.error} />
       )}
       <p style={{ marginTop: 12 }}>
         <Link to={`/view?dataset=${encodeURIComponent(dataset.slug)}`}>Open in viewer</Link>

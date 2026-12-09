@@ -40,6 +40,7 @@ export default function AdminDataset() {
       <p><Link to="/admin">← Datasets</Link></p>
       <h2>{dataset.name}</h2>
       <Tabs
+        key={dataset.slug}
         activeKey={active}
         onChange={(key) => setParams({ tab: key }, { replace: true })}
         items={items}

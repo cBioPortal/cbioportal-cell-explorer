@@ -39,6 +39,13 @@ describe('AdminGate', () => {
   })
   afterEach(cleanup)
 
+  it('sign-in disabled deployment shows not configured instead of spinning', () => {
+    useAppStore.setState({ authChecked: false, backendProbed: true, backendInfo: { auth_enabled: false } as never })
+    renderAdmin()
+    expect(screen.getByText('Admin is not configured on this deployment')).toBeTruthy()
+    expect(getMock).not.toHaveBeenCalled()
+  })
+
   it('signed out shows the sign-in message and makes no admin calls', () => {
     renderAdmin()
     expect(screen.getByText(/Sign in with an admin account/)).toBeTruthy()

@@ -31,7 +31,7 @@ function ds(strata: unknown): AdminDataset {
 describe('StrataTab', () => {
   it('shows unknown state', () => {
     render(<StrataTab dataset={ds(null)} datasource={datasource} />)
-    expect(screen.getByText('Unknown — run a metadata refresh')).toBeTruthy()
+    expect(screen.getByText('Unknown: not harvested yet, or the strata read failed. Run a metadata refresh, then check the server logs.')).toBeTruthy()
   })
   it('shows none state', () => {
     render(<StrataTab dataset={ds({ schema_version: '1.0', atomic: null, coarse: [] })} datasource={datasource} />)
@@ -83,5 +83,16 @@ describe('StrataTab', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Retry' }))
     fireEvent.click(screen.getByRole('button', { name: 'Load group sizes' }))
     await waitFor(() => expect(screen.getByText('B')).toBeTruthy())
+  })
+
+  it('clears loaded group sizes when the table selection changes', async () => {
+    vi.mocked(openDatasetStores).mockResolvedValueOnce(mockStores() as never)
+    const two = { schema_version: '1.0', atomic: { axes: ['a'], n_strata: 2 }, coarse: [{ slug: 'coarse1', axes: ['a'], n_strata: 1 }] }
+    render(<StrataTab dataset={ds(two)} datasource={datasource} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Load group sizes' }))
+    await waitFor(() => expect(screen.getByText('B')).toBeTruthy())
+    fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Group sizes table' }))
+    fireEvent.click(await screen.findByTitle('coarse1'))
+    await waitFor(() => expect(screen.queryByText('B')).toBeNull())
   })
 })

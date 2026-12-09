@@ -116,7 +116,7 @@ export default function StrataTab({ dataset, datasource }: Props) {
 
   let summary
   if (strata == null) {
-    summary = <p>Unknown — run a metadata refresh</p>
+    summary = <p>Unknown: not harvested yet, or the strata read failed. Run a metadata refresh, then check the server logs.</p>
   } else if (tables.length === 0) {
     summary = <p>This dataset has no strata tables</p>
   } else {
@@ -144,16 +144,16 @@ export default function StrataTab({ dataset, datasource }: Props) {
       <Alert
         type="error"
         showIcon
-        message="Could not open dataset"
+        title="Could not open dataset"
         description={openError}
         action={<Button size="small" onClick={() => { storesRef.current = null; setOpenError(null) }}>Retry</Button>}
       />
     ) : (
       <>
         <h3>Group sizes</h3>
-        <Select style={{ width: 240 }} value={sizeTable} onChange={setSizeTable} options={tableOptions} aria-label="Group sizes table" />{' '}
+        <Select style={{ width: 240 }} value={sizeTable} onChange={(v) => { setSizeTable(v); setSizeRows(null); setSizeError(null) }} options={tableOptions} aria-label="Group sizes table" />{' '}
         <Button onClick={loadSizes} loading={sizeBusy}>Load group sizes</Button>
-        {sizeError && <Alert type="error" message={sizeError} />}
+        {sizeError && <Alert type="error" title={sizeError} />}
         {sizeRows && (
           <Table
             size="small"
@@ -177,7 +177,7 @@ export default function StrataTab({ dataset, datasource }: Props) {
         />{' '}
         <Select style={{ width: 240 }} value={geneTable} onChange={setGeneTable} options={tableOptions} disabled={!hasAtomic} aria-label="Gene lookup table" />{' '}
         <Button onClick={lookupGene} loading={geneBusy} disabled={!hasAtomic}>Look up gene</Button>
-        {geneError && <Alert type="warning" message={geneError} />}
+        {geneError && <Alert type="warning" title={geneError} />}
         {geneRows && (
           <Table
             size="small"
