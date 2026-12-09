@@ -1,0 +1,46 @@
+import { Tabs } from 'antd'
+import { Link, useParams, useSearchParams } from 'react-router-dom'
+import ConfigTab from './tabs/ConfigTab'
+import InfoTab from './tabs/InfoTab'
+import { useAdminContext } from './useAdminData'
+
+const TAB_KEYS = ['info', 'config', 'tags', 'strata']
+
+export default function AdminDataset() {
+  const { slug } = useParams<{ slug: string }>()
+  const { datasets, collections, datasources } = useAdminContext()
+  const [params, setParams] = useSearchParams()
+  const dataset = datasets.find((d) => d.slug === slug)
+
+  if (!dataset) {
+    return (
+      <div>
+        <p>No dataset with slug {slug}</p>
+        <Link to="/admin">Back to datasets</Link>
+      </div>
+    )
+  }
+
+  const requested = params.get('tab') ?? 'info'
+  const active = TAB_KEYS.includes(requested) ? requested : 'info'
+
+  // Tasks 11 and 12 replace the tags and strata placeholders.
+  const items = [
+    { key: 'info', label: 'Info', children: <InfoTab dataset={dataset} collections={collections} datasources={datasources} /> },
+    { key: 'config', label: 'Config', children: <ConfigTab dataset={dataset} /> },
+    { key: 'tags', label: 'Tags', children: <div>Tags</div> },
+    { key: 'strata', label: 'Strata', children: <div>Strata</div> },
+  ]
+
+  return (
+    <div>
+      <p><Link to="/admin">← Datasets</Link></p>
+      <h2>{dataset.name}</h2>
+      <Tabs
+        activeKey={active}
+        onChange={(key) => setParams({ tab: key }, { replace: true })}
+        items={items}
+      />
+    </div>
+  )
+}
