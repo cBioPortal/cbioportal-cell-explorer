@@ -6,7 +6,7 @@ import { signOut, switchAccount } from '../utils/session'
 
 vi.mock('../utils/session', () => ({ signOut: vi.fn(), switchAccount: vi.fn() }))
 
-const jo = { sub: 'u1', name: 'Jo Smith', email: 'jo@example.org', roles: [] }
+const jo = { sub: 'u1', name: 'Jo Smith', email: 'jo@example.org', roles: [], via_mcp: false }
 
 function openMenu() {
   render(<UserAvatar />)
