@@ -4,46 +4,9 @@ import type { AdminDataset, FacetDefinition, ObsColumn } from './types'
 /**
  * Column summaries across datasets. A column is "effective" when the server
  * tagged it as feeding a filter (`facet` set); a "near miss" is an untagged
- * column suggested for a filter; "other/unused" is neither.
+ * column suggested for a filter (a hint only: it feeds nothing until set);
+ * "other/unused" is neither.
  */
-
-export type FacetMatches = Record<string, ObsColumn[]>
-
-/**
- * Thin compatibility export for MappingGrid/TagsTab (rewritten in a later
- * task): the column tagged for each filter, as a zero-or-one-element list.
- */
-export function matchFacets(d: AdminDataset, facets: FacetDefinition[]): FacetMatches | null {
-  const columns = d.metadata?.obs_columns
-  if (!columns) return null
-  const out: FacetMatches = {}
-  for (const f of facets) out[f.key] = columns.filter((c) => c.facet === f.key)
-  return out
-}
-
-export interface Coverage {
-  /** Datasets with a column feeding the filter. */
-  covered: number
-  /** Datasets whose columns are known (harvested at least once). */
-  known: number
-  /** Always 0: the server tags at most one column per filter. */
-  conflicts: number
-}
-
-export function facetCoverage(datasets: AdminDataset[], facets: FacetDefinition[]): Record<string, Coverage> {
-  const out: Record<string, Coverage> = Object.fromEntries(
-    facets.map((f) => [f.key, { covered: 0, known: 0, conflicts: 0 }]),
-  )
-  for (const d of datasets) {
-    const m = matchFacets(d, facets)
-    if (!m) continue
-    for (const f of facets) {
-      out[f.key].known += 1
-      if (m[f.key].length > 0) out[f.key].covered += 1
-    }
-  }
-  return out
-}
 
 export interface ColumnSummary {
   name: string
@@ -53,8 +16,7 @@ export interface ColumnSummary {
 }
 
 export interface NearMiss extends ColumnSummary {
-  /** The filter's canonical column it could stand in for. */
-  target: string
+  /** The filter it is suggested for. */
   facetLabel: string
 }
 
@@ -94,25 +56,23 @@ export function nearMisses(datasets: AdminDataset[], facets: FacetDefinition[]):
   const out: NearMiss[] = []
   for (const s of summaries(datasets, (d, c) => suggested.get(d)!.has(c.name))) {
     const hit = suggested.get(s.datasets[0])!.get(s.name)!
-    out.push({ ...s, target: hit.facet.canonical, facetLabel: hit.facet.label })
+    out.push({ ...s, facetLabel: hit.facet.label })
   }
   return out.sort((a, b) => a.facetLabel.localeCompare(b.facetLabel) || a.name.localeCompare(b.name))
 }
 
-/** Columns neither tagged nor suggested, most common first. */
+/**
+ * Columns neither tagged nor suggested in any dataset, most common first. A
+ * name tagged or suggested anywhere is left out everywhere, so it is not listed
+ * as unused just because one dataset's copy can't feed a filter.
+ */
 export function unusedColumns(datasets: AdminDataset[], facets: FacetDefinition[]): ColumnSummary[] {
-  const suggested = new Map(datasets.map((d) => [d, suggestedIn(d, facets)]))
-  return summaries(datasets, (d, c) => c.facet == null && !suggested.get(d)!.has(c.name))
-}
-
-/** One dataset's suggested (untagged) columns, by the filter they could feed. */
-export function datasetNearMisses(d: AdminDataset, facets: FacetDefinition[]): Record<string, ObsColumn[]> {
-  const out: Record<string, ObsColumn[]> = {}
-  for (const f of facets) {
-    const list = suggestionsFor(d, f).filter((c) => c.facet == null)
-    if (list.length) out[f.key] = list
+  const used = new Set<string>()
+  for (const d of datasets) {
+    for (const c of d.metadata?.obs_columns ?? []) if (c.facet != null) used.add(c.name)
+    for (const name of suggestedIn(d, facets).keys()) used.add(name)
   }
-  return out
+  return summaries(datasets, (_, c) => !used.has(c.name))
 }
 
 /** One dataset's columns that are neither tagged nor suggested. */

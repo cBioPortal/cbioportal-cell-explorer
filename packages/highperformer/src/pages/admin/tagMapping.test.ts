@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { datasetNearMisses, facetCoverage, matchFacets, nearMisses, otherColumns, unusedColumns } from './tagMapping'
+import { nearMisses, otherColumns, unusedColumns } from './tagMapping'
 import type { AdminDataset, FacetDefinition, ObsColumn } from './types'
 
 const facets: FacetDefinition[] = [
@@ -31,35 +31,13 @@ const datasets = [
   dataset('never', null),
 ]
 
-describe('matchFacets', () => {
-  it('lists the tagged column per filter', () => {
-    const m = matchFacets(datasets[0], facets)!
-    expect(m.tissue.map((c) => c.name)).toEqual(['tissue'])
-    expect(m.cell_type.map((c) => c.name)).toEqual(['cell_type'])
-    expect(matchFacets(datasets[1], facets)!.donor).toEqual([])
-  })
-  it('returns null when the columns are unknown', () => {
-    expect(matchFacets(datasets[3], facets)).toBeNull()
-  })
-})
-
-describe('facetCoverage', () => {
-  it('counts datasets with a tagged column among those with known columns', () => {
-    expect(facetCoverage(datasets, facets)).toEqual({
-      tissue: { covered: 3, known: 3, conflicts: 0 },
-      cell_type: { covered: 2, known: 3, conflicts: 0 },
-      donor: { covered: 1, known: 3, conflicts: 0 },
-    })
-  })
-})
-
 describe('nearMisses', () => {
   it('aggregates suggested untagged columns across datasets', () => {
     const misses = nearMisses(datasets, facets)
-    expect(misses.map((m) => [m.name, m.target, m.facetLabel, m.datasets.map((d) => d.slug)])).toEqual([
-      ['author_cell_type', 'cell_type', 'Cell type', ['a']],
-      ['Patient', 'donor_id', 'Donor', ['b']],
-      ['Tissue', 'tissue', 'Tissue', ['a']],
+    expect(misses.map((m) => [m.name, m.facetLabel, m.datasets.map((d) => d.slug)])).toEqual([
+      ['author_cell_type', 'Cell type', ['a']],
+      ['Patient', 'Donor', ['b']],
+      ['Tissue', 'Tissue', ['a']],
     ])
   })
 })
@@ -72,16 +50,12 @@ describe('unusedColumns', () => {
       ['total_counts', 'numeric', 1],
     ])
   })
-})
 
-describe('datasetNearMisses', () => {
-  it('groups one dataset’s suggested columns by filter', () => {
-    expect(datasetNearMisses(datasets[0], facets)).toEqual({
-      tissue: [col('Tissue')],
-      cell_type: [col('author_cell_type')],
-    })
-    expect(datasetNearMisses(datasets[1], facets)).toEqual({ donor: [col('Patient')] })
-    expect(datasetNearMisses(datasets[2], facets)).toEqual({})
+  it('skips a name tagged or suggested in any dataset, even where it is neither', () => {
+    // In d, `Tissue` is numeric (not suggested) and `organ` has no values (not
+    // suggested); elsewhere one is suggested and the other tagged.
+    const d = dataset('d', [col('Tissue', null, 'numeric'), { ...col('organ'), values: null }, col('leiden')])
+    expect(unusedColumns([...datasets, d], facets).map((c) => c.name)).toEqual(['leiden', 'total_counts'])
   })
 })
 
