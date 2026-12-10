@@ -36,6 +36,7 @@ function dataset(overrides: Partial<DatasetT>): DatasetT {
     chat_enabled: true,
     anonymous_chat: false,
     mcp_enabled: false,
+    facet_columns: {},
     metadata: null,
     ...overrides,
   }

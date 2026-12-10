@@ -51,7 +51,7 @@ function ColumnValues({ column }: { column: ObsColumn }) {
 function MappingCell({ facet, columns }: { facet: FacetDefinition; columns: ObsColumn[] }) {
   if (columns.length === 0) {
     return (
-      <Tooltip title={`Nothing feeds ${facet.label} (looked for ${facet.columns.join(', ')})`}>
+      <Tooltip title={`Nothing feeds ${facet.label} (looked for ${[facet.canonical, ...facet.suggested].join(', ')})`}>
         <span aria-label={`No column for ${facet.label}`} role="img" style={{ color: WARN }}>—</span>
       </Tooltip>
     )
@@ -160,7 +160,7 @@ export default function MappingGrid({ datasets, collections, facets }: Props) {
       const tip =
         `${c.covered} of ${c.known} harvested datasets have a column for ${f.label}` +
         (c.conflicts ? `; ${c.conflicts} have more than one` : '') +
-        `. Looks for: ${f.columns.join(', ')}.`
+        `. Looks for: ${[f.canonical, ...f.suggested].join(', ')}.`
       return {
         title: (
           <Tooltip title={tip}>

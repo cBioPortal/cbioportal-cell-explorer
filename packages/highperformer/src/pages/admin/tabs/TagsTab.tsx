@@ -86,7 +86,7 @@ export default function TagsTab({ dataset }: { dataset: AdminDataset }) {
                 {first ? (
                   <ColumnLine column={first} />
                 ) : (
-                  <Text type="warning">Nothing feeds this (looked for {f.columns.join(', ')})</Text>
+                  <Text type="warning">Nothing feeds this (looked for {[f.canonical, ...f.suggested].join(', ')})</Text>
                 )}
                 {rest.map((c) => (
                   <ColumnLine key={c.name} column={c} note="also matches" tone="warning" />

@@ -38,6 +38,7 @@ function dataset(overrides: Partial<AdminDataset>): AdminDataset {
     chat_enabled: false,
     anonymous_chat: false,
     mcp_enabled: false,
+    facet_columns: {},
     metadata: metadata(),
     ...overrides,
   }
