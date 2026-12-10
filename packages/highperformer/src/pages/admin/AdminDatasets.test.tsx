@@ -65,6 +65,7 @@ function dataset(overrides: Partial<AdminDataset>): AdminDataset {
 
 const datasets: AdminDataset[] = [
   dataset({ id: '1', name: 'Alpha Atlas', slug: 'alpha', collection_id: 'c1', chat_enabled: true, metadata: metadata() }),
+  dataset({ id: '4', name: 'Coll One — Delta', slug: 'delta', collection_id: 'c1', metadata: metadata({ n_obs: 2000 }) }),
   dataset({ id: '2', name: 'Beta Set', slug: 'beta-slug', is_public: false, required_roles: ['lab'], metadata: null }),
   dataset({
     id: '3',
@@ -74,7 +75,7 @@ const datasets: AdminDataset[] = [
   }),
 ]
 
-function renderPage() {
+function renderPage(url = '/admin') {
   const value: AdminData = {
     status: 'ready',
     datasets,
@@ -83,7 +84,7 @@ function renderPage() {
     facets: [],
   }
   render(
-    <MemoryRouter>
+    <MemoryRouter initialEntries={[url]}>
       <AdminDataContext.Provider value={value}>
         <AdminDatasets />
       </AdminDataContext.Provider>
@@ -91,28 +92,65 @@ function renderPage() {
   )
 }
 
+const rowOf = (text: string) => screen.getByText(text).closest('tr')!
+
 describe('AdminDatasets', () => {
-  it('renders all dataset names', () => {
+  it('summarises the deployment', () => {
     renderPage()
-    for (const n of ['Alpha Atlas', 'Beta Set', 'Gamma Data']) {
-      expect(screen.getByText(n)).toBeTruthy()
-    }
+    expect(screen.getByText('4 datasets · 8K cells · 1 collection')).toBeTruthy()
   })
 
-  it('shows unknown strata and em-dash cells for never-harvested row', () => {
+  it('groups datasets under their collection, with no collection last', () => {
     renderPage()
-    const row = screen.getByText('Beta Set').closest('tr')!
-    expect(within(row).getByText('unknown')).toBeTruthy()
+    const headers = screen.getAllByTestId('group-name').map((el) => el.textContent)
+    expect(headers).toEqual(['Coll One', 'No collection'])
+    expect(within(rowOf('Coll One')).getByText('· 2 datasets')).toBeTruthy()
+    expect(within(rowOf('Coll One')).getByText('7K')).toBeTruthy()
+  })
+
+  it('drops the repeated collection prefix from names', () => {
+    renderPage()
+    expect(screen.getByText('Delta')).toBeTruthy()
+    expect(screen.queryByText('Coll One — Delta')).toBeNull()
+  })
+
+  it('marks a never-harvested private row', () => {
+    renderPage()
+    const row = rowOf('Beta Set')
+    expect(within(row).getByLabelText('Never harvested')).toBeTruthy()
+    expect(within(row).getByLabelText('Private: lab')).toBeTruthy()
     expect(within(row).getAllByText('—').length).toBeGreaterThan(0)
-    expect(within(row).getByText('private')).toBeTruthy()
-    expect(within(row).getByText('lab')).toBeTruthy()
   })
 
-  it('shows error status and formatted count on the error row', () => {
+  it('marks a harvest error and keeps the formatted count', () => {
     renderPage()
-    const row = screen.getByText('Gamma Data').closest('tr')!
-    expect(within(row).getByText('error')).toBeTruthy()
+    const row = rowOf('Gamma Data')
+    expect(within(row).getByLabelText('Harvest error')).toBeTruthy()
     expect(within(row).getByText('1K')).toBeTruthy()
+  })
+
+  it('shows strata and chat on a healthy row', () => {
+    renderPage()
+    const row = rowOf('Alpha Atlas')
+    expect(within(row).getByLabelText('Harvested')).toBeTruthy()
+    expect(within(row).getByLabelText('Strata tables')).toBeTruthy()
+    expect(within(row).getByLabelText('Chat')).toBeTruthy()
+  })
+
+  it('filters to a problem from its chip, and back', () => {
+    renderPage()
+    fireEvent.click(screen.getByText('Harvest errors'))
+    expect(screen.getByText('Gamma Data')).toBeTruthy()
+    expect(screen.queryByText('Alpha Atlas')).toBeNull()
+    expect(screen.queryByText('Coll One')).toBeNull()
+    fireEvent.click(screen.getByText('Harvest errors'))
+    expect(screen.getByText('Alpha Atlas')).toBeTruthy()
+  })
+
+  it('only shows chips for problems that exist', () => {
+    renderPage()
+    expect(screen.getByText('Private')).toBeTruthy()
+    expect(screen.queryByText('No strata')).toBeNull()
   })
 
   it('filters by slug', () => {
@@ -128,6 +166,20 @@ describe('AdminDatasets', () => {
     fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'coll one' } })
     expect(screen.getByText('Alpha Atlas')).toBeTruthy()
     expect(screen.queryByText('Beta Set')).toBeNull()
+  })
+
+  it('starts filtered from ?q= (the dataset page breadcrumb)', () => {
+    renderPage('/admin?q=Coll%20One')
+    expect((screen.getByRole('searchbox') as HTMLInputElement).value).toBe('Coll One')
+    expect(screen.getByText('Alpha Atlas')).toBeTruthy()
+    expect(screen.queryByText('Beta Set')).toBeNull()
+  })
+
+  it('collapses a group from its header', () => {
+    renderPage()
+    fireEvent.click(screen.getByText('Coll One'))
+    expect(screen.queryByText('Alpha Atlas')).toBeNull()
+    expect(screen.getByText('Beta Set')).toBeTruthy()
   })
 
   it('links names to the detail page', () => {
