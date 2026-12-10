@@ -29,9 +29,8 @@ export default function FilterPicker({ dataset, facet }: { dataset: AdminDataset
   const suggested = suggestionsFor(dataset, facet)
   const suggestedNames = new Set(suggested.map((c) => c.name))
   const others = cols.filter((c) => isEligible(c) && !suggestedNames.has(c.name))
-  const autoColumn =
-    cols.find((c) => c.name === facet.canonical && isEligible(c)) ??
-    suggested.find((c) => c.facet == null || c.facet === facet.key)
+  // Auto reads the canonical column only, never a suggestion or near miss.
+  const autoColumn = cols.find((c) => c.name === facet.canonical && isEligible(c))
 
   const save = async (value: string) => {
     const next: Record<string, string | null> = { ...setting }

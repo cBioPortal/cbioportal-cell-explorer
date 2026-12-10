@@ -132,4 +132,17 @@ describe('FilterPicker', () => {
     expect(screen.getByText('Broken')).toBeTruthy()
     expect(screen.getByText('gone')).toBeTruthy()
   })
+
+  it('Auto names the canonical column even when another column is set', async () => {
+    renderPicker(ds({ cell_type: 'author_cell_type' }, [col('cell_type'), col('author_cell_type', 'cell_type')]))
+    open('Cell type')
+    expect(await screen.findByText('currently cell_type')).toBeTruthy()
+  })
+
+  it('Auto never names a suggestion', async () => {
+    renderPicker(ds({}, [col('author_cell_type')]))
+    open('Cell type')
+    expect(await screen.findByText('nothing matches', { selector: '.ant-select-item-option *' })).toBeTruthy()
+    expect(screen.queryByText('currently author_cell_type')).toBeNull()
+  })
 })
