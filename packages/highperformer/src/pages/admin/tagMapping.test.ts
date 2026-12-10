@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { facetCoverage, matchFacets, nearMisses, unusedColumns } from './tagMapping'
+import { datasetNearMisses, facetCoverage, matchFacets, nearMisses, otherColumns, unusedColumns } from './tagMapping'
 import type { AdminDataset, FacetDefinition, ObsColumn } from './types'
 
 const facets: FacetDefinition[] = [
@@ -74,5 +74,20 @@ describe('unusedColumns', () => {
       ['leiden', 'mixed', 3],
       ['total_counts', 'numeric', 1],
     ])
+  })
+})
+
+describe('datasetNearMisses', () => {
+  it('groups one dataset’s near-miss columns by filter', () => {
+    expect(datasetNearMisses(datasets[0], facets)).toEqual({ tissue: [col('Tissue')] })
+    expect(datasetNearMisses(datasets[1], facets)).toEqual({ donor: [col('Patient')] })
+    expect(datasetNearMisses(datasets[2], facets)).toEqual({})
+  })
+})
+
+describe('otherColumns', () => {
+  it('lists a dataset’s columns that neither match nor nearly match a filter', () => {
+    expect(otherColumns(datasets[0], facets).map((c) => c.name)).toEqual(['leiden'])
+    expect(otherColumns(datasets[1], facets).map((c) => c.name)).toEqual(['leiden', 'total_counts'])
   })
 })

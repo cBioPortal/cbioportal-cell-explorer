@@ -1,4 +1,4 @@
-import type { AdminCollection, AdminDataset, FacetDefinition } from './types'
+import type { AdminCollection, AdminDataset } from './types'
 
 type Metadata = AdminDataset['metadata']
 
@@ -11,13 +11,6 @@ export function strataState(md: Metadata): StrataState {
   return 'yes'
 }
 
-export function facetLabelFor(
-  column: string,
-  facets: FacetDefinition[],
-): string | null {
-  const facet = facets.find((f) => f.columns.includes(column))
-  return facet ? facet.label : null
-}
 
 export type HarvestState =
   | { kind: 'unknown' }

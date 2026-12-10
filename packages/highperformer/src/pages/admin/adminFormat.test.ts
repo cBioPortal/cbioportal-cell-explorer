@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
   collectionName,
-  facetLabelFor,
   harvestState,
   parseServerTime,
   relativeTime,
@@ -10,7 +9,6 @@ import {
 import type {
   AdminCollection,
   AdminDataset,
-  FacetDefinition,
 } from './types'
 
 type Metadata = NonNullable<AdminDataset['metadata']>
@@ -77,25 +75,6 @@ describe('strataState', () => {
         }),
       ),
     ).toBe('yes')
-  })
-})
-
-describe('facetLabelFor', () => {
-  const defs: FacetDefinition[] = [
-    { key: 'tissue', label: 'Tissue', order: 1, columns: ['organ', 'tissue'] },
-    { key: 'disease', label: 'Disease', order: 2, columns: ['disease'] },
-  ]
-
-  it('returns the facet label for an exact column match', () => {
-    expect(facetLabelFor('organ', defs)).toBe('Tissue')
-  })
-
-  it('is case-sensitive', () => {
-    expect(facetLabelFor('Organ', defs)).toBeNull()
-  })
-
-  it('returns null when no facet lists the column', () => {
-    expect(facetLabelFor('cell_type', defs)).toBeNull()
   })
 })
 
