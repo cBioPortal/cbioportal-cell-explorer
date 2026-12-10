@@ -3,6 +3,7 @@ import AdminLayout from './AdminLayout'
 import AdminDatasets from './AdminDatasets'
 import AdminDataset from './AdminDataset'
 import AdminTags from './AdminTags'
+import AdminSettings from './AdminSettings'
 
 export default function AdminRoutes() {
   return (
@@ -11,6 +12,7 @@ export default function AdminRoutes() {
         <Route index element={<AdminDatasets />} />
         <Route path="datasets/:slug" element={<AdminDataset />} />
         <Route path="tags" element={<AdminTags />} />
+        <Route path="settings" element={<AdminSettings />} />
       </Route>
     </Routes>
   )
