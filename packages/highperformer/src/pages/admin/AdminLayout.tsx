@@ -1,12 +1,14 @@
-import { Layout } from 'antd'
-import { NavLink, Outlet } from 'react-router-dom'
+import { DatabaseOutlined, TagsOutlined } from '@ant-design/icons'
+import { Outlet } from 'react-router-dom'
+import AppShell, { type AppShellItem } from '../../components/AppShell'
 import useAppStore, { selectIsAdmin } from '../../store/useAppStore'
 import AdminGate from './AdminGate'
 import { AdminDataContext, useAdminData } from './useAdminData'
 
-const { Header, Content } = Layout
-
-const linkStyle = { marginRight: 20 }
+const NAV: AppShellItem[] = [
+  { key: 'datasets', label: 'Datasets', icon: <DatabaseOutlined />, to: '/admin' },
+  { key: 'tags', label: 'Tags', icon: <TagsOutlined />, to: '/admin/tags' },
+]
 
 export default function AdminLayout() {
   const authChecked = useAppStore((s) => s.authChecked)
@@ -15,19 +17,12 @@ export default function AdminLayout() {
   const data = useAdminData(authChecked && isAdmin)
 
   return (
-    <Layout style={{ minHeight: '100vh', background: '#fff' }}>
-      <Header style={{ background: '#fff', borderBottom: '1px solid #eee', padding: '0 24px' }}>
-        <strong style={{ marginRight: 32 }}>Admin</strong>
-        <NavLink to="/admin" end style={linkStyle}>Datasets</NavLink>
-        <NavLink to="/admin/tags" style={linkStyle}>Tags</NavLink>
-      </Header>
-      <Content style={{ padding: 24 }}>
-        <AdminDataContext.Provider value={data}>
-          <AdminGate>
-            <Outlet />
-          </AdminGate>
-        </AdminDataContext.Provider>
-      </Content>
-    </Layout>
+    <AppShell label="Admin" items={NAV}>
+      <AdminDataContext.Provider value={data}>
+        <AdminGate>
+          <Outlet />
+        </AdminGate>
+      </AdminDataContext.Provider>
+    </AppShell>
   )
 }

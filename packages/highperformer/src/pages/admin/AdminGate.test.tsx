@@ -46,6 +46,14 @@ describe('AdminGate', () => {
     expect(getMock).not.toHaveBeenCalled()
   })
 
+  it('renders inside the app shell with admin nav', () => {
+    renderAdmin()
+    expect(screen.getByText('Admin')).toBeTruthy()
+    expect(screen.getByRole('link', { name: /Datasets/ }).getAttribute('href')).toBe('/admin')
+    expect(screen.getByRole('link', { name: /Tags/ }).getAttribute('href')).toBe('/admin/tags')
+    expect(screen.getByRole('link', { name: /Back to Cell Explorer/ }).getAttribute('href')).toBe('/')
+  })
+
   it('signed out shows the sign-in message and makes no admin calls', () => {
     renderAdmin()
     expect(screen.getByText(/Sign in with an admin account/)).toBeTruthy()
