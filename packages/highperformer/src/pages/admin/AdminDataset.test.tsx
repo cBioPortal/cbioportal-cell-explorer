@@ -1,4 +1,4 @@
-import { cleanup, render, screen } from '@testing-library/react'
+import { cleanup, render, screen, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { afterEach, beforeAll, describe, expect, it } from 'vitest'
 import AdminDataset from './AdminDataset'
@@ -60,22 +60,85 @@ function renderAt(url: string, datasets: DatasetT[]) {
   )
 }
 
+type Metadata = NonNullable<DatasetT['metadata']>
+
+function metadata(overrides: Partial<Metadata> = {}): Metadata {
+  return {
+    n_obs: 373000,
+    n_vars: 21000,
+    zarr_version: 3,
+    obsm_keys: ['X_pca', 'X_umap'],
+    obs_columns: [],
+    var_columns: [],
+    layers: [],
+    x_dtype: 'float32',
+    x_encoding: 'dense',
+    strata: { schema_version: '1', atomic: null, coarse: [{ slug: 'a', axes: ['a'], n_strata: 2 }, { slug: 'b', axes: ['b'], n_strata: 3 }] },
+    fetched_at: '2026-12-01T00:00:00',
+    last_attempt_at: '2026-12-01T00:00:00',
+    status: 'ok',
+    error: null,
+    ...overrides,
+  } as Metadata
+}
+
 describe('AdminDataset', () => {
   it('shows not-found for unknown slug', () => {
     renderAt('/admin/datasets/nope', [dataset({})])
     expect(screen.getByText('No dataset with slug nope')).toBeTruthy()
   })
 
-  it('renders Info for a never-harvested dataset with unknown harvest', () => {
-    renderAt('/admin/datasets/alpha', [dataset({})])
-    expect(screen.getAllByText('Alpha Atlas').length).toBeGreaterThan(0)
-    expect(screen.getByText('Coll One')).toBeTruthy()
-    expect(screen.getByText('unknown')).toBeTruthy()
+  it('heads the page with collection, short name and slug', () => {
+    renderAt('/admin/datasets/alpha', [dataset({ name: 'Coll One — All Cells' })])
+    expect(screen.getByRole('link', { name: 'Coll One' })).toBeTruthy()
+    expect(screen.getByRole('heading', { name: 'All Cells' })).toBeTruthy()
+    expect(screen.getAllByText('alpha').length).toBeGreaterThan(0)
   })
 
-  it('shows the full URL as base_url/path', () => {
+  it('summarises size and health in the header', () => {
+    renderAt('/admin/datasets/alpha', [dataset({ metadata: metadata() })])
+    const header = screen.getByTestId('dataset-header')
+    expect(within(header).getByText(/373K cells/)).toBeTruthy()
+    expect(within(header).getByText(/21K genes/)).toBeTruthy()
+    expect(within(header).getByText(/2 strata tables/)).toBeTruthy()
+    expect(within(header).getByLabelText('Harvested')).toBeTruthy()
+  })
+
+  it('marks a private dataset in the header with its roles', () => {
+    renderAt('/admin/datasets/alpha', [dataset({ is_public: false, required_roles: ['lab', 'core'], metadata: metadata() })])
+    const header = screen.getByTestId('dataset-header')
+    expect(within(header).getByLabelText('Private: lab, core')).toBeTruthy()
+    expect(within(header).getByText('Private · lab, core')).toBeTruthy()
+  })
+
+  it('says nothing about access in the header for a public dataset', () => {
+    renderAt('/admin/datasets/alpha', [dataset({ metadata: metadata() })])
+    expect(within(screen.getByTestId('dataset-header')).queryByText(/Private/)).toBeNull()
+  })
+
+  it('says never harvested for a dataset with no metadata', () => {
     renderAt('/admin/datasets/alpha', [dataset({})])
+    expect(within(screen.getByTestId('dataset-header')).getByText(/Never harvested/)).toBeTruthy()
+  })
+
+  it('puts a harvest error in a banner under the header', () => {
+    renderAt('/admin/datasets/alpha', [dataset({ metadata: metadata({ status: 'error', error: 'store unreachable' }) })])
+    expect(screen.getByText('Harvest failed')).toBeTruthy()
+    expect(screen.getByText('store unreachable')).toBeTruthy()
+  })
+
+  it('shows storage with the full URL', () => {
+    renderAt('/admin/datasets/alpha', [dataset({ metadata: metadata() })])
+    expect(screen.getByText('Src Name')).toBeTruthy()
     expect(screen.getByText('https://cdn.example/root/a/b.zarr')).toBeTruthy()
+    expect(screen.getByText('zarr v3 · float32 · dense')).toBeTruthy()
+  })
+
+  it('lists embeddings and private roles', () => {
+    renderAt('/admin/datasets/alpha', [dataset({ is_public: false, required_roles: ['lab'], metadata: metadata() })])
+    expect(screen.getByText('X_pca, X_umap')).toBeTruthy()
+    expect(screen.getByText('Private')).toBeTruthy()
+    expect(screen.getByText('lab')).toBeTruthy()
   })
 
   it('links to the viewer', () => {
@@ -83,14 +146,21 @@ describe('AdminDataset', () => {
     expect(screen.getByText('Open in viewer').closest('a')!.getAttribute('href')).toBe('/view?dataset=alpha')
   })
 
-  it('opens Config with ?tab=config and shows addendum and null default view', () => {
+  it('shows on/off for chat, anonymous chat and MCP on the overview', () => {
+    renderAt('/admin/datasets/alpha', [dataset({ chat_enabled: true, anonymous_chat: false, mcp_enabled: true })])
+    expect(screen.getAllByText('on')).toHaveLength(2)
+    expect(screen.getAllByText('off')).toHaveLength(1)
+  })
+
+  it('opens the overview for old info and config tab links', () => {
     renderAt('/admin/datasets/alpha?tab=config', [dataset({ prompt_addendum: 'Be terse please' })])
     expect(screen.getByText('Be terse please')).toBeTruthy()
     expect(screen.getByText('None (viewer defaults)')).toBeTruthy()
+    expect(screen.getByRole('tab', { name: 'Overview', selected: true })).toBeTruthy()
   })
 
   it('shows default view JSON when set', () => {
-    renderAt('/admin/datasets/alpha?tab=config', [dataset({ default_view: { embedding: 'X_umap', pointSize: 3 } })])
+    renderAt('/admin/datasets/alpha', [dataset({ default_view: { embedding: 'X_umap', pointSize: 3 } })])
     expect(screen.getByText(/"embedding": "X_umap"/)).toBeTruthy()
     expect(screen.getByText('embedding')).toBeTruthy()
   })
