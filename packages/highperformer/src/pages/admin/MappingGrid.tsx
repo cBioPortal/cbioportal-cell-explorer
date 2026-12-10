@@ -3,8 +3,9 @@ import { Link } from 'react-router-dom'
 import { Checkbox, Input, Popover, Space, Table, Tag, Tooltip, Typography } from 'antd'
 import type { ColumnsType } from 'antd/es/table'
 import { displayName, groupDatasets, type DatasetGroup } from './datasetGroups'
-import { WARN, plural } from './statusIcons'
-import { facetCoverage, matchFacets, type FacetMatches } from './tagMapping'
+import FilterPicker from './FilterPicker'
+import { filterCoverage, filterState, needsAttention, type FilterCoverage, type FilterState } from './filterMapping'
+import { DANGER, WARN, plural } from './statusIcons'
 import type { AdminCollection, AdminDataset, FacetDefinition, ObsColumn } from './types'
 
 const { Text } = Typography
@@ -13,11 +14,7 @@ const VALUE_PREVIEW = 40
 
 type Row =
   | { key: string; kind: 'group'; group: DatasetGroup; children: Row[] }
-  | { key: string; kind: 'dataset'; dataset: AdminDataset; collection: string | null; matches: FacetMatches | null }
-
-function hasGapOrConflict(m: FacetMatches | null): boolean {
-  return m != null && Object.values(m).some((cols) => cols.length !== 1)
-}
+  | { key: string; kind: 'dataset'; dataset: AdminDataset; collection: string | null }
 
 function ColumnValues({ column }: { column: ObsColumn }) {
   const values = column.values ?? []
@@ -48,41 +45,85 @@ function ColumnValues({ column }: { column: ObsColumn }) {
   )
 }
 
-function MappingCell({ facet, columns }: { facet: FacetDefinition; columns: ObsColumn[] }) {
-  if (columns.length === 0) {
-    return (
-      <Tooltip title={`Nothing feeds ${facet.label} (looked for ${[facet.canonical, ...facet.suggested].join(', ')})`}>
-        <span aria-label={`No column for ${facet.label}`} role="img" style={{ color: WARN }}>—</span>
-      </Tooltip>
-    )
+const MONO = { fontFamily: 'monospace', fontSize: 12 } as const
+const CLIP = { overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' } as const
+const SET_BLUE = '#1677ff'
+
+/** How a cell reads at a glance; the popover holds the detail. */
+function CellFace({ facet, state }: { facet: FacetDefinition; state: FilterState }) {
+  switch (state.kind) {
+    case 'auto':
+      return <Text type="secondary" style={{ ...MONO, ...CLIP }}>{state.column.name}</Text>
+    case 'set':
+      return (
+        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, maxWidth: '100%' }}>
+          <span style={{ ...MONO, ...CLIP, fontWeight: 600, color: SET_BLUE }}>{state.column.name}</span>
+          <Tag color="blue" style={{ marginInlineEnd: 0, fontSize: 10, lineHeight: '14px', paddingInline: 3 }}>set</Tag>
+        </span>
+      )
+    case 'none':
+      return <Text type="secondary" italic>blocked</Text>
+    case 'missing':
+      return (
+        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, maxWidth: '100%' }}>
+          <span aria-label={`No column for ${facet.label}`} role="img" style={{ color: WARN }}>—</span>
+          {state.suggestion && (
+            <Text type="secondary" style={{ ...MONO, ...CLIP }}>💡{state.suggestion.name}</Text>
+          )}
+        </span>
+      )
+    case 'broken':
+      return (
+        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, maxWidth: '100%', color: DANGER }}>
+          <span style={{ ...MONO, ...CLIP }}>{state.name}</span>
+          <span>✕</span>
+        </span>
+      )
+    default:
+      return null
   }
-  const [first, ...others] = columns
+}
+
+function MappingCell({ dataset, facet }: { dataset: AdminDataset; facet: FacetDefinition }) {
+  const state = filterState(dataset, facet)
+  if (state.kind === 'unknown') return null
+  const column = state.kind === 'auto' || state.kind === 'set' ? state.column : null
   const content = (
-    <Space orientation="vertical" size={12}>
-      {columns.map((c) => (
-        <ColumnValues key={c.name} column={c} />
-      ))}
+    <Space orientation="vertical" size={12} style={{ maxWidth: 440 }}>
+      <FilterPicker dataset={dataset} facet={facet} />
+      {column && <ColumnValues column={column} />}
+      <Link to={`/admin/datasets/${dataset.slug}?tab=tags`}>Open dataset →</Link>
     </Space>
   )
   return (
-    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, maxWidth: '100%' }}>
-      <Popover content={content} trigger="click" placement="bottom">
-        <a style={{ fontFamily: 'monospace', fontSize: 12, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-          {first.name}
-        </a>
-      </Popover>
-      {others.length > 0 && (
-        <Tooltip title={`Also matches ${others.map((c) => c.name).join(', ')}`}>
-          <Tag
-            color="warning"
-            aria-label={`Also matches: ${others.map((c) => c.name).join(', ')}`}
-            style={{ marginInlineEnd: 0, fontSize: 11, lineHeight: '16px', paddingInline: 4 }}
-          >
-            +{others.length}
-          </Tag>
-        </Tooltip>
-      )}
-    </span>
+    <Popover content={content} title={facet.label} trigger="click" placement="bottom">
+      <a style={{ display: 'inline-flex', maxWidth: '100%', color: 'inherit' }}>
+        <CellFace facet={facet} state={state} />
+      </a>
+    </Popover>
+  )
+}
+
+/** "75 of 77 · 19 set · 1 broken" (zero counts left out). */
+function coverageNote(c: FilterCoverage): string {
+  const extra = [
+    c.set ? `${c.set} set` : null,
+    c.none ? `${c.none} blocked` : null,
+    c.broken ? `${c.broken} broken` : null,
+  ].filter(Boolean)
+  return [`${c.fed} of ${c.known}`, ...extra].join(' · ')
+}
+
+function coverageTip(c: FilterCoverage, f: FacetDefinition): string {
+  const parts = [
+    c.set ? `${c.set} set by hand` : null,
+    c.none ? `${c.none} blocked` : null,
+    c.broken ? `${c.broken} set to a column that is missing or has no values` : null,
+  ].filter(Boolean)
+  return (
+    `${c.fed} of ${c.known} harvested datasets have a column for ${f.label}` +
+    (parts.length ? `; ${parts.join('; ')}` : '') +
+    `. Auto uses the column named ${f.canonical}.`
   )
 }
 
@@ -94,23 +135,23 @@ interface Props {
 
 export default function MappingGrid({ datasets, collections, facets }: Props) {
   const [query, setQuery] = useState('')
-  const [onlyGaps, setOnlyGaps] = useState(false)
+  const [onlyAttention, setOnlyAttention] = useState(false)
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set())
 
   const ordered = useMemo(() => [...facets].sort((a, b) => a.order - b.order), [facets])
-  const coverage = useMemo(() => facetCoverage(datasets, ordered), [datasets, ordered])
+  const coverage = useMemo(() => filterCoverage(datasets, ordered), [datasets, ordered])
 
   const rows: Row[] = useMemo(() => {
     const groups = groupDatasets(datasets, collections, { query, problem: null })
     return groups
       .map((g): Row => {
         const children: Row[] = g.datasets
-          .map((d) => ({ key: d.id, kind: 'dataset' as const, dataset: d, collection: g.name, matches: matchFacets(d, ordered) }))
-          .filter((r) => !onlyGaps || hasGapOrConflict(r.matches))
+          .filter((d) => !onlyAttention || needsAttention(d, ordered))
+          .map((d) => ({ key: d.id, kind: 'dataset' as const, dataset: d, collection: g.name }))
         return { key: `group:${g.id ?? 'none'}`, kind: 'group', group: g, children }
       })
       .filter((r) => r.kind === 'group' && r.children.length > 0)
-  }, [datasets, collections, ordered, query, onlyGaps])
+  }, [datasets, collections, ordered, query, onlyAttention])
 
   const expandedRowKeys = rows.map((r) => r.key).filter((k) => !collapsed.has(k))
   const toggle = (key: string) =>
@@ -149,25 +190,22 @@ export default function MappingGrid({ datasets, collections, facets }: Props) {
                 {displayName(r.dataset.name, r.collection)}
               </Link>
             </Tooltip>
-            {r.matches == null && <Text type="secondary" style={{ fontSize: 12, whiteSpace: 'nowrap' }}>not harvested</Text>}
+            {r.dataset.metadata?.obs_columns == null && <Text type="secondary" style={{ fontSize: 12, whiteSpace: 'nowrap' }}>not harvested</Text>}
           </span>
         )
       },
     },
     ...ordered.map((f) => {
       const c = coverage[f.key]
-      const note = `${c.covered} of ${c.known}${c.conflicts ? ` · ${c.conflicts} ⚠` : ''}`
-      const tip =
-        `${c.covered} of ${c.known} harvested datasets have a column for ${f.label}` +
-        (c.conflicts ? `; ${c.conflicts} have more than one` : '') +
-        `. Looks for: ${[f.canonical, ...f.suggested].join(', ')}.`
+      // Blocked is a choice, not a gap: only missing or broken datasets warn.
+      const attention = c.fed + c.none < c.known
       return {
         title: (
-          <Tooltip title={tip}>
+          <Tooltip title={coverageTip(c, f)}>
             <div>
               <div>{f.label}</div>
-              <Text type={c.covered < c.known || c.conflicts ? 'warning' : 'secondary'} style={{ fontSize: 11, fontWeight: 400 }}>
-                {note}
+              <Text type={attention ? 'warning' : 'secondary'} style={{ fontSize: 11, fontWeight: 400 }}>
+                {coverageNote(c)}
               </Text>
             </div>
           </Tooltip>
@@ -177,7 +215,7 @@ export default function MappingGrid({ datasets, collections, facets }: Props) {
         ellipsis: true,
         onCell: (r: Row) => (r.kind === 'group' ? { colSpan: 0 } : {}),
         render: (_: unknown, r: Row) =>
-          r.kind === 'dataset' && r.matches ? <MappingCell facet={f} columns={r.matches[f.key]} /> : null,
+          r.kind === 'dataset' ? <MappingCell dataset={r.dataset} facet={f} /> : null,
       }
     }),
   ]
@@ -186,11 +224,11 @@ export default function MappingGrid({ datasets, collections, facets }: Props) {
     <Space orientation="vertical" size="middle" style={{ width: '100%' }}>
       <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
         <Text type="secondary">
-          Which column feeds each filter. Names must match exactly; click a column to see its values.
+          Which column feeds each filter. Click a cell to change it; changes save immediately.
         </Text>
         <Space wrap>
-          <Checkbox checked={onlyGaps} onChange={(e) => setOnlyGaps(e.target.checked)} aria-label="Only gaps and conflicts">
-            Only gaps and conflicts
+          <Checkbox checked={onlyAttention} onChange={(e) => setOnlyAttention(e.target.checked)} aria-label="Only needs attention">
+            Only needs attention
           </Checkbox>
           <Input.Search
             placeholder="Search datasets"

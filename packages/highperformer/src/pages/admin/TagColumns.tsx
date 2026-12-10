@@ -28,7 +28,7 @@ interface Props {
   facets: FacetDefinition[]
 }
 
-/** Column names that feed no filter: the candidates a mapping would choose from. */
+/** Columns that feed no filter: suggested ones first, then the rest. */
 export default function TagColumns({ datasets, facets }: Props) {
   const [query, setQuery] = useState('')
   const [categoricalOnly, setCategoricalOnly] = useState(true)
@@ -44,9 +44,9 @@ export default function TagColumns({ datasets, facets }: Props) {
     <Space orientation="vertical" size="large" style={{ width: '100%' }}>
       {misses.length > 0 && (
         <div>
-          <Title level={5} style={{ marginTop: 0 }}>Near misses</Title>
+          <Title level={5} style={{ marginTop: 0 }}>Suggested columns</Title>
           <Text type="secondary">
-            These differ from a filter column only by case or separators, so they feed nothing today.
+            Their names suggest a filter, but suggestions feed nothing until set on a dataset.
           </Text>
           <Table<NearMiss>
             style={{ marginTop: 8 }}
@@ -57,15 +57,7 @@ export default function TagColumns({ datasets, facets }: Props) {
             expandable={expandable}
             columns={[
               { title: 'Column', key: 'name', render: (_, r) => <Text code>{r.name}</Text> },
-              {
-                title: 'Looks like',
-                key: 'target',
-                render: (_, r) => (
-                  <span>
-                    <Text code>{r.target}</Text> <Text type="secondary">→ {r.facetLabel}</Text>
-                  </span>
-                ),
-              },
+              { title: 'Suggested for', key: 'facet', render: (_, r) => r.facetLabel },
               { title: 'Datasets', key: 'count', width: 100, align: 'right', render: (_, r) => r.datasets.length },
             ]}
           />

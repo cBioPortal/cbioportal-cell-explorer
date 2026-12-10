@@ -1,9 +1,11 @@
 import { useMemo, useState } from 'react'
 import { Card, Checkbox, Input, Space, Table, Tag, Typography } from 'antd'
-import { plural } from '../statusIcons'
-import { datasetNearMisses, matchFacets, otherColumns } from '../tagMapping'
+import FilterPicker from '../FilterPicker'
+import { filterState } from '../filterMapping'
+import { DANGER, plural } from '../statusIcons'
+import { otherColumns } from '../tagMapping'
 import { useAdminContext } from '../useAdminData'
-import type { AdminDataset, ObsColumn } from '../types'
+import type { AdminDataset, FacetDefinition, ObsColumn } from '../types'
 
 const { Text } = Typography
 
@@ -26,15 +28,10 @@ function Values({ values }: { values: string[] | null | undefined }) {
   )
 }
 
-function ColumnLine({ column, note, tone }: { column: ObsColumn; note?: string; tone?: 'warning' }) {
+function ColumnLine({ column }: { column: ObsColumn }) {
   return (
     <div style={{ marginBottom: 6 }}>
       <div style={{ marginBottom: 4 }}>
-        {note && (
-          <Text type={tone} style={{ fontSize: 12, marginRight: 6 }}>
-            {note}
-          </Text>
-        )}
         <Text code>{column.name}</Text>{' '}
         <Text type="secondary" style={{ fontSize: 12 }}>
           {column.dtype}
@@ -46,10 +43,31 @@ function ColumnLine({ column, note, tone }: { column: ObsColumn; note?: string; 
   )
 }
 
+/** What feeds a filter: the effective column's values, or why nothing does. */
+function FilterDetail({ dataset, facet }: { dataset: AdminDataset; facet: FacetDefinition }) {
+  const state = filterState(dataset, facet)
+  switch (state.kind) {
+    case 'auto':
+    case 'set':
+      return <ColumnLine column={state.column} />
+    case 'none':
+      return <Text type="secondary">Blocked: this dataset has no {facet.label} filter.</Text>
+    case 'missing':
+      return <Text type="warning">No column named <Text code>{facet.canonical}</Text>.</Text>
+    case 'broken':
+      return (
+        <Text style={{ color: DANGER }}>
+          Set to <Text code>{state.name}</Text>, which is missing or has no recorded values in the latest harvest.
+        </Text>
+      )
+    default:
+      return null
+  }
+}
+
 /**
  * One dataset's tags: the single-dataset version of a row in the Mapping grid
- * on the Tags page. The Filters list is where a per-dataset mapping would be
- * chosen once filters stop relying on exact column names.
+ * on the Tags page, and the main place to choose which column feeds each filter.
  */
 export default function TagsTab({ dataset }: { dataset: AdminDataset }) {
   const { facets } = useAdminContext()
@@ -57,11 +75,9 @@ export default function TagsTab({ dataset }: { dataset: AdminDataset }) {
   const [categoricalOnly, setCategoricalOnly] = useState(true)
 
   const ordered = useMemo(() => [...facets].sort((a, b) => a.order - b.order), [facets])
-  const matches = useMemo(() => matchFacets(dataset, ordered), [dataset, ordered])
-  const misses = useMemo(() => datasetNearMisses(dataset, ordered), [dataset, ordered])
   const others = useMemo(() => otherColumns(dataset, ordered), [dataset, ordered])
 
-  if (matches == null) return <p>Not harvested yet</p>
+  if (dataset.metadata?.obs_columns == null) return <p>Not harvested yet</p>
 
   const q = query.trim().toLowerCase()
   const shownOthers = others.filter(
@@ -70,34 +86,35 @@ export default function TagsTab({ dataset }: { dataset: AdminDataset }) {
 
   return (
     <Space orientation="vertical" size="middle" style={{ width: '100%' }}>
-      <Card size="small" title="Filters" styles={{ body: { padding: 0 } }}>
-        {ordered.map((f, i) => {
-          const [first, ...rest] = matches[f.key]
-          return (
-            <div
-              key={f.key}
-              data-testid={`filter-${f.label}`}
-              style={{ display: 'flex', flexWrap: 'wrap', gap: 12, padding: '10px 16px', borderTop: i === 0 ? undefined : BORDER }}
-            >
-              <div style={{ width: 140, flexShrink: 0 }}>
-                <Text strong>{f.label}</Text>
-              </div>
-              <div style={{ flex: '1 1 320px', minWidth: 0 }}>
-                {first ? (
-                  <ColumnLine column={first} />
-                ) : (
-                  <Text type="warning">Nothing feeds this (looked for {[f.canonical, ...f.suggested].join(', ')})</Text>
-                )}
-                {rest.map((c) => (
-                  <ColumnLine key={c.name} column={c} note="also matches" tone="warning" />
-                ))}
-                {(misses[f.key] ?? []).map((c) => (
-                  <ColumnLine key={c.name} column={c} note="also present, not matched (differs only by case or separators):" />
-                ))}
-              </div>
+      <Card
+        size="small"
+        title={
+          <span>
+            Filters{' '}
+            <Text type="secondary" style={{ fontSize: 12, fontWeight: 400 }}>
+              Which column feeds each filter. Changes save immediately.
+            </Text>
+          </span>
+        }
+        styles={{ body: { padding: 0 } }}
+      >
+        {ordered.map((f, i) => (
+          <div
+            key={f.key}
+            data-testid={`filter-${f.label}`}
+            style={{ display: 'flex', flexWrap: 'wrap', gap: 12, padding: '10px 16px', borderTop: i === 0 ? undefined : BORDER }}
+          >
+            <div style={{ width: 140, flexShrink: 0, paddingTop: 5 }}>
+              <Text strong>{f.label}</Text>
             </div>
-          )
-        })}
+            <div style={{ flexShrink: 0 }}>
+              <FilterPicker dataset={dataset} facet={f} />
+            </div>
+            <div style={{ flex: '1 1 320px', minWidth: 0, paddingTop: 5 }}>
+              <FilterDetail dataset={dataset} facet={f} />
+            </div>
+          </div>
+        ))}
       </Card>
 
       <Card

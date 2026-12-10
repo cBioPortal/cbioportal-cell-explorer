@@ -7,9 +7,8 @@ import { useAdminContext } from './useAdminData'
 const TAB_KEYS = ['mapping', 'columns']
 
 /**
- * The tags behind the catalogue filters, across all datasets. Organised by
- * dataset because filters are expected to move to a per-dataset mapping; this
- * page is where that mapping would be chosen.
+ * The tags behind the catalogue filters, across all datasets: the Mapping grid
+ * edits each dataset's filter columns, Columns lists what is left over.
  */
 export default function AdminTags() {
   const { datasets, collections, facets } = useAdminContext()

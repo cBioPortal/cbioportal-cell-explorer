@@ -17,19 +17,25 @@ beforeAll(() => {
 afterEach(cleanup)
 
 const facets: FacetDefinition[] = [
-  { key: 'cell_type', label: 'Cell type', order: 2, columns: ['cell_type', 'author_cell_type'] },
-  { key: 'tissue', label: 'Tissue', order: 1, columns: ['tissue'] },
-  { key: 'donor', label: 'Donor', order: 3, columns: ['donor_id', 'patient'] },
+  { key: 'cell_type', label: 'Cell type', order: 2, canonical: 'cell_type', suggested: ['author_cell_type'] },
+  { key: 'assay', label: 'Assay', order: 4, canonical: 'assay', suggested: [] },
+  { key: 'tissue', label: 'Tissue', order: 1, canonical: 'tissue', suggested: ['organ'] },
+  { key: 'disease', label: 'Disease', order: 3, canonical: 'disease', suggested: [] },
 ]
 
-const col = (name: string, dtype: ObsColumn['dtype'], values: string[] | null = null): ObsColumn => ({
-  name, dtype, values, cardinality: values?.length ?? null,
-})
+const col = (
+  name: string,
+  dtype: ObsColumn['dtype'],
+  values: string[] | null = null,
+  facet: string | null = null,
+): ObsColumn => ({ name, dtype, values, cardinality: values?.length ?? null, facet })
 
-function ds(obs_columns: ObsColumn[] | null): AdminDataset {
+function ds(obs_columns: ObsColumn[] | null, facet_columns: Record<string, string | null> = {}): AdminDataset {
   return {
+    id: 'alpha',
     slug: 'alpha',
     name: 'Alpha',
+    facet_columns,
     metadata: obs_columns == null ? null : { obs_columns },
   } as unknown as AdminDataset
 }
@@ -47,48 +53,64 @@ function renderTab(dataset: AdminDataset) {
 
 const filterRow = (label: string) => screen.getByTestId(`filter-${label}`)
 
+// Tissue auto, Cell type set to author_cell_type, Disease blocked, Assay missing.
 const sample = [
   col('n_counts', 'numeric'),
-  col('cell_type', 'categorical', ['a', 'b']),
-  col('author_cell_type', 'categorical', ['AE1']),
-  col('tissue', 'categorical', ['lung']),
+  col('tissue', 'categorical', ['lung'], 'tissue'),
   col('Tissue', 'categorical', ['Lung']),
+  col('cell_type', 'categorical', ['a', 'b']),
+  col('author_cell_type', 'categorical', ['AE1'], 'cell_type'),
   col('ALK_Status', 'categorical', ['MUTATED', 'WT']),
 ]
+const sampleMapping = { cell_type: 'author_cell_type', disease: null }
 
 describe('TagsTab', () => {
-  it('lists filters in order with the column feeding each and its values', () => {
-    renderTab(ds(sample))
+  it('lists the four filters in order, each with a picker', () => {
+    renderTab(ds(sample, sampleMapping))
     const labels = screen.getAllByTestId(/^filter-/).map((el) => el.dataset.testid)
-    expect(labels).toEqual(['filter-Tissue', 'filter-Cell type', 'filter-Donor'])
-    expect(within(filterRow('Tissue')).getByText('tissue')).toBeTruthy()
+    expect(labels).toEqual(['filter-Tissue', 'filter-Cell type', 'filter-Disease', 'filter-Assay'])
+    for (const label of ['Tissue', 'Cell type', 'Disease', 'Assay']) {
+      expect(within(filterRow(label)).getByLabelText(`${label} column`)).toBeTruthy()
+    }
+    expect(screen.getByText('Which column feeds each filter. Changes save immediately.')).toBeTruthy()
+  })
+
+  it('shows the values of the column feeding an auto or set filter', () => {
+    renderTab(ds(sample, sampleMapping))
+    expect(within(filterRow('Tissue')).getByText('tissue', { selector: 'code' })).toBeTruthy()
     expect(within(filterRow('Tissue')).getByText('lung')).toBeTruthy()
+    expect(within(filterRow('Cell type')).getByText('author_cell_type', { selector: 'code' })).toBeTruthy()
+    expect(within(filterRow('Cell type')).getByText('AE1')).toBeTruthy()
   })
 
-  it('names a second matching column and its values', () => {
-    renderTab(ds(sample))
-    const row = filterRow('Cell type')
-    expect(within(row).getByText('also matches')).toBeTruthy()
-    expect(within(row).getByText('author_cell_type')).toBeTruthy()
-    expect(within(row).getByText('AE1')).toBeTruthy()
+  it('says when a filter is blocked', () => {
+    renderTab(ds(sample, sampleMapping))
+    expect(within(filterRow('Disease')).getByText('Blocked: this dataset has no Disease filter.')).toBeTruthy()
   })
 
-  it('points out a near-miss column under its filter', () => {
-    renderTab(ds(sample))
-    const row = filterRow('Tissue')
-    expect(within(row).getByText('Tissue', { selector: 'code' })).toBeTruthy()
-    expect(within(row).getByText(/not matched/)).toBeTruthy()
+  it('says when no column has the canonical name', () => {
+    renderTab(ds(sample, sampleMapping))
+    expect(filterRow('Assay').textContent).toContain('No column named assay.')
   })
 
-  it('says when nothing feeds a filter', () => {
-    renderTab(ds(sample))
-    expect(within(filterRow('Donor')).getByText(/Nothing feeds this/)).toBeTruthy()
+  it('says when the set column is missing', () => {
+    renderTab(ds(sample, { assay: 'gone' }))
+    expect(filterRow('Assay').textContent).toContain(
+      'Set to gone, which is missing or has no recorded values in the latest harvest.',
+    )
+  })
+
+  it('no longer lists near misses under a filter', () => {
+    renderTab(ds(sample, sampleMapping))
+    expect(within(filterRow('Tissue')).queryByText('Tissue', { selector: 'code' })).toBeNull()
+    expect(screen.queryByText(/also matches|not matched/)).toBeNull()
   })
 
   it('lists other columns, categorical by default', () => {
-    renderTab(ds(sample))
+    renderTab(ds(sample, sampleMapping))
     const other = screen.getByTestId('other-columns')
     expect(within(other).getByText('ALK_Status')).toBeTruthy()
+    expect(within(other).getByText('cell_type')).toBeTruthy()
     expect(within(other).queryByText('n_counts')).toBeNull()
     expect(within(other).queryByText('Tissue')).toBeNull()
     fireEvent.click(screen.getByLabelText('Categorical only'))
@@ -96,7 +118,7 @@ describe('TagsTab', () => {
   })
 
   it('searches other columns', () => {
-    renderTab(ds([...sample, col('leiden', 'categorical', ['0'])]))
+    renderTab(ds([...sample, col('leiden', 'categorical', ['0'])], sampleMapping))
     fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'lei' } })
     const other = screen.getByTestId('other-columns')
     expect(within(other).getByText('leiden')).toBeTruthy()
@@ -105,7 +127,7 @@ describe('TagsTab', () => {
 
   it('shows 20 chips and a show-all toggle for long value lists', () => {
     const values = Array.from({ length: 30 }, (_, i) => `v${i}`)
-    renderTab(ds([col('cell_type', 'categorical', values)]))
+    renderTab(ds([col('cell_type', 'categorical', values, 'cell_type')]))
     expect(screen.getAllByText(/^v\d+$/)).toHaveLength(20)
     fireEvent.click(screen.getByText('show all (30)'))
     expect(screen.getAllByText(/^v\d+$/)).toHaveLength(30)
