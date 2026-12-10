@@ -230,7 +230,7 @@ export interface paths {
         };
         /**
          * List Facet Definitions
-         * @description Canonical facet definitions, in sidebar order.
+         * @description The enabled filters, in sidebar order.
          */
         get: operations["list_facet_definitions_api_admin_facets_definitions_get"];
         put?: never;
@@ -415,6 +415,58 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/filters": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Filters */
+        get: operations["list_filters_api_admin_filters_get"];
+        put?: never;
+        /** Add Filter */
+        post: operations["add_filter_api_admin_filters_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/filters/order": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Reorder Filters */
+        put: operations["reorder_filters_api_admin_filters_order_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/filters/{key}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Update Filter */
+        put: operations["update_filter_api_admin_filters__key__put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/health": {
         parameters: {
             query?: never;
@@ -546,6 +598,23 @@ export interface paths {
          * @description Get one collection and the datasets in it the caller can access.
          */
         get: operations["get_collection_api_collections__slug__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/filters": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Public Filters */
+        get: operations["list_public_filters_api_filters_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1204,6 +1273,70 @@ export interface components {
              * Format: date-time
              */
             updated_at: string;
+        };
+        /** FilterAdminResponse */
+        FilterAdminResponse: {
+            /** Key */
+            key: string;
+            /** Label */
+            label: string;
+            /** Order */
+            order: number;
+            /** Canonical */
+            canonical: string;
+            /** Suggested */
+            suggested: string[];
+            /** Enabled */
+            enabled: boolean;
+        };
+        /** FilterCreate */
+        FilterCreate: {
+            /** Key */
+            key: string;
+            /** Label */
+            label: string;
+            /** Canonical */
+            canonical: string;
+            /**
+             * Suggested
+             * @default []
+             */
+            suggested: string[];
+        };
+        /** FilterListAdmin */
+        FilterListAdmin: {
+            /** Filters */
+            filters: components["schemas"]["FilterAdminResponse"][];
+        };
+        /** FilterListPublic */
+        FilterListPublic: {
+            /** Filters */
+            filters: components["schemas"]["FilterPublic"][];
+        };
+        /** FilterOrder */
+        FilterOrder: {
+            /** Keys */
+            keys: string[];
+        };
+        /** FilterPublic */
+        FilterPublic: {
+            /** Key */
+            key: string;
+            /** Label */
+            label: string;
+            /** Order */
+            order: number;
+        };
+        /** FilterUpdate */
+        FilterUpdate: {
+            /** Label */
+            label?: string | null;
+            /** Canonical */
+            canonical?: string | null;
+            /** Suggested */
+            suggested?: string[] | null;
+            /** Enabled */
+            enabled?: boolean | null;
         };
         /** GrantsRevokedResponse */
         GrantsRevokedResponse: {
@@ -2180,6 +2313,127 @@ export interface operations {
             };
         };
     };
+    list_filters_api_admin_filters_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FilterListAdmin"];
+                };
+            };
+        };
+    };
+    add_filter_api_admin_filters_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FilterCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FilterAdminResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reorder_filters_api_admin_filters_order_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FilterOrder"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FilterListAdmin"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_filter_api_admin_filters__key__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FilterUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FilterAdminResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     health_api_health_get: {
         parameters: {
             query?: never;
@@ -2369,6 +2623,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_public_filters_api_filters_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FilterListPublic"];
                 };
             };
         };
