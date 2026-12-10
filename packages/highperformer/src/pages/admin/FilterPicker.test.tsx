@@ -127,6 +127,26 @@ describe('FilterPicker', () => {
     expect(screen.getByRole('combobox', { name: 'Cell type column' }).hasAttribute('disabled')).toBe(true)
   })
 
+  it('offers back to auto when columns are unknown', async () => {
+    save.impl = () => Promise.resolve(ds({}, baseCols))
+    renderPicker({ id: 'i', slug: 'alpha', facet_columns: { tissue: null, cell_type: null }, metadata: null } as unknown as AdminDataset)
+    const button = screen.getByRole('button', { name: /back to auto/ })
+    expect(button.hasAttribute('disabled')).toBe(false)
+    fireEvent.click(button)
+    await waitFor(() => expect(saveFacetColumns).toHaveBeenCalledWith('alpha', { tissue: null }))
+  })
+
+  it('filters options by column name as you type', async () => {
+    renderPicker(ds({}, [...baseCols, col('leiden')]))
+    open('Cell type')
+    expect(await screen.findByText('leiden')).toBeTruthy()
+    const input = screen.getByRole('combobox', { name: 'Cell type column' })
+    expect(input.hasAttribute('readonly')).toBe(false)
+    fireEvent.change(input, { target: { value: 'auth' } })
+    await waitFor(() => expect(screen.queryByText('leiden')).toBeNull())
+    expect(screen.getByText('author_cell_type', { selector: '.ant-select-item-option *' })).toBeTruthy()
+  })
+
   it('displays a broken mapping to a missing column', () => {
     renderPicker(ds({ cell_type: 'gone' }, baseCols))
     expect(screen.getByText('Broken')).toBeTruthy()

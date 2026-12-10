@@ -51,6 +51,7 @@ export default function FilterPicker({ dataset, facet }: { dataset: AdminDataset
     const other = usedBy(dataset, facets, c.name, facet.key)
     return {
       value: c.name,
+      search: c.name,
       disabled: other != null,
       label: (
         <div>
@@ -66,6 +67,7 @@ export default function FilterPicker({ dataset, facet }: { dataset: AdminDataset
   const options = [
     {
       value: AUTO,
+      search: 'Auto',
       label: (
         <div>
           <div>Auto</div>
@@ -79,6 +81,7 @@ export default function FilterPicker({ dataset, facet }: { dataset: AdminDataset
     ...(others.length ? [{ label: 'Other columns', options: others.map(columnOption) }] : []),
     {
       value: NONE,
+      search: 'None',
       label: (
         <div>
           <div>None</div>
@@ -118,6 +121,7 @@ export default function FilterPicker({ dataset, facet }: { dataset: AdminDataset
         options={options}
         labelRender={closedLabel}
         popupMatchSelectWidth={false}
+        showSearch={{ optionFilterProp: 'search' }}
         disabled={!editable || saving}
         loading={saving}
         onChange={(v: string) => void save(v)}
@@ -131,7 +135,8 @@ export default function FilterPicker({ dataset, facet }: { dataset: AdminDataset
           <Button size="small" disabled={saving} onClick={() => void save(suggestion.name)}>Use</Button>
         </span>
       )}
-      {editable && present && (
+      {/* Clearing needs no column facts, so this works before a refresh too. */}
+      {present && (
         <Button type="link" size="small" style={{ padding: 0 }} disabled={saving} onClick={() => void save(AUTO)}>
           ↺ back to auto
         </Button>
