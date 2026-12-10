@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import type { CSSProperties } from 'react'
 import { Button, Select, Space, Typography, message } from 'antd'
 import { canEdit, filterState, isEligible, suggestionsFor, usedBy } from './filterMapping'
 import { saveFacetColumns } from './saveFacetColumns'
@@ -11,14 +11,27 @@ const { Text } = Typography
 const AUTO = '__auto'
 const NONE = '__none'
 
+const LINE: CSSProperties = { overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }
+const POPUP_WIDTH = 360
+
+/** A two-line option; both lines ellipsize and carry the full text as a tooltip. */
+function OptionLabel({ main, sub }: { main: string; sub: string }) {
+  return (
+    <div>
+      <div style={LINE} title={main}>{main}</div>
+      <Text type="secondary" style={{ fontSize: 12, display: 'block', ...LINE }} title={sub}>{sub}</Text>
+    </div>
+  )
+}
+
 const valueNote = (c: ObsColumn) => {
   const n = c.cardinality ?? c.values?.length ?? 0
   return `${plural(n, 'value')} · ${(c.values ?? []).slice(0, 4).join(', ')}`
 }
 
 export default function FilterPicker({ dataset, facet }: { dataset: AdminDataset; facet: FacetDefinition }) {
-  const { facets, replaceDataset } = useAdminContext()
-  const [saving, setSaving] = useState(false)
+  const { facets, replaceDataset, saving: savingSlugs, setSaving } = useAdminContext()
+  const saving = savingSlugs.has(dataset.slug)
   const editable = canEdit(dataset)
   const state = filterState(dataset, facet)
   const setting = dataset.facet_columns ?? {}
@@ -30,20 +43,22 @@ export default function FilterPicker({ dataset, facet }: { dataset: AdminDataset
   const suggestedNames = new Set(suggested.map((c) => c.name))
   const others = cols.filter((c) => isEligible(c) && !suggestedNames.has(c.name))
   // Auto reads the canonical column only, never a suggestion or near miss.
-  const autoColumn = cols.find((c) => c.name === facet.canonical && isEligible(c))
+  const autoColumn = cols.find(
+    (c) => c.name === facet.canonical && isEligible(c) && usedBy(dataset, facets, c.name, facet.key) == null,
+  )
 
   const save = async (value: string) => {
     const next: Record<string, string | null> = { ...setting }
     if (value === AUTO) delete next[facet.key]
     else next[facet.key] = value === NONE ? null : value
-    setSaving(true)
+    setSaving(dataset.slug, true)
     try {
       replaceDataset(await saveFacetColumns(dataset.slug, next))
       message.success('Saved · live for visitors on next page load')
     } catch (e) {
       message.error(e instanceof Error ? e.message : String(e))
     } finally {
-      setSaving(false)
+      setSaving(dataset.slug, false)
     }
   }
 
@@ -53,14 +68,7 @@ export default function FilterPicker({ dataset, facet }: { dataset: AdminDataset
       value: c.name,
       search: c.name,
       disabled: other != null,
-      label: (
-        <div>
-          <div>{c.name}</div>
-          <Text type="secondary" style={{ fontSize: 12 }}>
-            {other ? `used by ${other}` : valueNote(c)}
-          </Text>
-        </div>
-      ),
+      label: <OptionLabel main={c.name} sub={other ? `used by ${other}` : valueNote(c)} />,
     }
   }
 
@@ -68,28 +76,14 @@ export default function FilterPicker({ dataset, facet }: { dataset: AdminDataset
     {
       value: AUTO,
       search: 'Auto',
-      label: (
-        <div>
-          <div>Auto</div>
-          <Text type="secondary" style={{ fontSize: 12 }}>
-            {autoColumn ? `currently ${autoColumn.name}` : 'nothing matches'}
-          </Text>
-        </div>
-      ),
+      label: <OptionLabel main="Auto" sub={autoColumn ? `currently ${autoColumn.name}` : 'nothing matches'} />,
     },
     ...(suggested.length ? [{ label: 'Suggested', options: suggested.map(columnOption) }] : []),
     ...(others.length ? [{ label: 'Other columns', options: others.map(columnOption) }] : []),
     {
       value: NONE,
       search: 'None',
-      label: (
-        <div>
-          <div>None</div>
-          <Text type="secondary" style={{ fontSize: 12 }}>
-            {`block: this dataset gets no ${facet.label} filter`}
-          </Text>
-        </div>
-      ),
+      label: <OptionLabel main="None" sub={`block: this dataset gets no ${facet.label} filter`} />,
     },
   ]
 
@@ -104,7 +98,7 @@ export default function FilterPicker({ dataset, facet }: { dataset: AdminDataset
       case 'broken':
         return <span><span style={{ color: DANGER }}>Broken</span> {state.name}</span>
       case 'missing':
-        return <span style={{ color: WARN }}>nothing matches</span>
+        return <span style={{ color: WARN }}>Choose a column</span>
       default:
         return <Text type="secondary">Unknown</Text>
     }
@@ -120,7 +114,7 @@ export default function FilterPicker({ dataset, facet }: { dataset: AdminDataset
         value={current}
         options={options}
         labelRender={closedLabel}
-        popupMatchSelectWidth={false}
+        popupMatchSelectWidth={POPUP_WIDTH}
         showSearch={{ optionFilterProp: 'search' }}
         disabled={!editable || saving}
         loading={saving}

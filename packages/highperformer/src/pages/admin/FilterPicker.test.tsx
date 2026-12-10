@@ -1,4 +1,5 @@
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { useState } from 'react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import FilterPicker from './FilterPicker'
 import { AdminDataContext, type AdminData } from './useAdminData'
@@ -51,7 +52,7 @@ const baseCols = [
 
 function renderPicker(dataset: AdminDataset, facet = cellType) {
   const replaceDataset = vi.fn()
-  const value = { status: 'ready', datasets: [dataset], collections: [], datasources: [], facets, replaceDataset } as AdminData
+  const value = { status: 'ready', datasets: [dataset], collections: [], datasources: [], facets, replaceDataset, saving: new Set<string>(), setSaving: () => {} } as AdminData
   render(
     <AdminDataContext.Provider value={value}>
       <FilterPicker dataset={dataset} facet={facet} />
@@ -164,5 +165,66 @@ describe('FilterPicker', () => {
     open('Cell type')
     expect(await screen.findByText('nothing matches', { selector: '.ant-select-item-option *' })).toBeTruthy()
     expect(screen.queryByText('currently author_cell_type')).toBeNull()
+  })
+
+  it('Auto skips a canonical column another filter has taken', async () => {
+    renderPicker(ds({ tissue: 'cell_type' }, [col('cell_type', 'tissue')]))
+    open('Cell type')
+    expect(await screen.findByText('nothing matches', { selector: '.ant-select-item-option *' })).toBeTruthy()
+    expect(screen.queryByText('currently cell_type')).toBeNull()
+  })
+
+  it('reads Choose a column when nothing feeds the filter', () => {
+    renderPicker(ds({}, [col('author_cell_type')]))
+    const select = screen.getByRole('combobox', { name: 'Cell type column' }).closest('.ant-select')!
+    expect(select.textContent).toContain('Choose a column')
+    expect(select.textContent).not.toContain('nothing matches')
+  })
+
+  it('gives the dropdown a fixed width and ellipsizes option lines', async () => {
+    renderPicker(ds({}, baseCols))
+    open('Cell type')
+    const sub = (await screen.findAllByText(/5 values/))[0]
+    expect(sub.style.textOverflow).toBe('ellipsis')
+    expect(sub.getAttribute('title')).toContain('5 values')
+    const popup = document.querySelector('.ant-select-dropdown') as HTMLElement
+    expect(popup.style.width || popup.style.minWidth).toMatch(/360/)
+  })
+
+  describe('per-dataset save lock', () => {
+    function Harness() {
+      const [saving, setSavingSet] = useState<ReadonlySet<string>>(new Set())
+      const setSaving = (slug: string, on: boolean) =>
+        setSavingSet((prev) => {
+          const next = new Set(prev)
+          if (on) next.add(slug)
+          else next.delete(slug)
+          return next
+        })
+      const a = ds({}, [col('tissue', 'tissue'), col('author_cell_type')])
+      const b = { ...ds({}, baseCols), slug: 'beta' } as AdminDataset
+      const value = { status: 'ready', datasets: [a, b], collections: [], datasources: [], facets, replaceDataset: () => {}, saving, setSaving } as AdminData
+      return (
+        <AdminDataContext.Provider value={value}>
+          <div data-testid="a-cell"><FilterPicker dataset={a} facet={cellType} /></div>
+          <div data-testid="a-tissue"><FilterPicker dataset={a} facet={facets[0]} /></div>
+          <div data-testid="b-cell"><FilterPicker dataset={b} facet={cellType} /></div>
+        </AdminDataContext.Provider>
+      )
+    }
+
+    it('disables sibling pickers of the same dataset while a save is in flight', async () => {
+      let resolve!: (v: unknown) => void
+      save.impl = () => new Promise((r) => { resolve = r })
+      render(<Harness />)
+      const combo = (testid: string, label: string) =>
+        within(screen.getByTestId(testid)).getByRole('combobox', { name: `${label} column` })
+      fireEvent.click(within(screen.getByTestId('a-cell')).getByRole('button', { name: 'Use' }))
+      await waitFor(() => expect(combo('a-tissue', 'Tissue').hasAttribute('disabled')).toBe(true))
+      expect(combo('a-cell', 'Cell type').hasAttribute('disabled')).toBe(true)
+      expect(combo('b-cell', 'Cell type').hasAttribute('disabled')).toBe(false)
+      resolve(ds({}, baseCols))
+      await waitFor(() => expect(combo('a-tissue', 'Tissue').hasAttribute('disabled')).toBe(false))
+    })
   })
 })

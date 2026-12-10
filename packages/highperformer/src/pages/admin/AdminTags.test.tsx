@@ -61,6 +61,8 @@ function renderPage(url = '/admin/tags') {
     datasources: [],
     facets,
     replaceDataset: () => {},
+    saving: new Set<string>(),
+    setSaving: () => {},
   } as unknown as AdminData
   render(
     <MemoryRouter initialEntries={[url]}>

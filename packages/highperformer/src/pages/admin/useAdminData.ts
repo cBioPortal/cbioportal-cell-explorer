@@ -10,9 +10,12 @@ export interface AdminData {
   facets: FacetDefinition[]
   error?: string
   replaceDataset: (d: AdminDataset) => void
+  /** Slugs with a facet-column save in flight; their pickers are locked so saves never overlap. */
+  saving: ReadonlySet<string>
+  setSaving: (slug: string, on: boolean) => void
 }
 
-type AdminState = Omit<AdminData, 'replaceDataset'>
+type AdminState = Omit<AdminData, 'replaceDataset' | 'saving' | 'setSaving'>
 
 const EMPTY: AdminState = {
   status: 'loading',
@@ -28,6 +31,16 @@ const EMPTY: AdminState = {
  */
 export function useAdminData(enabled = true): AdminData {
   const [state, setState] = useState<AdminState>(EMPTY)
+  const [saving, setSavingSet] = useState<ReadonlySet<string>>(new Set())
+  const setSaving = useCallback((slug: string, on: boolean) => {
+    setSavingSet((prev) => {
+      if (prev.has(slug) === on) return prev
+      const next = new Set(prev)
+      if (on) next.add(slug)
+      else next.delete(slug)
+      return next
+    })
+  }, [])
   const replaceDataset = useCallback((d: AdminDataset) => {
     setState((s) => ({ ...s, datasets: s.datasets.map((x) => (x.id === d.id ? d : x)) }))
   }, [])
@@ -66,10 +79,10 @@ export function useAdminData(enabled = true): AdminData {
     return () => { cancelled = true }
   }, [enabled])
 
-  return { ...state, replaceDataset }
+  return { ...state, replaceDataset, saving, setSaving }
 }
 
-export const AdminDataContext = createContext<AdminData>({ ...EMPTY, replaceDataset: () => {} })
+export const AdminDataContext = createContext<AdminData>({ ...EMPTY, replaceDataset: () => {}, saving: new Set(), setSaving: () => {} })
 
 export function useAdminContext(): AdminData {
   return useContext(AdminDataContext)

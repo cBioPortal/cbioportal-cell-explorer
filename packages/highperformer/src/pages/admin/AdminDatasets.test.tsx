@@ -92,6 +92,8 @@ function renderPage(url = '/admin', list = datasets, facetList: FacetDefinition[
   const value: AdminData = {
     status: 'ready',
     replaceDataset: () => {},
+    saving: new Set<string>(),
+    setSaving: () => {},
     datasets: list,
     collections: [{ id: 'c1', name: 'Coll One' } as AdminData['collections'][number]],
     datasources: [],
