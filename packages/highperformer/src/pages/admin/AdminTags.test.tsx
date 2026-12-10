@@ -78,6 +78,11 @@ function renderPage(url = '/admin/tags') {
 const rowOf = (text: string) => screen.getByText(text).closest('tr')!
 
 describe('AdminTags mapping', () => {
+  it('has no column for a filter that is turned off', () => {
+    renderPage()
+    expect(screen.queryByRole('columnheader', { name: /^Assay/ })).toBeNull()
+  })
+
   it('heads each filter with its coverage', () => {
     renderPage()
     const header = (label: string) => screen.getByRole('columnheader', { name: new RegExp(`^${label}`) })

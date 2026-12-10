@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { canEdit, filterCoverage, filterState, needsAttention, suggestionsFor, usedBy } from './filterMapping'
-import type { AdminDataset, FacetDefinition, ObsColumn } from './types'
+import type { AdminDataset, AdminFilter, FacetDefinition, ObsColumn } from './types'
 
 const facets: FacetDefinition[] = [
   { key: 'tissue', label: 'Tissue', order: 10, canonical: 'tissue', suggested: ['organ', 'tissue_site'] },
@@ -124,6 +124,21 @@ describe('usedBy', () => {
     expect(usedBy(d, facets, 'author_cell_type', 'tissue')).toBe('Cell type')
     expect(usedBy(d, facets, 'author_cell_type', 'cell_type')).toBeNull()
     expect(usedBy(d, facets, 'nope', 'tissue')).toBeNull()
+  })
+
+  it('names a turned-off filter that still stores the column', () => {
+    const d = dataset([col('condition')], { disease: 'condition' })
+    const filters = [{ ...disease, enabled: false }] as unknown as AdminFilter[]
+    expect(usedBy(d, facets, 'condition', 'tissue', filters)).toBe('Disease (off)')
+    expect(usedBy(d, facets, 'condition', 'disease', filters)).toBeNull()
+    expect(usedBy(d, facets, 'condition', 'tissue')).toBeNull()
+  })
+})
+
+describe('filterState with a turned-off holder', () => {
+  it('does not suggest a column stored for another filter', () => {
+    const d2 = dataset([col('condition'), col('organ')], { disease: 'condition' })
+    expect(filterState(d2, { ...tissue, suggested: ['condition', 'organ'] })).toEqual({ kind: 'missing', suggestion: col('organ') })
   })
 })
 

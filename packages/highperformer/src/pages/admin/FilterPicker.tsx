@@ -30,7 +30,7 @@ const valueNote = (c: ObsColumn) => {
 }
 
 export default function FilterPicker({ dataset, facet }: { dataset: AdminDataset; facet: FacetDefinition }) {
-  const { facets, replaceDataset, saving: savingSlugs, setSaving } = useAdminContext()
+  const { facets, filters, replaceDataset, saving: savingSlugs, setSaving } = useAdminContext()
   const saving = savingSlugs.has(dataset.slug)
   const editable = canEdit(dataset)
   const state = filterState(dataset, facet)
@@ -44,7 +44,7 @@ export default function FilterPicker({ dataset, facet }: { dataset: AdminDataset
   const others = cols.filter((c) => isEligible(c) && !suggestedNames.has(c.name))
   // Auto reads the canonical column only, never a suggestion or near miss.
   const autoColumn = cols.find(
-    (c) => c.name === facet.canonical && isEligible(c) && usedBy(dataset, facets, c.name, facet.key) == null,
+    (c) => c.name === facet.canonical && isEligible(c) && usedBy(dataset, facets, c.name, facet.key, filters) == null,
   )
 
   const save = async (value: string) => {
@@ -63,7 +63,7 @@ export default function FilterPicker({ dataset, facet }: { dataset: AdminDataset
   }
 
   const columnOption = (c: ObsColumn) => {
-    const other = usedBy(dataset, facets, c.name, facet.key)
+    const other = usedBy(dataset, facets, c.name, facet.key, filters)
     return {
       value: c.name,
       search: c.name,

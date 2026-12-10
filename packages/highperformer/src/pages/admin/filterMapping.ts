@@ -1,4 +1,4 @@
-import type { AdminDataset, FacetDefinition, ObsColumn } from './types'
+import type { AdminDataset, AdminFilter, FacetDefinition, ObsColumn } from './types'
 
 export type FilterState =
   | { kind: 'auto'; column: ObsColumn }
@@ -39,7 +39,10 @@ export function filterState(d: AdminDataset, f: FacetDefinition): FilterState {
   if (!cols || !isHarvested(d)) return { kind: 'unknown' }
   const tagged = cols.find((c) => c.facet === f.key)
   const setting = d.facet_columns ?? {}
-  const suggestion = suggestionsFor(d, f).find((c) => c.facet == null || c.facet === f.key) ?? null
+  // A column stored for another filter stays owned by it, even when that filter is turned off and tags nothing.
+  const heldElsewhere = new Set(Object.entries(setting).filter(([k, v]) => k !== f.key && v != null).map(([, v]) => v))
+  const suggestion =
+    suggestionsFor(d, f).find((c) => (c.facet == null || c.facet === f.key) && !heldElsewhere.has(c.name)) ?? null
   if (!(f.key in setting)) return tagged ? { kind: 'auto', column: tagged } : { kind: 'missing', suggestion }
   const chosen = setting[f.key]
   if (chosen === null) return { kind: 'none' }
@@ -81,9 +84,22 @@ export function needsAttention(d: AdminDataset, facets: FacetDefinition[]): bool
   })
 }
 
-/** Label of another filter that this column already feeds, if any. */
-export function usedBy(d: AdminDataset, facets: FacetDefinition[], column: string, exceptKey: string): string | null {
+/**
+ * Label of another filter that this column already feeds, if any. A column stored for a turned-off
+ * filter (which tags nothing) is still owned by it: "<Label> (off)". Pass `filters` to see those.
+ */
+export function usedBy(
+  d: AdminDataset,
+  facets: FacetDefinition[],
+  column: string,
+  exceptKey: string,
+  filters: AdminFilter[] = [],
+): string | null {
   const c = d.metadata?.obs_columns?.find((x) => x.name === column)
-  if (!c?.facet || c.facet === exceptKey) return null
-  return facets.find((f) => f.key === c.facet)?.label ?? null
+  if (c?.facet && c.facet !== exceptKey) {
+    const label = facets.find((f) => f.key === c.facet)?.label
+    if (label) return label
+  }
+  const off = filters.find((f) => !f.enabled && f.key !== exceptKey && d.facet_columns?.[f.key] === column)
+  return off ? `${off.label} (off)` : null
 }

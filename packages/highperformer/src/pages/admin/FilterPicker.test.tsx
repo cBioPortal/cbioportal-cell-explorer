@@ -50,9 +50,9 @@ const baseCols = [
   col('free_text', undefined, { dtype: 'string', values: null, cardinality: 9000 }),
 ]
 
-function renderPicker(dataset: AdminDataset, facet = cellType) {
+function renderPicker(dataset: AdminDataset, facet = cellType, filters: AdminData['filters'] = []) {
   const replaceDataset = vi.fn()
-  const value = { status: 'ready', datasets: [dataset], collections: [], datasources: [], facets, filters: [], reload: async () => {}, replaceDataset, saving: new Set<string>(), setSaving: () => {} } as AdminData
+  const value = { status: 'ready', datasets: [dataset], collections: [], datasources: [], facets, filters, reload: async () => {}, replaceDataset, saving: new Set<string>(), setSaving: () => {} } as AdminData
   render(
     <AdminDataContext.Provider value={value}>
       <FilterPicker dataset={dataset} facet={facet} />
@@ -108,6 +108,14 @@ describe('FilterPicker', () => {
     const note = await screen.findByText(/used by Tissue/)
     expect(note.closest('.ant-select-item-option')?.classList.contains('ant-select-item-option-disabled')).toBe(true)
     expect(screen.queryByText('free_text')).toBeNull()
+  })
+
+  it('disables a column held by a turned-off filter', async () => {
+    const filters = [{ key: 'disease', label: 'Disease', order: 3, canonical: 'disease', suggested: [], enabled: false }] as AdminData['filters']
+    renderPicker(ds({ disease: 'author_cell_type' }, baseCols), cellType, filters)
+    open('Cell type')
+    const note = await screen.findByText('used by Disease (off)')
+    expect(note.closest('.ant-select-item-option')?.classList.contains('ant-select-item-option-disabled')).toBe(true)
   })
 
   it('shows the error and keeps the previous value when saving fails', async () => {

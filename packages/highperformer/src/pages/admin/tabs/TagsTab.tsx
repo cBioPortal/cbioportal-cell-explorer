@@ -45,7 +45,7 @@ function ColumnLine({ column }: { column: ObsColumn }) {
 
 /** What feeds a filter: the effective column's values, or why nothing does. */
 function FilterDetail({ dataset, facet }: { dataset: AdminDataset; facet: FacetDefinition }) {
-  const { facets } = useAdminContext()
+  const { facets, filters } = useAdminContext()
   const state = filterState(dataset, facet)
   switch (state.kind) {
     case 'auto':
@@ -55,7 +55,7 @@ function FilterDetail({ dataset, facet }: { dataset: AdminDataset; facet: FacetD
       return <Text type="secondary">Blocked: this dataset has no {facet.label} filter.</Text>
     case 'missing': {
       const canonical = dataset.metadata?.obs_columns?.find((c) => c.name === facet.canonical)
-      const other = canonical ? usedBy(dataset, facets, canonical.name, facet.key) : null
+      const other = canonical ? usedBy(dataset, facets, canonical.name, facet.key, filters) : null
       return (
         <Text type="warning">
           Choose a column.

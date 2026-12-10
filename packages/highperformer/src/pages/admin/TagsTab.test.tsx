@@ -83,6 +83,22 @@ describe('TagsTab', () => {
     expect(within(filterRow('Cell type')).getByText('AE1')).toBeTruthy()
   })
 
+  it('omits a turned-off filter and says its column is in use', () => {
+    const enabled = facets.filter((f) => f.key !== 'disease')
+    const value = { status: 'ready', replaceDataset: () => {}, reload: async () => {}, saving: new Set<string>(), setSaving: () => {}, datasets: [], collections: [], datasources: [], facets: enabled,
+      filters: facets.map((f) => ({ ...f, enabled: f.key !== 'disease' })) } as unknown as AdminData
+    const dataset = ds([col('disease', 'categorical', ['x']), col('tissue', 'categorical', ['lung'], 'tissue')], { disease: 'disease' })
+    render(
+      <MemoryRouter>
+        <AdminDataContext.Provider value={value}>
+          <TagsTab dataset={dataset} />
+        </AdminDataContext.Provider>
+      </MemoryRouter>,
+    )
+    expect(screen.queryByTestId('filter-Disease')).toBeNull()
+    expect(screen.getAllByTestId(/^filter-/)).toHaveLength(3)
+  })
+
   it('says when a filter is blocked', () => {
     renderTab(ds(sample, sampleMapping))
     expect(within(filterRow('Disease')).getByText('Blocked: this dataset has no Disease filter.')).toBeTruthy()
