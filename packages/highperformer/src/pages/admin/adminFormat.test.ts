@@ -3,6 +3,8 @@ import {
   collectionName,
   facetLabelFor,
   harvestState,
+  parseServerTime,
+  relativeTime,
   strataState,
 } from './adminFormat'
 import type {
@@ -134,5 +136,37 @@ describe('collectionName', () => {
 
   it('returns null when no collection matches', () => {
     expect(collectionName('missing', collections)).toBeNull()
+  })
+})
+
+describe('parseServerTime', () => {
+  it('reads a timestamp without a zone as UTC', () => {
+    expect(parseServerTime('2026-12-09T21:36:18.830503')).toBe(Date.UTC(2026, 11, 9, 21, 36, 18, 830))
+  })
+
+  it('keeps an explicit zone', () => {
+    expect(parseServerTime('2026-12-09T21:36:18+01:00')).toBe(Date.UTC(2026, 11, 9, 20, 36, 18))
+    expect(parseServerTime('2026-12-09T21:36:18Z')).toBe(Date.UTC(2026, 11, 9, 21, 36, 18))
+  })
+
+  it('returns NaN for garbage', () => {
+    expect(parseServerTime('nope')).toBeNaN()
+  })
+})
+
+describe('relativeTime', () => {
+  const now = Date.UTC(2026, 11, 9, 22, 0, 0)
+
+  it('treats zone-less server times as UTC', () => {
+    expect(relativeTime('2026-12-09T21:36:18.830503', now)).toBe('23m ago')
+  })
+
+  it('says just now under a minute', () => {
+    expect(relativeTime('2026-12-09T21:59:30', now)).toBe('just now')
+  })
+
+  it('uses the largest unit', () => {
+    expect(relativeTime('2026-12-09T19:00:00', now)).toBe('3h ago')
+    expect(relativeTime('2026-12-07T22:00:00', now)).toBe('2d ago')
   })
 })
