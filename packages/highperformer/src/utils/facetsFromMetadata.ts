@@ -69,10 +69,21 @@ export function labelForFacet(key: string): string {
  * identifier-like facets any more; a long list is browsed with the sidebar's
  * search and "Show all".
  */
-export function facetDefsFrom(perDataset: Record<string, string[]>[]): FacetDef[] {
+export function facetDefsFrom(
+  perDataset: Record<string, string[]>[],
+  filters?: { key: string; label: string; order: number }[] | null,
+): FacetDef[] {
   const keys = new Set<string>()
   for (const facets of perDataset) {
     for (const [key, values] of Object.entries(facets)) if (values.length > 0) keys.add(key)
+  }
+
+  // The deployment's configured list (enabled, ordered) wins when we have it.
+  if (filters) {
+    return filters
+      .filter((f) => keys.has(f.key))
+      .map((f) => ({ key: f.key, label: f.label, order: f.order }))
+      .sort((a, b) => a.order - b.order)
   }
 
   return [...keys]

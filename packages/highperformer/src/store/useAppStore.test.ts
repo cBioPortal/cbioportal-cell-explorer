@@ -1312,6 +1312,42 @@ describe('useAppStore', () => {
       ])
     })
 
+    const catalogWith = (filtersResult: () => unknown) => {
+      mockGET.mockImplementation(async (path: string) => {
+        if (path === '/api/filters') return filtersResult()
+        return {
+          data: {
+            datasets: [{
+              slug: 'a', name: 'A', description: null, is_public: true, url: 'https://cdn/a.zarr', chat_enabled: false,
+              metadata: {
+                n_obs: 1, n_vars: 1,
+                obs_columns: [
+                  { name: 'tissue', dtype: 'categorical', cardinality: 1, values: ['lung'], facet: 'tissue' },
+                  { name: 'tumor_grade', dtype: 'categorical', cardinality: 1, values: ['G1'], facet: 'tumor_grade' },
+                ],
+              },
+            }],
+          },
+        }
+      })
+    }
+
+    it('fetchCatalog uses the filter list from the backend', async () => {
+      catalogWith(() => ({ data: { filters: [
+        { key: 'tumor_grade', label: 'Tumor grade', order: 1 },
+        { key: 'tissue', label: 'Tissue', order: 2 },
+      ] } }))
+      await useAppStore.getState().fetchCatalog()
+      expect(useAppStore.getState().facetDefs.map((d) => d.label)).toEqual(['Tumor grade', 'Tissue'])
+    })
+
+    it('falls back when the filters request fails', async () => {
+      catalogWith(() => { throw new Error('boom') })
+      await useAppStore.getState().fetchCatalog()
+      expect(useAppStore.getState().catalogDatasets).toHaveLength(1)
+      expect(useAppStore.getState().facetDefs.map((d) => d.key)).toEqual(['tissue', 'tumor_grade'])
+    })
+
     it('fetchCatalog handles API failure gracefully', async () => {
       mockGET.mockRejectedValueOnce(new Error('Network error'))
       await useAppStore.getState().fetchCatalog()

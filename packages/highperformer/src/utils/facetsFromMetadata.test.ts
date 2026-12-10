@@ -83,4 +83,25 @@ describe('facetDefsFrom', () => {
     expect(labelForFacet('cell_type')).toBe('Cell type')
     expect(labelForFacet('tissue')).toBe('Tissue')
   })
+
+  describe('with a configured filter list', () => {
+    const filters = [
+      { key: 'tumor_grade', label: 'Tumor grade', order: 10 },
+      { key: 'tissue', label: 'Site', order: 20 },
+      { key: 'assay', label: 'Assay', order: 30 },
+    ]
+
+    it('uses backend labels/order', () => {
+      const defs = facetDefsFrom([{ tissue: ['lung'], tumor_grade: ['G1'], cell_type: ['x'] }], filters)
+      expect(defs).toEqual([
+        { key: 'tumor_grade', label: 'Tumor grade', order: 10 },
+        { key: 'tissue', label: 'Site', order: 20 },
+      ])
+    })
+
+    it('hides a configured filter with no values', () => {
+      const defs = facetDefsFrom([{ tissue: ['lung'], assay: [] }], filters)
+      expect(defs.map((d) => d.key)).toEqual(['tissue'])
+    })
+  })
 })
