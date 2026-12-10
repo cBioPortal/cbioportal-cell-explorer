@@ -36,7 +36,7 @@ export function filterState(d: AdminDataset, f: FacetDefinition): FilterState {
   if (!cols) return { kind: 'unknown' }
   const tagged = cols.find((c) => c.facet === f.key)
   const setting = d.facet_columns ?? {}
-  const suggestion = suggestionsFor(d, f)[0] ?? null
+  const suggestion = suggestionsFor(d, f).find((c) => c.facet == null || c.facet === f.key) ?? null
   if (!(f.key in setting)) return tagged ? { kind: 'auto', column: tagged } : { kind: 'missing', suggestion }
   const chosen = setting[f.key]
   if (chosen === null) return { kind: 'none' }

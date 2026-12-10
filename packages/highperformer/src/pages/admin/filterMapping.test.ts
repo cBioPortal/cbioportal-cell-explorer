@@ -51,6 +51,13 @@ describe('filterState', () => {
     const d = dataset([col('cell_type', null, null), author])
     expect(filterState(d, cellType)).toEqual({ kind: 'missing', suggestion: author })
   })
+  it('skips suggestions already feeding another filter', () => {
+    const used = col('author_cell_type', 'tissue')
+    expect(filterState(dataset([used]), cellType)).toEqual({ kind: 'missing', suggestion: null })
+    const free = col('Cell Type')
+    expect(filterState(dataset([used, free]), cellType)).toEqual({ kind: 'missing', suggestion: free })
+    expect(filterState(dataset([used, free], { cell_type: 'gone' }), cellType)).toMatchObject({ kind: 'broken', suggestion: free })
+  })
   it('missing without a suggestion', () => {
     expect(filterState(dataset([col('leiden')]), cellType)).toEqual({ kind: 'missing', suggestion: null })
   })
