@@ -31,5 +31,8 @@ export default defineConfig({
   test: {
     environment: 'jsdom',
     setupFiles: './src/test/setup.ts',
+    // A file's first full antd page render computes component styles from
+    // scratch (~4-5s in jsdom), which brushes the 5s default under load.
+    testTimeout: 15000,
   },
 })
