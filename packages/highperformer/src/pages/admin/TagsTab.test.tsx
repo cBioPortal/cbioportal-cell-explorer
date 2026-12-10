@@ -35,7 +35,7 @@ function ds(obs_columns: ObsColumn[] | null): AdminDataset {
 }
 
 function renderTab(dataset: AdminDataset) {
-  const value = { status: 'ready', datasets: [dataset], collections: [], datasources: [], facets } as AdminData
+  const value = { status: 'ready', replaceDataset: () => {}, datasets: [dataset], collections: [], datasources: [], facets } as AdminData
   render(
     <MemoryRouter>
       <AdminDataContext.Provider value={value}>

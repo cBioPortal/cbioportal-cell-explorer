@@ -45,6 +45,7 @@ function dataset(overrides: Partial<DatasetT>): DatasetT {
 function renderAt(url: string, datasets: DatasetT[]) {
   const value: AdminData = {
     status: 'ready',
+    replaceDataset: () => {},
     datasets,
     collections: [{ id: 'c1', name: 'Coll One' } as AdminData['collections'][number]],
     datasources: [{ id: 'src', name: 'Src Name', base_url: 'https://cdn.example/root' } as AdminData['datasources'][number]],

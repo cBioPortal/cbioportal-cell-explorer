@@ -79,6 +79,7 @@ const datasets: AdminDataset[] = [
 function renderPage(url = '/admin') {
   const value: AdminData = {
     status: 'ready',
+    replaceDataset: () => {},
     datasets,
     collections: [{ id: 'c1', name: 'Coll One' } as AdminData['collections'][number]],
     datasources: [],

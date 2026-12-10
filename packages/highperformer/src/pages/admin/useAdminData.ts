@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useState } from 'react'
+import { createContext, useCallback, useContext, useEffect, useState } from 'react'
 import { api } from '../../api'
 import type { AdminCollection, AdminDataset, AdminDatasource, FacetDefinition } from './types'
 
@@ -9,9 +9,12 @@ export interface AdminData {
   datasources: AdminDatasource[]
   facets: FacetDefinition[]
   error?: string
+  replaceDataset: (d: AdminDataset) => void
 }
 
-const EMPTY: AdminData = {
+type AdminState = Omit<AdminData, 'replaceDataset'>
+
+const EMPTY: AdminState = {
   status: 'loading',
   datasets: [],
   collections: [],
@@ -24,7 +27,10 @@ const EMPTY: AdminData = {
  * requests (signed-out and non-admin users must never hit admin endpoints).
  */
 export function useAdminData(enabled = true): AdminData {
-  const [state, setState] = useState<AdminData>(EMPTY)
+  const [state, setState] = useState<AdminState>(EMPTY)
+  const replaceDataset = useCallback((d: AdminDataset) => {
+    setState((s) => ({ ...s, datasets: s.datasets.map((x) => (x.id === d.id ? d : x)) }))
+  }, [])
 
   useEffect(() => {
     if (!enabled) return
@@ -60,10 +66,10 @@ export function useAdminData(enabled = true): AdminData {
     return () => { cancelled = true }
   }, [enabled])
 
-  return state
+  return { ...state, replaceDataset }
 }
 
-export const AdminDataContext = createContext<AdminData>(EMPTY)
+export const AdminDataContext = createContext<AdminData>({ ...EMPTY, replaceDataset: () => {} })
 
 export function useAdminContext(): AdminData {
   return useContext(AdminDataContext)
