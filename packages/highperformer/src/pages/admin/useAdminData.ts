@@ -50,7 +50,12 @@ export function useAdminData(enabled = true): AdminData {
     setState((s) => ({ ...s, datasets: s.datasets.map((x) => (x.id === d.id ? d : x)) }))
   }, [])
 
-  const load = useCallback(async (isCancelled: () => boolean) => {
+  const load = useCallback(async (isCancelled: () => boolean, isReload = false) => {
+    // A failed reload keeps the current data and rejects; only the initial load swaps in an error state.
+    const fail = (status: AdminState['status'], message: string) => {
+      if (isReload) throw new Error(message)
+      setState({ ...EMPTY, status, error: status === 'error' ? message : undefined })
+    }
     try {
       const [ds, cs, srcs, fs, fl] = await Promise.all([
         api.GET('/api/admin/datasets'),
@@ -62,11 +67,11 @@ export function useAdminData(enabled = true): AdminData {
       if (isCancelled()) return
       const all = [ds, cs, srcs, fs, fl]
       const statuses = all.map((r) => r.response?.status)
-      if (statuses.includes(403)) return setState({ ...EMPTY, status: 'forbidden' })
-      if (statuses.includes(501)) return setState({ ...EMPTY, status: 'not_configured' })
+      if (statuses.includes(403)) return fail('forbidden', 'Access denied (403)')
+      if (statuses.includes(501)) return fail('not_configured', 'Admin is not configured (501)')
       const failed = all.find((r) => r.error || !r.data)
       if (failed) {
-        return setState({ ...EMPTY, status: 'error', error: `Request failed (${failed.response?.status ?? 'network'})` })
+        return fail('error', `Request failed (${failed.response?.status ?? 'network'})`)
       }
       setState({
         status: 'ready',
@@ -77,6 +82,7 @@ export function useAdminData(enabled = true): AdminData {
         filters: fl.data!.filters,
       })
     } catch (e) {
+      if (isReload) throw e instanceof Error ? e : new Error(String(e))
       if (!isCancelled()) setState({ ...EMPTY, status: 'error', error: e instanceof Error ? e.message : String(e) })
     }
   }, [])
@@ -88,7 +94,7 @@ export function useAdminData(enabled = true): AdminData {
     return () => { cancelled = true }
   }, [enabled, load])
 
-  const reload = useCallback(() => load(() => false), [load])
+  const reload = useCallback(() => load(() => false, true), [load])
 
   return { ...state, replaceDataset, reload, saving, setSaving }
 }

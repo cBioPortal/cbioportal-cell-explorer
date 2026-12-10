@@ -77,3 +77,44 @@ describe('useAdminData filters + reload', () => {
     expect(paths).toEqual(expect.arrayContaining(['/api/admin/datasets', '/api/admin/facets/definitions', '/api/admin/filters']))
   })
 })
+
+describe('useAdminData.reload', () => {
+  const ok = (key: string, items: unknown[]) => ({ data: { [key]: items }, response: { status: 200 } })
+  const setup = (opts: { datasets: unknown[]; filters: unknown[]; fail?: () => boolean }) => {
+    getMock.mockReset()
+    getMock.mockImplementation(async (path: string) => {
+      if (opts.fail?.() && path === '/api/admin/filters') return { error: {}, response: { status: 500 } }
+      if (path === '/api/admin/filters') return ok('filters', opts.filters)
+      if (path === '/api/admin/datasets') return ok('datasets', opts.datasets)
+      if (path.endsWith('definitions')) return ok('facets', [{ key: 'f' }])
+      return ok(path.split('/').pop()!, [])
+    })
+  }
+
+  it('keeps current data and rejects when the reload fails', async () => {
+    let failing = false
+    setup({ datasets: [ds(1)], filters: [{ key: 'a' }], fail: () => failing })
+    const { result } = renderHook(() => useAdminData())
+    await waitFor(() => expect(result.current.status).toBe('ready'))
+    failing = true
+    await act(async () => {
+      await expect(result.current.reload()).rejects.toThrow('Request failed (500)')
+    })
+    expect(result.current.status).toBe('ready')
+    expect(result.current.datasets).toHaveLength(1)
+    expect(result.current.facets).toEqual([{ key: 'f' }])
+    expect(result.current.filters).toEqual([{ key: 'a' }])
+  })
+
+  it('replaces datasets and filters on success', async () => {
+    const opts = { datasets: [ds(1)] as unknown[], filters: [{ key: 'a' }] as unknown[] }
+    setup(opts)
+    const { result } = renderHook(() => useAdminData())
+    await waitFor(() => expect(result.current.status).toBe('ready'))
+    opts.datasets = [ds(1), ds(2)]
+    opts.filters = [{ key: 'b' }]
+    await act(async () => { await result.current.reload() })
+    expect(result.current.datasets).toHaveLength(2)
+    expect(result.current.filters).toEqual([{ key: 'b' }])
+  })
+})
