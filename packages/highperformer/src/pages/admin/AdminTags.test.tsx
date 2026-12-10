@@ -1,13 +1,9 @@
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
-import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
-
-const getMock = vi.hoisted(() => vi.fn())
-vi.mock('../../api', () => ({ api: { GET: getMock } }))
-
+import { afterEach, beforeAll, describe, expect, it } from 'vitest'
 import AdminTags from './AdminTags'
 import { AdminDataContext, type AdminData } from './useAdminData'
-import type { AdminDataset } from './types'
+import type { AdminDataset, FacetDefinition, ObsColumn } from './types'
 
 beforeAll(() => {
   window.matchMedia = ((query: string) => ({
@@ -18,22 +14,39 @@ beforeAll(() => {
   })) as unknown as typeof window.matchMedia
 })
 
-beforeEach(() => getMock.mockReset())
 afterEach(cleanup)
 
-const facets = [
-  { key: 'tissue', label: 'Tissue', order: 1, columns: ['tissue', 'organ'] },
+const facets: FacetDefinition[] = [
+  { key: 'tissue', label: 'Tissue', order: 10, columns: ['tissue', 'organ'] },
+  { key: 'cell_type', label: 'Cell type', order: 20, columns: ['cell_type', 'author_cell_type'] },
 ]
 
-const datasets = [
-  { slug: 'alpha', name: 'Alpha', metadata: { obs_columns: [{ name: 'organ', dtype: 'categorical' }, { name: 'weird', dtype: 'string' }] } },
-  { slug: 'beta', name: 'Beta', metadata: null },
-] as unknown as AdminDataset[]
+const col = (name: string, dtype: ObsColumn['dtype'] = 'categorical', values: string[] = []): ObsColumn => ({ name, dtype, values })
 
-function renderPage() {
-  const value = { status: 'ready', datasets, collections: [], datasources: [], facets } as AdminData
+function dataset(slug: string, name: string, collection_id: string | null, columns: ObsColumn[] | null): AdminDataset {
+  return {
+    id: slug, slug, name, collection_id, is_public: true, required_roles: [],
+    metadata: columns == null ? null : { obs_columns: columns, status: 'ok', n_obs: 10 },
+  } as unknown as AdminDataset
+}
+
+const datasets = [
+  dataset('alpha', 'Alpha', 'c1', [col('organ', 'categorical', ['liver', 'lung']), col('cell_type'), col('author_cell_type'), col('Tissue'), col('leiden')]),
+  dataset('beta', 'Beta', 'c1', [col('tissue'), col('total_counts', 'numeric')]),
+  dataset('gamma', 'Gamma', null, [col('tissue'), col('cell_type')]),
+  dataset('never', 'Never', null, null),
+]
+
+function renderPage(url = '/admin/tags') {
+  const value = {
+    status: 'ready',
+    datasets,
+    collections: [{ id: 'c1', name: 'Coll One' }],
+    datasources: [],
+    facets,
+  } as unknown as AdminData
   render(
-    <MemoryRouter>
+    <MemoryRouter initialEntries={[url]}>
       <AdminDataContext.Provider value={value}>
         <AdminTags />
       </AdminDataContext.Provider>
@@ -41,28 +54,87 @@ function renderPage() {
   )
 }
 
-describe('AdminTags', () => {
-  it('counts datasets per candidate column', async () => {
-    getMock.mockResolvedValue({ data: { columns: [] } })
+const rowOf = (text: string) => screen.getByText(text).closest('tr')!
+
+describe('AdminTags mapping', () => {
+  it('heads each filter with its coverage', () => {
     renderPage()
-    expect(screen.getByText('Tissue')).toBeTruthy()
-    expect(screen.getByText('organ: 1 dataset')).toBeTruthy()
-    expect(screen.getByText('tissue: 0 datasets')).toBeTruthy()
-    await waitFor(() => expect(getMock).toHaveBeenCalled())
+    const tissue = screen.getByRole('columnheader', { name: /^Tissue/ })
+    expect(within(tissue).getByText('3 of 3')).toBeTruthy()
+    const cellType = screen.getByRole('columnheader', { name: /^Cell type/ })
+    expect(within(cellType).getByText('2 of 3 · 1 ⚠')).toBeTruthy()
   })
 
-  it('expands an unused column to dataset links', async () => {
-    getMock.mockResolvedValue({ data: { columns: [{ name: 'weird', dataset_count: 1 }] } })
+  it('shows the column feeding each filter, grouped by collection', () => {
     renderPage()
-    await screen.findByText('weird')
-    fireEvent.click(screen.getByRole('button', { name: /expand row/i }))
-    const link = await screen.findByRole('link', { name: 'Alpha' })
-    expect(link.getAttribute('href')).toBe('/admin/datasets/alpha?tab=tags')
+    expect(screen.getByText('Coll One')).toBeTruthy()
+    expect(within(rowOf('Alpha')).getByText('organ')).toBeTruthy()
+    expect(within(rowOf('Gamma')).getByText('cell_type')).toBeTruthy()
   })
 
-  it('shows an error when the fetch fails', async () => {
-    getMock.mockResolvedValue({ error: 'x' })
+  it('flags a second matching column', () => {
     renderPage()
-    expect(await screen.findByText(/Could not load unused columns/)).toBeTruthy()
+    expect(within(rowOf('Alpha')).getByLabelText('Also matches: author_cell_type')).toBeTruthy()
+  })
+
+  it('marks a filter with no column', () => {
+    renderPage()
+    expect(within(rowOf('Beta')).getByLabelText('No column for Cell type')).toBeTruthy()
+  })
+
+  it('says when columns are unknown', () => {
+    renderPage()
+    expect(within(rowOf('Never')).getByText('not harvested')).toBeTruthy()
+  })
+
+  it('shows a column’s values from its cell', async () => {
+    renderPage()
+    fireEvent.click(within(rowOf('Alpha')).getByText('organ'))
+    expect(await screen.findByText('liver')).toBeTruthy()
+    expect(screen.getByText('lung')).toBeTruthy()
+  })
+
+  it('narrows to gaps and conflicts', () => {
+    renderPage()
+    fireEvent.click(screen.getByLabelText('Only gaps and conflicts'))
+    expect(screen.getByText('Alpha')).toBeTruthy()
+    expect(screen.getByText('Beta')).toBeTruthy()
+    expect(screen.queryByText('Gamma')).toBeNull()
+    expect(screen.queryByText('Never')).toBeNull()
+  })
+
+  it('searches datasets', () => {
+    renderPage()
+    fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'gam' } })
+    expect(screen.getByText('Gamma')).toBeTruthy()
+    expect(screen.queryByText('Alpha')).toBeNull()
+  })
+
+  it('links datasets to their tags tab', () => {
+    renderPage()
+    expect(screen.getByText('Alpha').closest('a')!.getAttribute('href')).toBe('/admin/datasets/alpha?tab=tags')
+  })
+})
+
+describe('AdminTags columns', () => {
+  it('lists near misses with the column they almost match', () => {
+    renderPage('/admin/tags?tab=columns')
+    const row = rowOf('Tissue')
+    expect(within(row).getByText('tissue')).toBeTruthy()
+    expect(within(row).getByText('1')).toBeTruthy()
+  })
+
+  it('lists unused categorical columns, numeric ones on request', () => {
+    renderPage('/admin/tags?tab=columns')
+    expect(screen.getByText('leiden')).toBeTruthy()
+    expect(screen.queryByText('total_counts')).toBeNull()
+    fireEvent.click(screen.getByLabelText('Categorical only'))
+    expect(screen.getByText('total_counts')).toBeTruthy()
+  })
+
+  it('expands an unused column to dataset links', () => {
+    renderPage('/admin/tags?tab=columns')
+    fireEvent.click(screen.getByText('leiden'))
+    expect(screen.getByRole('link', { name: 'Alpha' }).getAttribute('href')).toBe('/admin/datasets/alpha?tab=tags')
   })
 })
