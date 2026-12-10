@@ -4,4 +4,4 @@
 "@cbioportal-cell-explorer/api-client": minor
 ---
 
-Admin pages: datasets overview, dataset config, tags with per-dataset filter mapping, and strata.
+Admin pages: datasets overview, dataset config, tags with per-dataset filter mapping, settings for priority filters, and strata.
