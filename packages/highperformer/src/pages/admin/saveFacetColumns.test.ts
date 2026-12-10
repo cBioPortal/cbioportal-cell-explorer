@@ -54,3 +54,26 @@ describe('useAdminData.replaceDataset', () => {
     expect(result.current.datasets[0].id).toBe(1)
   })
 })
+
+describe('useAdminData filters + reload', () => {
+  it('loads all filters and reload refetches datasets, facets and filters', async () => {
+    const ok = (key: string, items: unknown[]) => ({ data: { [key]: items }, response: { status: 200 } })
+    let filters = [{ key: 'a' }]
+    getMock.mockReset()
+    getMock.mockImplementation(async (path: string) => {
+      if (path === '/api/admin/filters') return ok('filters', filters)
+      if (path === '/api/admin/datasets') return ok('datasets', [])
+      if (path.endsWith('definitions')) return ok('facets', [])
+      return ok(path.split('/').pop()!, [])
+    })
+    const { result } = renderHook(() => useAdminData())
+    await waitFor(() => expect(result.current.status).toBe('ready'))
+    expect(result.current.filters).toEqual([{ key: 'a' }])
+    filters = [{ key: 'a' }, { key: 'b' }]
+    getMock.mockClear()
+    await act(async () => { await result.current.reload() })
+    expect(result.current.filters).toHaveLength(2)
+    const paths = getMock.mock.calls.map((c) => c[0])
+    expect(paths).toEqual(expect.arrayContaining(['/api/admin/datasets', '/api/admin/facets/definitions', '/api/admin/filters']))
+  })
+})

@@ -92,6 +92,8 @@ function renderPage(url = '/admin', list = datasets, facetList: FacetDefinition[
   const value: AdminData = {
     status: 'ready',
     replaceDataset: () => {},
+    reload: async () => {},
+    filters: [],
     saving: new Set<string>(),
     setSaving: () => {},
     datasets: list,

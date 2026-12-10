@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useState } from 'react'
 import { api } from '../../api'
-import type { AdminCollection, AdminDataset, AdminDatasource, FacetDefinition } from './types'
+import type { AdminCollection, AdminDataset, AdminDatasource, AdminFilter, FacetDefinition } from './types'
 
 export interface AdminData {
   status: 'loading' | 'ready' | 'forbidden' | 'not_configured' | 'error'
@@ -8,14 +8,18 @@ export interface AdminData {
   collections: AdminCollection[]
   datasources: AdminDatasource[]
   facets: FacetDefinition[]
+  /** Every filter, including turned-off ones, in display order. */
+  filters: AdminFilter[]
   error?: string
   replaceDataset: (d: AdminDataset) => void
+  /** Refetch datasets, facet definitions and filters. */
+  reload: () => Promise<void>
   /** Slugs with a facet-column save in flight; their pickers are locked so saves never overlap. */
   saving: ReadonlySet<string>
   setSaving: (slug: string, on: boolean) => void
 }
 
-type AdminState = Omit<AdminData, 'replaceDataset' | 'saving' | 'setSaving'>
+type AdminState = Omit<AdminData, 'replaceDataset' | 'reload' | 'saving' | 'setSaving'>
 
 const EMPTY: AdminState = {
   status: 'loading',
@@ -23,6 +27,7 @@ const EMPTY: AdminState = {
   collections: [],
   datasources: [],
   facets: [],
+  filters: [],
 }
 
 /**
@@ -45,44 +50,50 @@ export function useAdminData(enabled = true): AdminData {
     setState((s) => ({ ...s, datasets: s.datasets.map((x) => (x.id === d.id ? d : x)) }))
   }, [])
 
+  const load = useCallback(async (isCancelled: () => boolean) => {
+    try {
+      const [ds, cs, srcs, fs, fl] = await Promise.all([
+        api.GET('/api/admin/datasets'),
+        api.GET('/api/admin/collections'),
+        api.GET('/api/admin/datasources'),
+        api.GET('/api/admin/facets/definitions'),
+        api.GET('/api/admin/filters'),
+      ])
+      if (isCancelled()) return
+      const all = [ds, cs, srcs, fs, fl]
+      const statuses = all.map((r) => r.response?.status)
+      if (statuses.includes(403)) return setState({ ...EMPTY, status: 'forbidden' })
+      if (statuses.includes(501)) return setState({ ...EMPTY, status: 'not_configured' })
+      const failed = all.find((r) => r.error || !r.data)
+      if (failed) {
+        return setState({ ...EMPTY, status: 'error', error: `Request failed (${failed.response?.status ?? 'network'})` })
+      }
+      setState({
+        status: 'ready',
+        datasets: ds.data!.datasets,
+        collections: cs.data!.collections,
+        datasources: srcs.data!.datasources,
+        facets: fs.data!.facets,
+        filters: fl.data!.filters,
+      })
+    } catch (e) {
+      if (!isCancelled()) setState({ ...EMPTY, status: 'error', error: e instanceof Error ? e.message : String(e) })
+    }
+  }, [])
+
   useEffect(() => {
     if (!enabled) return
     let cancelled = false
-    ;(async () => {
-      try {
-        const [ds, cs, srcs, fs] = await Promise.all([
-          api.GET('/api/admin/datasets'),
-          api.GET('/api/admin/collections'),
-          api.GET('/api/admin/datasources'),
-          api.GET('/api/admin/facets/definitions'),
-        ])
-        if (cancelled) return
-        const all = [ds, cs, srcs, fs]
-        const statuses = all.map((r) => r.response?.status)
-        if (statuses.includes(403)) return setState({ ...EMPTY, status: 'forbidden' })
-        if (statuses.includes(501)) return setState({ ...EMPTY, status: 'not_configured' })
-        const failed = all.find((r) => r.error || !r.data)
-        if (failed) {
-          return setState({ ...EMPTY, status: 'error', error: `Request failed (${failed.response?.status ?? 'network'})` })
-        }
-        setState({
-          status: 'ready',
-          datasets: ds.data!.datasets,
-          collections: cs.data!.collections,
-          datasources: srcs.data!.datasources,
-          facets: fs.data!.facets,
-        })
-      } catch (e) {
-        if (!cancelled) setState({ ...EMPTY, status: 'error', error: e instanceof Error ? e.message : String(e) })
-      }
-    })()
+    void load(() => cancelled)
     return () => { cancelled = true }
-  }, [enabled])
+  }, [enabled, load])
 
-  return { ...state, replaceDataset, saving, setSaving }
+  const reload = useCallback(() => load(() => false), [load])
+
+  return { ...state, replaceDataset, reload, saving, setSaving }
 }
 
-export const AdminDataContext = createContext<AdminData>({ ...EMPTY, replaceDataset: () => {}, saving: new Set(), setSaving: () => {} })
+export const AdminDataContext = createContext<AdminData>({ ...EMPTY, replaceDataset: () => {}, reload: async () => {}, saving: new Set(), setSaving: () => {} })
 
 export function useAdminContext(): AdminData {
   return useContext(AdminDataContext)

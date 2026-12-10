@@ -46,6 +46,8 @@ function renderAt(url: string, datasets: DatasetT[]) {
   const value: AdminData = {
     status: 'ready',
     replaceDataset: () => {},
+    reload: async () => {},
+    filters: [],
     saving: new Set<string>(),
     setSaving: () => {},
     datasets,

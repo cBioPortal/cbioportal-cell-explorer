@@ -86,6 +86,6 @@ describe('AdminGate', () => {
     mockByPath()
     renderAdmin()
     await waitFor(() => expect(screen.getByText('page body')).toBeTruthy())
-    expect(getMock).toHaveBeenCalledTimes(4)
+    expect(getMock).toHaveBeenCalledTimes(5)
   })
 })

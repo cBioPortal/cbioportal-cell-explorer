@@ -41,7 +41,7 @@ function ds(obs_columns: ObsColumn[] | null, facet_columns: Record<string, strin
 }
 
 function renderTab(dataset: AdminDataset) {
-  const value = { status: 'ready', replaceDataset: () => {}, saving: new Set<string>(), setSaving: () => {}, datasets: [dataset], collections: [], datasources: [], facets } as AdminData
+  const value = { status: 'ready', replaceDataset: () => {}, reload: async () => {}, filters: [], saving: new Set<string>(), setSaving: () => {}, datasets: [dataset], collections: [], datasources: [], facets } as AdminData
   render(
     <MemoryRouter>
       <AdminDataContext.Provider value={value}>

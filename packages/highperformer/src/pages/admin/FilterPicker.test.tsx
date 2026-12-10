@@ -52,7 +52,7 @@ const baseCols = [
 
 function renderPicker(dataset: AdminDataset, facet = cellType) {
   const replaceDataset = vi.fn()
-  const value = { status: 'ready', datasets: [dataset], collections: [], datasources: [], facets, replaceDataset, saving: new Set<string>(), setSaving: () => {} } as AdminData
+  const value = { status: 'ready', datasets: [dataset], collections: [], datasources: [], facets, filters: [], reload: async () => {}, replaceDataset, saving: new Set<string>(), setSaving: () => {} } as AdminData
   render(
     <AdminDataContext.Provider value={value}>
       <FilterPicker dataset={dataset} facet={facet} />
@@ -203,7 +203,7 @@ describe('FilterPicker', () => {
         })
       const a = ds({}, [col('tissue', 'tissue'), col('author_cell_type')])
       const b = { ...ds({}, baseCols), slug: 'beta' } as AdminDataset
-      const value = { status: 'ready', datasets: [a, b], collections: [], datasources: [], facets, replaceDataset: () => {}, saving, setSaving } as AdminData
+      const value = { status: 'ready', datasets: [a, b], collections: [], datasources: [], facets, replaceDataset: () => {}, reload: async () => {}, filters: [], saving, setSaving } as AdminData
       return (
         <AdminDataContext.Provider value={value}>
           <div data-testid="a-cell"><FilterPicker dataset={a} facet={cellType} /></div>
