@@ -37,6 +37,7 @@ interface Confirm {
   title: string
   body: ReactNode
   okText: string
+  danger?: boolean
   onOk: () => Promise<unknown>
 }
 
@@ -101,6 +102,7 @@ export default function AdminSettings() {
     setConfirm({
       title: `Turn off ${f.label}?`,
       okText: 'Turn off',
+      danger: true,
       body: (
         <>
           <p>
@@ -315,7 +317,7 @@ export default function AdminSettings() {
         open={confirm !== null}
         title={confirm?.title}
         okText={confirm?.okText}
-        okButtonProps={{ danger: true }}
+        okButtonProps={{ danger: confirm?.danger }}
         confirmLoading={busy}
         onOk={async () => {
           await confirm?.onOk()

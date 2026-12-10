@@ -102,6 +102,7 @@ describe('AdminSettings', () => {
     )).toBeTruthy()
     expect(within(confirm).getByText('1 dataset would have no main filter and move to Unannotated on the homepage.')).toBeTruthy()
     expect(calls.updateFilter).not.toHaveBeenCalled()
+    expect(within(confirm).getByRole('button', { name: 'Turn off' }).classList.contains('ant-btn-dangerous')).toBe(true)
     fireEvent.click(within(confirm).getByRole('button', { name: 'Turn off' }))
     await waitFor(() => expect(reload).toHaveBeenCalled())
     expect(calls.updateFilter).toHaveBeenCalledWith('disease', { enabled: false })
@@ -150,6 +151,8 @@ describe('AdminSettings', () => {
       'Auto will use organ_name instead of tissue for every dataset.',
     )
     expect(calls.updateFilter).not.toHaveBeenCalled()
+    // Not destructive: a neutral primary button, unlike turn-off.
+    expect(within(confirm).getByRole('button', { name: 'Change' }).classList.contains('ant-btn-dangerous')).toBe(false)
     fireEvent.click(within(confirm).getByRole('button', { name: 'Change' }))
     await waitFor(() => expect(reload).toHaveBeenCalled())
     expect(calls.updateFilter).toHaveBeenCalledWith('tissue', { canonical: 'organ_name' })
