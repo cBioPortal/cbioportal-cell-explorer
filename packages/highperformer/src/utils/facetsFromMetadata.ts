@@ -17,43 +17,8 @@ export interface ObsColumn {
   facet?: string | null
 }
 
-/**
- * Above this a facet stops being a filter and becomes a list to scroll.
- *
- * Set against the live catalogue, where the useful facets and the useless ones
- * separate cleanly:
- *
- *   cell_type          87   the most important facet there is — must survive
- *   development_stage  90   "41-year-old stage" x90; an axis, not a filter
- *   donor             276   identifiers
- *   tissue             46
- *   disease            15
- *
- * 100 is the only round number that keeps cell_type and drops the other two.
- * It is close to development_stage at 90, so this will need revisiting rather
- * than trusting: the real distinction is identifier-versus-category, and
- * cardinality is only a proxy for it. If the backend ever stops marking
- * `donor_id` and `development_stage` as facets, the ceiling can go entirely.
- */
-export const MAX_FACET_VALUES = 100
-
-/**
- * Facets that are categorical but not *choices*.
- *
- * `development_stage` carries 90 values of the form "1-month-old stage",
- * "10-year-old stage", "11-month-old stage" — a continuous axis expressed as
- * strings. Sorted any way a facet can sort it reads as nonsense, and selecting
- * "children" would mean ticking dozens of boxes. It is a range control's job,
- * not a checklist's.
- *
- * Kept separate from the cardinality ceiling on purpose: the ceiling is a proxy
- * for "is this an identifier", and this is a different failure. A facet can be
- * small and still be the wrong shape.
- */
-const NOT_A_CHOICE = new Set(['development_stage'])
-
 /** Ordering for facets we know; anything else sorts after, alphabetically. */
-const PREFERRED_ORDER = ['tissue', 'cell_type', 'disease', 'assay', 'sex', 'suspension_type']
+const PREFERRED_ORDER = ['tissue', 'cell_type', 'disease', 'assay']
 
 /**
  * `cell_type` arrives from both `cell_type` (87 ontology labels — "B cell",
@@ -98,25 +63,20 @@ export function labelForFacet(key: string): string {
 }
 
 /**
- * The facets worth offering across a whole catalogue.
- *
- * The ceiling is applied here, over the union across datasets, rather than per
- * dataset: a facet is unusable if it is huge *in aggregate*, however few values
- * any single dataset contributes.
+ * The filters offered across the whole catalogue: every facet the backend
+ * marks, however many values it has. The backend marks only the four main
+ * filters (Tissue, Cell type, Disease, Assay), so there is no ceiling to hide
+ * identifier-like facets any more; a long list is browsed with the sidebar's
+ * search and "Show all".
  */
 export function facetDefsFrom(perDataset: Record<string, string[]>[]): FacetDef[] {
-  const vocab = new Map<string, Set<string>>()
+  const keys = new Set<string>()
   for (const facets of perDataset) {
-    for (const [key, values] of Object.entries(facets)) {
-      const set = vocab.get(key) ?? new Set<string>()
-      for (const value of values) set.add(value)
-      vocab.set(key, set)
-    }
+    for (const [key, values] of Object.entries(facets)) if (values.length > 0) keys.add(key)
   }
 
-  return [...vocab.entries()]
-    .filter(([key, values]) => !NOT_A_CHOICE.has(key) && values.size <= MAX_FACET_VALUES)
-    .map(([key]) => {
+  return [...keys]
+    .map((key) => {
       const index = PREFERRED_ORDER.indexOf(key)
       return { key, label: labelForFacet(key), order: index === -1 ? 1000 : index * 10 }
     })
