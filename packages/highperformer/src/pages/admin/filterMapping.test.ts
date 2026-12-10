@@ -27,6 +27,13 @@ function dataset(columns: ObsColumn[] | null, facet_columns: Record<string, stri
   } as unknown as AdminDataset
 }
 
+function failedFirst(): AdminDataset {
+  return {
+    id: 'f', slug: 'f', name: 'f', facet_columns: {},
+    metadata: { status: 'error', fetched_at: null, obs_columns: [] },
+  } as unknown as AdminDataset
+}
+
 describe('filterState', () => {
   it('auto when no setting and a column is tagged', () => {
     const c = col('cell_type', 'cell_type')
@@ -63,6 +70,9 @@ describe('filterState', () => {
   })
   it('unknown without metadata', () => {
     expect(filterState(dataset(null), cellType)).toEqual({ kind: 'unknown' })
+  })
+  it('unknown when the first harvest failed', () => {
+    expect(filterState(failedFirst(), cellType)).toEqual({ kind: 'unknown' })
   })
 })
 
@@ -114,5 +124,13 @@ describe('usedBy', () => {
     expect(usedBy(d, facets, 'author_cell_type', 'tissue')).toBe('Cell type')
     expect(usedBy(d, facets, 'author_cell_type', 'cell_type')).toBeNull()
     expect(usedBy(d, facets, 'nope', 'tissue')).toBeNull()
+  })
+})
+
+describe('failed first harvest', () => {
+  it('is not counted in coverage and does not need attention', () => {
+    const f = failedFirst()
+    expect(filterCoverage([f], [cellType])[cellType.key].known).toBe(0)
+    expect(needsAttention(f, [cellType])).toBe(false)
   })
 })

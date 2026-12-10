@@ -113,6 +113,8 @@ describe('missing-filters', () => {
     expect(problemCounts(list, facets)['missing-filters']).toBe(1)
     expect(hasProblem(list[0], 'missing-filters', facets)).toBe(true)
     expect(hasProblem(list[2], 'missing-filters', facets)).toBe(false)
+    const failed = dataset({ slug: 'failed', metadata: metadata({ status: 'error', fetched_at: null, obs_columns: [] } as Partial<Metadata>) })
+    expect(hasProblem(failed, 'missing-filters', facets)).toBe(false)
     const groups = groupDatasets(list, [], { query: '', problem: 'missing-filters' }, facets)
     expect(groups[0].datasets.map((d) => d.slug)).toEqual(['one-missing'])
   })

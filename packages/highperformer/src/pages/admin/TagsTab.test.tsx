@@ -41,7 +41,7 @@ function ds(obs_columns: ObsColumn[] | null, facet_columns: Record<string, strin
 }
 
 function renderTab(dataset: AdminDataset) {
-  const value = { status: 'ready', replaceDataset: () => {}, datasets: [dataset], collections: [], datasources: [], facets } as AdminData
+  const value = { status: 'ready', replaceDataset: () => {}, saving: new Set<string>(), setSaving: () => {}, datasets: [dataset], collections: [], datasources: [], facets } as AdminData
   render(
     <MemoryRouter>
       <AdminDataContext.Provider value={value}>
@@ -90,7 +90,20 @@ describe('TagsTab', () => {
 
   it('says when no column has the canonical name', () => {
     renderTab(ds(sample, sampleMapping))
-    expect(filterRow('Assay').textContent).toContain('No column named assay.')
+    expect(filterRow('Assay').textContent).toContain('Choose a column.')
+    expect(filterRow('Assay').textContent).not.toContain('No column named')
+  })
+
+  it('says why an ineligible canonical column cannot feed the filter', () => {
+    renderTab(ds([col('assay', 'string', null)]))
+    expect(filterRow('Assay').textContent).toContain(
+      'Choose a column. assay has no recorded values (over 100 categories or not categorical).',
+    )
+  })
+
+  it('says when the canonical column is used by another filter', () => {
+    renderTab(ds([col('assay', 'categorical', ['x'], 'tissue')]))
+    expect(filterRow('Assay').textContent).toContain('Choose a column. assay is used by Tissue.')
   })
 
   it('says when the set column is missing', () => {
@@ -131,6 +144,15 @@ describe('TagsTab', () => {
     expect(screen.getAllByText(/^v\d+$/)).toHaveLength(20)
     fireEvent.click(screen.getByText('show all (30)'))
     expect(screen.getAllByText(/^v\d+$/)).toHaveLength(30)
+  })
+
+  it('says not harvested when the first harvest failed', () => {
+    const failed = {
+      id: 'alpha', slug: 'alpha', name: 'Alpha', facet_columns: {},
+      metadata: { status: 'error', fetched_at: null, obs_columns: [] },
+    } as unknown as AdminDataset
+    renderTab(failed)
+    expect(screen.getByText('Not harvested yet')).toBeTruthy()
   })
 
   it('says when metadata is missing', () => {

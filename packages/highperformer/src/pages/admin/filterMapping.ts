@@ -12,6 +12,9 @@ const normalise = (name: string) => name.toLowerCase().replace(/[\s_-]/g, '')
 
 export const isEligible = (c: ObsColumn): boolean => c.dtype === 'categorical' && c.values != null
 
+/** Whether a harvest has succeeded; a failed first harvest has no columns to judge. */
+export const isHarvested = (d: AdminDataset): boolean => d.metadata != null && d.metadata.fetched_at !== null
+
 /** Whether the dataset's columns are known and at least one could be picked for a filter. */
 export function canEdit(d: AdminDataset): boolean {
   const cols = d.metadata?.obs_columns
@@ -33,7 +36,7 @@ export function suggestionsFor(d: AdminDataset, f: FacetDefinition): ObsColumn[]
 
 export function filterState(d: AdminDataset, f: FacetDefinition): FilterState {
   const cols = d.metadata?.obs_columns
-  if (!cols) return { kind: 'unknown' }
+  if (!cols || !isHarvested(d)) return { kind: 'unknown' }
   const tagged = cols.find((c) => c.facet === f.key)
   const setting = d.facet_columns ?? {}
   const suggestion = suggestionsFor(d, f).find((c) => c.facet == null || c.facet === f.key) ?? null
@@ -57,7 +60,7 @@ export function filterCoverage(datasets: AdminDataset[], facets: FacetDefinition
     facets.map((f) => [f.key, { fed: 0, known: 0, set: 0, none: 0, broken: 0 }]),
   )
   for (const d of datasets) {
-    if (!d.metadata?.obs_columns) continue
+    if (!d.metadata?.obs_columns || !isHarvested(d)) continue
     for (const f of facets) {
       const c = out[f.key]
       const s = filterState(d, f)

@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { Card, Checkbox, Input, Space, Table, Tag, Typography } from 'antd'
 import FilterPicker from '../FilterPicker'
-import { filterState } from '../filterMapping'
+import { filterState, isHarvested, usedBy } from '../filterMapping'
 import { DANGER, plural } from '../statusIcons'
 import { otherColumns } from '../tagMapping'
 import { useAdminContext } from '../useAdminData'
@@ -45,6 +45,7 @@ function ColumnLine({ column }: { column: ObsColumn }) {
 
 /** What feeds a filter: the effective column's values, or why nothing does. */
 function FilterDetail({ dataset, facet }: { dataset: AdminDataset; facet: FacetDefinition }) {
+  const { facets } = useAdminContext()
   const state = filterState(dataset, facet)
   switch (state.kind) {
     case 'auto':
@@ -52,8 +53,21 @@ function FilterDetail({ dataset, facet }: { dataset: AdminDataset; facet: FacetD
       return <ColumnLine column={state.column} />
     case 'none':
       return <Text type="secondary">Blocked: this dataset has no {facet.label} filter.</Text>
-    case 'missing':
-      return <Text type="warning">No column named <Text code>{facet.canonical}</Text>.</Text>
+    case 'missing': {
+      const canonical = dataset.metadata?.obs_columns?.find((c) => c.name === facet.canonical)
+      const other = canonical ? usedBy(dataset, facets, canonical.name, facet.key) : null
+      return (
+        <Text type="warning">
+          Choose a column.
+          {canonical && (
+            <>
+              {' '}<Text code>{facet.canonical}</Text>{' '}
+              {other ? `is used by ${other}.` : 'has no recorded values (over 100 categories or not categorical).'}
+            </>
+          )}
+        </Text>
+      )
+    }
     case 'broken':
       return (
         <Text style={{ color: DANGER }}>
@@ -77,7 +91,7 @@ export default function TagsTab({ dataset }: { dataset: AdminDataset }) {
   const ordered = useMemo(() => [...facets].sort((a, b) => a.order - b.order), [facets])
   const others = useMemo(() => otherColumns(dataset, ordered), [dataset, ordered])
 
-  if (dataset.metadata?.obs_columns == null) return <p>Not harvested yet</p>
+  if (!isHarvested(dataset) || dataset.metadata?.obs_columns == null) return <p>Not harvested yet</p>
 
   const q = query.trim().toLowerCase()
   const shownOthers = others.filter(
