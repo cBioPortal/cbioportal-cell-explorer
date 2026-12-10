@@ -7,6 +7,7 @@ import {
   MinusCircleOutlined,
   QuestionCircleOutlined,
   TableOutlined,
+  TagsOutlined,
   WarningFilled,
 } from '@ant-design/icons'
 import { formatCount } from '../../utils/formatCount'
@@ -19,8 +20,9 @@ import {
   type DatasetGroup,
   type Problem,
 } from './datasetGroups'
-import { Features, Harvest, PrivateIcon, Strata, plural } from './statusIcons'
-import type { AdminDataset } from './types'
+import { canEdit, filterState } from './filterMapping'
+import { DANGER, Features, Harvest, PrivateIcon, Strata, WARN, plural } from './statusIcons'
+import type { AdminDataset, FacetDefinition } from './types'
 import { useAdminContext } from './useAdminData'
 
 const { Text } = Typography
@@ -28,6 +30,7 @@ const { Text } = Typography
 
 const PROBLEM_ICONS: Record<Problem, ReactNode> = {
   'harvest-error': <WarningFilled />,
+  'missing-filters': <TagsOutlined />,
   'not-harvested': <MinusCircleOutlined />,
   'strata-unknown': <QuestionCircleOutlined />,
   'no-strata': <TableOutlined />,
@@ -36,6 +39,7 @@ const PROBLEM_ICONS: Record<Problem, ReactNode> = {
 
 const PROBLEM_LABELS: Record<Problem, string> = {
   'harvest-error': 'Harvest errors',
+  'missing-filters': 'Missing filters',
   'not-harvested': 'Not harvested',
   'strata-unknown': 'Strata unknown',
   'no-strata': 'No strata',
@@ -53,7 +57,35 @@ function cellsOf(r: Row): number {
   return (r.kind === 'group' ? r.group.cells : r.dataset.metadata?.n_obs) ?? -1
 }
 
-function NameCell({ d, collection }: { d: AdminDataset; collection: string | null }) {
+function FilterMarker({ d, facets }: { d: AdminDataset; facets: FacetDefinition[] }) {
+  const missing: string[] = []
+  const broken: string[] = []
+  for (const f of facets) {
+    const s = filterState(d, f)
+    if (s.kind === 'missing') missing.push(f.label)
+    else if (s.kind === 'broken') broken.push(`${f.label} (${s.name})`)
+  }
+  if (missing.length === 0 && broken.length === 0) return null
+  const parts = [
+    ...(missing.length ? [`Missing: ${missing.join(', ')}`] : []),
+    ...(broken.length ? [`Broken: ${broken.join(', ')}`] : []),
+  ]
+  const text = parts.join(' · ')
+  const tip = canEdit(d) ? text : `${text} · Refresh this dataset's metadata to choose columns.`
+  return (
+    <Tooltip title={tip}>
+      <span
+        role="img"
+        aria-label={`Filters need attention: ${text}`}
+        style={{ color: broken.length ? DANGER : WARN, flexShrink: 0 }}
+      >
+        ◇
+      </span>
+    </Tooltip>
+  )
+}
+
+function NameCell({ d, collection, facets }: { d: AdminDataset; collection: string | null; facets: FacetDefinition[] }) {
   const tip = (
     <div>
       <div>{d.name}</div>
@@ -70,6 +102,7 @@ function NameCell({ d, collection }: { d: AdminDataset; collection: string | nul
           {displayName(d.name, collection)}
         </Link>
       </Tooltip>
+      <FilterMarker d={d} facets={facets} />
       {!d.is_public && (
         <PrivateIcon d={d} />
       )}
@@ -78,7 +111,7 @@ function NameCell({ d, collection }: { d: AdminDataset; collection: string | nul
 }
 
 export default function AdminDatasets() {
-  const { datasets, collections, status } = useAdminContext()
+  const { datasets, collections, facets, status } = useAdminContext()
   const [params] = useSearchParams()
   // ?q= lets the dataset page's collection breadcrumb land on that collection.
   const [query, setQuery] = useState(() => params.get('q') ?? '')
@@ -86,10 +119,10 @@ export default function AdminDatasets() {
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set())
 
   const summary = useMemo(() => summarise(datasets), [datasets])
-  const counts = useMemo(() => problemCounts(datasets), [datasets])
+  const counts = useMemo(() => problemCounts(datasets, facets), [datasets, facets])
   const groups = useMemo(
-    () => groupDatasets(datasets, collections, { query, problem }),
-    [datasets, collections, query, problem],
+    () => groupDatasets(datasets, collections, { query, problem }, facets),
+    [datasets, collections, query, problem, facets],
   )
 
   const rows: Row[] = groups.map((g) => ({
@@ -120,7 +153,7 @@ export default function AdminDatasets() {
             <Text type="secondary">· {plural(r.group.datasets.length, 'dataset')}</Text>
           </span>
         ) : (
-          <NameCell d={r.dataset} collection={r.collection} />
+          <NameCell d={r.dataset} collection={r.collection} facets={facets} />
         ),
     },
     {

@@ -142,7 +142,7 @@ export default function MappingGrid({ datasets, collections, facets }: Props) {
   const coverage = useMemo(() => filterCoverage(datasets, ordered), [datasets, ordered])
 
   const rows: Row[] = useMemo(() => {
-    const groups = groupDatasets(datasets, collections, { query, problem: null })
+    const groups = groupDatasets(datasets, collections, { query, problem: null }, facets)
     return groups
       .map((g): Row => {
         const children: Row[] = g.datasets

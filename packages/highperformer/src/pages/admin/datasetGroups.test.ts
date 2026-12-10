@@ -2,10 +2,18 @@ import { describe, expect, it } from 'vitest'
 import {
   displayName,
   groupDatasets,
+  hasProblem,
   problemCounts,
   summarise,
 } from './datasetGroups'
-import type { AdminCollection, AdminDataset } from './types'
+import type { AdminCollection, AdminDataset, FacetDefinition } from './types'
+
+const facets = [
+  { key: 'tissue', label: 'Tissue', canonical: 'tissue', suggested: [], order: 0 },
+  { key: 'assay', label: 'Assay', canonical: 'assay', suggested: [], order: 1 },
+] as unknown as FacetDefinition[]
+
+const col = (name: string, facet: string | null = null) => ({ name, dtype: 'categorical', values: ['a'], facet })
 
 type Metadata = NonNullable<AdminDataset['metadata']>
 
@@ -81,8 +89,9 @@ describe('summarise', () => {
 
 describe('problemCounts', () => {
   it('counts each problem once, blaming a failed harvest not the strata', () => {
-    expect(problemCounts(datasets)).toEqual({
+    expect(problemCounts(datasets, facets)).toEqual({
       'harvest-error': 1,
+      'missing-filters': 0,
       'not-harvested': 1,
       'strata-unknown': 1,
       'no-strata': 1,
@@ -91,9 +100,27 @@ describe('problemCounts', () => {
   })
 })
 
+describe('missing-filters', () => {
+  const withCols = (slug: string, cols: unknown[]) =>
+    dataset({ slug, metadata: metadata({ obs_columns: cols } as Partial<Metadata>) })
+
+  it('counts a dataset with one missing filter, not never-harvested ones', () => {
+    const list = [
+      withCols('one-missing', [col('tissue', 'tissue')]),
+      withCols('all-set', [col('tissue', 'tissue'), col('assay', 'assay')]),
+      dataset({ slug: 'never', metadata: null }),
+    ]
+    expect(problemCounts(list, facets)['missing-filters']).toBe(1)
+    expect(hasProblem(list[0], 'missing-filters', facets)).toBe(true)
+    expect(hasProblem(list[2], 'missing-filters', facets)).toBe(false)
+    const groups = groupDatasets(list, [], { query: '', problem: 'missing-filters' }, facets)
+    expect(groups[0].datasets.map((d) => d.slug)).toEqual(['one-missing'])
+  })
+})
+
 describe('groupDatasets', () => {
   it('groups by collection name with no collection last', () => {
-    const groups = groupDatasets(datasets, collections, { query: '', problem: null })
+    const groups = groupDatasets(datasets, collections, { query: '', problem: null }, facets)
     expect(groups.map((g) => g.name)).toEqual(['Atlas B', 'HTAN Neuroblastoma', null])
     const nb = groups[1]
     expect(nb.datasets.map((d) => d.slug)).toEqual(['nb-all', 'nb-mac'])
@@ -101,20 +128,20 @@ describe('groupDatasets', () => {
   })
 
   it('leaves cells unknown when no dataset in the group reports a count', () => {
-    const groups = groupDatasets(datasets, collections, { query: 'never', problem: null })
+    const groups = groupDatasets(datasets, collections, { query: 'never', problem: null }, facets)
     expect(groups[0].cells).toBeNull()
   })
 
   it('search matches name, slug or collection and drops empty groups', () => {
-    expect(groupDatasets(datasets, collections, { query: 'macro', problem: null }).map((g) => g.name)).toEqual([
+    expect(groupDatasets(datasets, collections, { query: 'macro', problem: null }, facets).map((g) => g.name)).toEqual([
       'HTAN Neuroblastoma',
     ])
-    expect(groupDatasets(datasets, collections, { query: 'NB-ALL', problem: null })[0].datasets).toHaveLength(1)
-    expect(groupDatasets(datasets, collections, { query: 'atlas b', problem: null })[0].datasets).toHaveLength(3)
+    expect(groupDatasets(datasets, collections, { query: 'NB-ALL', problem: null }, facets)[0].datasets).toHaveLength(1)
+    expect(groupDatasets(datasets, collections, { query: 'atlas b', problem: null }, facets)[0].datasets).toHaveLength(3)
   })
 
   it('filters to one problem', () => {
-    const groups = groupDatasets(datasets, collections, { query: '', problem: 'harvest-error' })
+    const groups = groupDatasets(datasets, collections, { query: '', problem: 'harvest-error' }, facets)
     expect(groups).toHaveLength(1)
     expect(groups[0].name).toBeNull()
     expect(groups[0].datasets.map((d) => d.slug)).toEqual(['loose'])

@@ -3,7 +3,7 @@ import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeAll, describe, expect, it } from 'vitest'
 import AdminDatasets from './AdminDatasets'
 import { AdminDataContext, type AdminData } from './useAdminData'
-import type { AdminDataset } from './types'
+import type { AdminDataset, FacetDefinition } from './types'
 
 beforeAll(() => {
   window.matchMedia = ((query: string) => ({
@@ -76,14 +76,26 @@ const datasets: AdminDataset[] = [
   }),
 ]
 
-function renderPage(url = '/admin') {
+const facets = [
+  { key: 'tissue', label: 'Tissue', canonical: 'tissue', suggested: [], order: 0 },
+  { key: 'assay', label: 'Assay', canonical: 'assay', suggested: [], order: 1 },
+] as unknown as FacetDefinition[]
+const tagged = (name: string, facet: string) => ({ name, dtype: 'categorical', values: ['a'], facet })
+const gappy = dataset({
+  id: '5',
+  name: 'Epsilon',
+  slug: 'epsilon',
+  metadata: metadata({ obs_columns: [tagged('tissue', 'tissue')] } as Partial<Metadata>),
+})
+
+function renderPage(url = '/admin', list = datasets, facetList: FacetDefinition[] = []) {
   const value: AdminData = {
     status: 'ready',
     replaceDataset: () => {},
-    datasets,
+    datasets: list,
     collections: [{ id: 'c1', name: 'Coll One' } as AdminData['collections'][number]],
     datasources: [],
-    facets: [],
+    facets: facetList,
   }
   render(
     <MemoryRouter initialEntries={[url]}>
@@ -188,5 +200,14 @@ describe('AdminDatasets', () => {
     renderPage()
     expect(screen.getByText('Alpha Atlas').closest('a')!.getAttribute('href')).toBe('/admin/datasets/alpha')
     expect(screen.getByText('Beta Set').closest('a')!.getAttribute('href')).toBe('/admin/datasets/beta-slug')
+  })
+
+  it('flags missing filters and filters the table by them', () => {
+    renderPage('/admin', [...datasets, gappy], facets)
+    expect(within(rowOf('Epsilon')).getByLabelText('Filters need attention: Missing: Assay')).toBeTruthy()
+    expect(within(rowOf('Beta Set')).queryByLabelText(/Filters need attention/)).toBeNull()
+    fireEvent.click(screen.getByText('Missing filters'))
+    expect(screen.getByText('Epsilon')).toBeTruthy()
+    expect(screen.queryByText('Beta Set')).toBeNull()
   })
 })

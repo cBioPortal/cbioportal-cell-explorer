@@ -1,9 +1,10 @@
 import { collectionName, harvestState, strataState } from './adminFormat'
-import type { AdminCollection, AdminDataset } from './types'
+import { needsAttention } from './filterMapping'
+import type { AdminCollection, AdminDataset, FacetDefinition } from './types'
 
-export type Problem = 'harvest-error' | 'not-harvested' | 'strata-unknown' | 'no-strata' | 'private'
+export type Problem = 'harvest-error' | 'missing-filters' | 'not-harvested' | 'strata-unknown' | 'no-strata' | 'private'
 
-export const PROBLEMS: Problem[] = ['harvest-error', 'not-harvested', 'strata-unknown', 'no-strata', 'private']
+export const PROBLEMS: Problem[] = ['harvest-error', 'missing-filters', 'not-harvested', 'strata-unknown', 'no-strata', 'private']
 
 export interface DatasetGroup {
   /** Collection id, or null for datasets in no collection. */
@@ -32,11 +33,13 @@ export function displayName(name: string, collection: string | null): string {
   return name
 }
 
-export function hasProblem(d: AdminDataset, problem: Problem): boolean {
+export function hasProblem(d: AdminDataset, problem: Problem, facets: FacetDefinition[]): boolean {
   const harvest = harvestState(d.metadata).kind
   switch (problem) {
     case 'harvest-error':
       return harvest === 'error'
+    case 'missing-filters':
+      return needsAttention(d, facets)
     case 'not-harvested':
       return harvest === 'unknown'
     // A failed harvest also leaves strata unknown; count it under the harvest.
@@ -49,9 +52,9 @@ export function hasProblem(d: AdminDataset, problem: Problem): boolean {
   }
 }
 
-export function problemCounts(datasets: AdminDataset[]): Record<Problem, number> {
+export function problemCounts(datasets: AdminDataset[], facets: FacetDefinition[]): Record<Problem, number> {
   const counts = Object.fromEntries(PROBLEMS.map((p) => [p, 0])) as Record<Problem, number>
-  for (const d of datasets) for (const p of PROBLEMS) if (hasProblem(d, p)) counts[p] += 1
+  for (const d of datasets) for (const p of PROBLEMS) if (hasProblem(d, p, facets)) counts[p] += 1
   return counts
 }
 
@@ -68,13 +71,14 @@ export function groupDatasets(
   datasets: AdminDataset[],
   collections: AdminCollection[],
   { query, problem }: { query: string; problem: Problem | null },
+  facets: FacetDefinition[],
 ): DatasetGroup[] {
   const q = query.trim().toLowerCase()
   const groups = new Map<string | null, DatasetGroup>()
 
   for (const d of datasets) {
     const coll = collectionName(d.collection_id, collections)
-    if (problem && !hasProblem(d, problem)) continue
+    if (problem && !hasProblem(d, problem, facets)) continue
     if (q && ![d.name, d.slug, coll ?? ''].some((s) => s.toLowerCase().includes(q))) continue
     const id = coll == null ? null : d.collection_id
     let group = groups.get(id)
