@@ -205,9 +205,31 @@ describe('AdminSettings', () => {
     fireEvent.change(within(editor).getByLabelText('Label'), { target: { value: 'Organ' } })
     fireEvent.click(within(editor).getByRole('button', { name: 'Save' }))
     expect(await screen.findByText('organ is already a name of Tissue')).toBeTruthy()
-    expect(reload).not.toHaveBeenCalled()
     // The editor stays open so the admin can fix the value.
     expect(modalTitle('Edit Cell type')).toBeTruthy()
+  })
+
+  it('reloads after a failed save so stale settings recover', async () => {
+    // e.g. another admin added a filter: the reorder is refused until the list is fresh.
+    result.impl = () => Promise.reject(new Error('order must list every filter exactly once'))
+    const { reload } = renderPage()
+    fireEvent.click(screen.getByRole('button', { name: 'Move Cell type up' }))
+    expect(await screen.findByText('order must list every filter exactly once')).toBeTruthy()
+    await waitFor(() => expect(reload).toHaveBeenCalled())
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Move Cell type up' }).hasAttribute('disabled')).toBe(false))
+  })
+
+  it('a failed reload after a failed save shows only the save error', async () => {
+    // Distinct text: antd's message toasts outlive each test's cleanup.
+    result.impl = () => Promise.reject(new Error('reorder refused'))
+    const { reload } = renderPage(FOUR, () => Promise.reject(new Error('Request failed (500)')))
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Move Cell type up' }))
+    })
+    expect(await screen.findByText('reorder refused')).toBeTruthy()
+    await waitFor(() => expect(reload).toHaveBeenCalled())
+    expect(screen.queryByText(/Request failed \(500\)/)).toBeNull()
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Move Cell type up' }).hasAttribute('disabled')).toBe(false))
   })
 
   it('shows a reload failure after a successful save', async () => {

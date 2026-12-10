@@ -67,6 +67,12 @@ export default function AdminSettings() {
       await work()
     } catch (e) {
       message.error(errorText(e))
+      // The page may be stale (e.g. another admin added a filter); refresh so a retry can succeed.
+      try {
+        await reload()
+      } catch {
+        // The save error already shown is the one that matters.
+      }
       setBusy(false)
       return false
     }
