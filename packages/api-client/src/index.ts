@@ -206,11 +206,11 @@ export interface paths {
         };
         /**
          * List Unmapped Columns
-         * @description Obs columns that matched no facet definition, most common first.
+         * @description Obs columns the dataset's resolver did not tag, most common first.
          *
-         *     An unmapped column is a dataset quietly missing a facet it should have.
-         *     Surfacing it is what turns "add an alias" into a decision someone can make,
-         *     rather than a silence nobody notices.
+         *     Includes a canonical column displaced by an override or ineligible. An
+         *     untagged column is a dataset possibly missing a filter it should have;
+         *     surfacing it turns "set a mapping" into a decision someone can make.
          */
         get: operations["list_unmapped_columns_api_admin_facets_unmapped_get"];
         put?: never;
@@ -915,6 +915,10 @@ export interface components {
             anonymous_chat: boolean;
             /** Mcp Enabled */
             mcp_enabled: boolean;
+            /** Facet Columns */
+            facet_columns: {
+                [key: string]: string | null;
+            };
             metadata?: components["schemas"]["DatasetMetadataAdminResponse"] | null;
         };
         /** DatasetCollectionRef */
@@ -1105,6 +1109,10 @@ export interface components {
             mcp_enabled?: boolean | null;
             /** Collection Id */
             collection_id?: string | null;
+            /** Facet Columns */
+            facet_columns?: {
+                [key: string]: string | null;
+            } | null;
         };
         /** DatasourceCreate */
         DatasourceCreate: {
@@ -1167,8 +1175,10 @@ export interface components {
             label: string;
             /** Order */
             order: number;
-            /** Columns */
-            columns: string[];
+            /** Canonical */
+            canonical: string;
+            /** Suggested */
+            suggested: string[];
         };
         /** FeedbackRequest */
         FeedbackRequest: {
