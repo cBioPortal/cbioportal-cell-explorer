@@ -8,7 +8,7 @@ import { PolygonLayer, ScatterplotLayer, TextLayer } from '@deck.gl/layers'
 import { CollisionFilterExtension, DataFilterExtension } from '@deck.gl/extensions'
 import { _StatsWidget as StatsWidget } from '@deck.gl/widgets'
 import { ProfileBar, PROFILE_BAR_HEIGHT, saveProfileSession } from '@cbioportal-cell-explorer/profiler'
-import useAppStore from '../store/useAppStore'
+import useAppStore, { selectIsAdmin } from '../store/useAppStore'
 import type { SpatialSelectionGroup } from '../store/useAppStore'
 import { usePostMessage } from '../config/usePostMessage'
 import { parseConfig } from '../config/parseConfig'
@@ -659,6 +659,10 @@ function EdgeTab({ onClick, onMouseDown, side, icon, cursor }: {
 function ProfileBarWrapper({ onHide }: { onHide: () => void }) {
   const adata = useAppStore((s) => s.adata)
   const datasetUrl = useAppStore((s) => s.datasetUrl)
+  const datasetSlug = useAppStore((s) => s.datasetSlug)
+  // Saved sessions live on /profile when that page is built in; otherwise on
+  // the dataset's admin Performance tab.
+  const savedAt = ENABLE_PROFILER || !datasetSlug ? '/profile' : `/admin/datasets/${encodeURIComponent(datasetSlug)}?tab=performance`
 
   return (
     <ProfileBar
@@ -666,7 +670,7 @@ function ProfileBarWrapper({ onHide }: { onHide: () => void }) {
       onSave={(entries: unknown[]) => {
         if (adata) saveProfileSession(datasetUrl, adata.nObs, adata.nVar, entries)
       }}
-      renderLink={(children) => <Link to="/profile">{children}</Link>}
+      renderLink={(children) => <Link to={savedAt}>{children}</Link>}
       onHide={onHide}
     />
   )
@@ -681,7 +685,11 @@ function View() {
   // bottom padding for content; when hidden we remove that padding so layout
   // reflows into the freed area.
   const [profilerHidden, setProfilerHidden] = useState(false)
-  const profilerVisible = ENABLE_PROFILER && !profilerHidden
+  // Admins can also turn the bar on per visit with ?profile=1 (read once: the
+  // viewer rewrites its URL as the view changes).
+  const isAdmin = useAppStore(selectIsAdmin)
+  const [profileRequested] = useState(() => searchParams.get('profile') === '1')
+  const profilerVisible = (ENABLE_PROFILER || (profileRequested && isAdmin)) && !profilerHidden
   const openDataset = useAppStore((s) => s.openDataset)
   const openCatalogDataset = useAppStore((s) => s.openCatalogDataset)
   const loadingError = useAppStore((s) => s.loadingError)

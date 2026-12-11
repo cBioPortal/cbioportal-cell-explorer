@@ -17,6 +17,8 @@ export interface paths {
          *
          *     ``next`` is the page to return to after login (a path on this site, e.g.
          *     ``/view?dataset=spectrum``). It is kept in a cookie for the round trip.
+         *     After a sign-out the provider is asked to show its account chooser, so the
+         *     user can pick a different account instead of being signed straight back in.
          */
         get: operations["login_api_auth_login_get"];
         put?: never;
@@ -102,7 +104,10 @@ export interface paths {
         put?: never;
         /**
          * Logout
-         * @description Clear auth cookies.
+         * @description Sign out: end the provider session, clear auth cookies, mark the browser.
+         *
+         *     Ending the provider's SSO session is best effort — if it fails the user is
+         *     still signed out here. The marker makes the next login ask for an account.
          */
         post: operations["logout_api_auth_logout_post"];
         delete?: never;
@@ -201,13 +206,33 @@ export interface paths {
         };
         /**
          * List Unmapped Columns
-         * @description Obs columns that matched no facet definition, most common first.
+         * @description Obs columns the dataset's resolver did not tag, most common first.
          *
-         *     An unmapped column is a dataset quietly missing a facet it should have.
-         *     Surfacing it is what turns "add an alias" into a decision someone can make,
-         *     rather than a silence nobody notices.
+         *     Includes a canonical column displaced by an override or ineligible. An
+         *     untagged column is a dataset possibly missing a filter it should have;
+         *     surfacing it turns "set a mapping" into a decision someone can make.
          */
         get: operations["list_unmapped_columns_api_admin_facets_unmapped_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/facets/definitions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Facet Definitions
+         * @description The enabled filters, in sidebar order.
+         */
+        get: operations["list_facet_definitions_api_admin_facets_definitions_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -327,6 +352,116 @@ export interface paths {
         post?: never;
         /** Delete Collection */
         delete: operations["delete_collection_api_admin_collections__slug__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/mcp-resources": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Mcp Resources */
+        get: operations["list_mcp_resources_api_admin_mcp_resources_get"];
+        put?: never;
+        /**
+         * Create Mcp Resource
+         * @description Register an MCP server. The key is returned here once and never again.
+         */
+        post: operations["create_mcp_resource_api_admin_mcp_resources_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/mcp-resources/{resource_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Revoke Mcp Resource */
+        delete: operations["revoke_mcp_resource_api_admin_mcp_resources__resource_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/oauth/grants/{user_sub}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Revoke User Grants
+         * @description End all of a user's MCP connections; their tokens stop working at once.
+         */
+        delete: operations["revoke_user_grants_api_admin_oauth_grants__user_sub__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/filters": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Filters */
+        get: operations["list_filters_api_admin_filters_get"];
+        put?: never;
+        /** Add Filter */
+        post: operations["add_filter_api_admin_filters_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/filters/order": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Reorder Filters */
+        put: operations["reorder_filters_api_admin_filters_order_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/filters/{key}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Update Filter */
+        put: operations["update_filter_api_admin_filters__key__put"];
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -463,6 +598,23 @@ export interface paths {
          * @description Get one collection and the datasets in it the caller can access.
          */
         get: operations["get_collection_api_collections__slug__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/filters": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Public Filters */
+        get: operations["list_public_filters_api_filters_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -622,6 +774,20 @@ export interface components {
             can_chat: boolean;
             /** Reason */
             reason?: string | null;
+            /**
+             * Anonymous
+             * @default false
+             */
+            anonymous: boolean;
+        };
+        /** CoarseStrataTableSummary */
+        CoarseStrataTableSummary: {
+            /** Axes */
+            axes: string[];
+            /** N Strata */
+            n_strata: number;
+            /** Slug */
+            slug: string;
         };
         /** CollectionAdminListResponse */
         CollectionAdminListResponse: {
@@ -814,6 +980,14 @@ export interface components {
             } | null;
             /** Chat Enabled */
             chat_enabled: boolean;
+            /** Anonymous Chat */
+            anonymous_chat: boolean;
+            /** Mcp Enabled */
+            mcp_enabled: boolean;
+            /** Facet Columns */
+            facet_columns: {
+                [key: string]: string | null;
+            };
             metadata?: components["schemas"]["DatasetMetadataAdminResponse"] | null;
         };
         /** DatasetCollectionRef */
@@ -870,6 +1044,16 @@ export interface components {
              * @default false
              */
             chat_enabled: boolean;
+            /**
+             * Anonymous Chat
+             * @default false
+             */
+            anonymous_chat: boolean;
+            /**
+             * Mcp Enabled
+             * @default false
+             */
+            mcp_enabled: boolean;
         };
         /** DatasetListResponse */
         DatasetListResponse: {
@@ -901,6 +1085,7 @@ export interface components {
             x_dtype: string | null;
             /** X Encoding */
             x_encoding: string | null;
+            strata?: components["schemas"]["StrataSummary"] | null;
             /** Fetched At */
             fetched_at: string | null;
             /**
@@ -987,8 +1172,16 @@ export interface components {
             } | null;
             /** Chat Enabled */
             chat_enabled?: boolean | null;
+            /** Anonymous Chat */
+            anonymous_chat?: boolean | null;
+            /** Mcp Enabled */
+            mcp_enabled?: boolean | null;
             /** Collection Id */
             collection_id?: string | null;
+            /** Facet Columns */
+            facet_columns?: {
+                [key: string]: string | null;
+            } | null;
         };
         /** DatasourceCreate */
         DatasourceCreate: {
@@ -1038,6 +1231,24 @@ export interface components {
             /** Credential Ref */
             credential_ref?: string | null;
         };
+        /** FacetDefinitionListResponse */
+        FacetDefinitionListResponse: {
+            /** Facets */
+            facets: components["schemas"]["FacetDefinitionResponse"][];
+        };
+        /** FacetDefinitionResponse */
+        FacetDefinitionResponse: {
+            /** Key */
+            key: string;
+            /** Label */
+            label: string;
+            /** Order */
+            order: number;
+            /** Canonical */
+            canonical: string;
+            /** Suggested */
+            suggested: string[];
+        };
         /** FeedbackRequest */
         FeedbackRequest: {
             /**
@@ -1063,6 +1274,75 @@ export interface components {
              */
             updated_at: string;
         };
+        /** FilterAdminResponse */
+        FilterAdminResponse: {
+            /** Key */
+            key: string;
+            /** Label */
+            label: string;
+            /** Order */
+            order: number;
+            /** Canonical */
+            canonical: string;
+            /** Suggested */
+            suggested: string[];
+            /** Enabled */
+            enabled: boolean;
+        };
+        /** FilterCreate */
+        FilterCreate: {
+            /** Key */
+            key: string;
+            /** Label */
+            label: string;
+            /** Canonical */
+            canonical: string;
+            /**
+             * Suggested
+             * @default []
+             */
+            suggested: string[];
+        };
+        /** FilterListAdmin */
+        FilterListAdmin: {
+            /** Filters */
+            filters: components["schemas"]["FilterAdminResponse"][];
+        };
+        /** FilterListPublic */
+        FilterListPublic: {
+            /** Filters */
+            filters: components["schemas"]["FilterPublic"][];
+        };
+        /** FilterOrder */
+        FilterOrder: {
+            /** Keys */
+            keys: string[];
+        };
+        /** FilterPublic */
+        FilterPublic: {
+            /** Key */
+            key: string;
+            /** Label */
+            label: string;
+            /** Order */
+            order: number;
+        };
+        /** FilterUpdate */
+        FilterUpdate: {
+            /** Label */
+            label?: string | null;
+            /** Canonical */
+            canonical?: string | null;
+            /** Suggested */
+            suggested?: string[] | null;
+            /** Enabled */
+            enabled?: boolean | null;
+        };
+        /** GrantsRevokedResponse */
+        GrantsRevokedResponse: {
+            /** Revoked */
+            revoked: number;
+        };
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
@@ -1086,13 +1366,53 @@ export interface components {
             access_contact: string | null;
             brand: components["schemas"]["BrandInfo"] | null;
         };
+        /** McpResourceCreate */
+        McpResourceCreate: {
+            /** Url */
+            url: string;
+            /** Name */
+            name: string;
+        };
+        /** McpResourceCreated */
+        McpResourceCreated: {
+            /** Id */
+            id: string;
+            /** Url */
+            url: string;
+            /** Name */
+            name: string;
+            /** Key */
+            key: string;
+        };
+        /** McpResourceListResponse */
+        McpResourceListResponse: {
+            /** Mcp Resources */
+            mcp_resources: components["schemas"]["McpResourceResponse"][];
+        };
+        /** McpResourceResponse */
+        McpResourceResponse: {
+            /** Id */
+            id: string;
+            /** Url */
+            url: string;
+            /** Name */
+            name: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Revoked At */
+            revoked_at: string | null;
+        };
         /**
          * ObsColumnInfo
          * @description One obs column as described to API callers.
          *
          *     `name` is always the column's real name in the file. `facet` is the
-         *     canonical facet it was resolved to, or None when it matched no definition —
-         *     the interpretation, kept separate from the fact.
+         *     filter this column feeds for this dataset after the per-dataset mapping
+         *     (auto, set or none), or None — the interpretation, kept separate from the
+         *     fact.
          *
          *     `values` and `cardinality` are produced by two different paths with
          *     different limits, not one shared computation: the catalogue
@@ -1127,6 +1447,21 @@ export interface components {
             status: string;
             /** Error */
             error?: string | null;
+        };
+        /** StrataSummary */
+        StrataSummary: {
+            /** Schema Version */
+            schema_version: string | null;
+            atomic: components["schemas"]["StrataTableSummary"] | null;
+            /** Coarse */
+            coarse: components["schemas"]["CoarseStrataTableSummary"][];
+        };
+        /** StrataTableSummary */
+        StrataTableSummary: {
+            /** Axes */
+            axes: string[];
+            /** N Strata */
+            n_strata: number;
         };
         /** ThreadDetailResponse */
         ThreadDetailResponse: {
@@ -1237,6 +1572,11 @@ export interface components {
              * @default []
              */
             roles: string[];
+            /**
+             * Via Mcp
+             * @default false
+             */
+            via_mcp: boolean;
         };
         /** ValidationError */
         ValidationError: {
@@ -1542,6 +1882,26 @@ export interface operations {
             };
         };
     };
+    list_facet_definitions_api_admin_facets_definitions_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FacetDefinitionListResponse"];
+                };
+            };
+        };
+    };
     list_datasets_admin_api_admin_datasets_get: {
         parameters: {
             query?: never;
@@ -1840,6 +2200,240 @@ export interface operations {
             };
         };
     };
+    list_mcp_resources_api_admin_mcp_resources_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["McpResourceListResponse"];
+                };
+            };
+        };
+    };
+    create_mcp_resource_api_admin_mcp_resources_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["McpResourceCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["McpResourceCreated"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    revoke_mcp_resource_api_admin_mcp_resources__resource_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                resource_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    revoke_user_grants_api_admin_oauth_grants__user_sub__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                user_sub: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GrantsRevokedResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_filters_api_admin_filters_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FilterListAdmin"];
+                };
+            };
+        };
+    };
+    add_filter_api_admin_filters_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FilterCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FilterAdminResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reorder_filters_api_admin_filters_order_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FilterOrder"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FilterListAdmin"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_filter_api_admin_filters__key__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FilterUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FilterAdminResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     health_api_health_get: {
         parameters: {
             query?: never;
@@ -2029,6 +2623,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_public_filters_api_filters_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FilterListPublic"];
                 };
             };
         };

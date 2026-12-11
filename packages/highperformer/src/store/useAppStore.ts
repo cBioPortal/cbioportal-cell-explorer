@@ -353,6 +353,7 @@ const GROUP_COLORS: [number, number, number][] = [
   [175, 82, 222],  // purple — expression filter
 ]
 
+export const selectIsAdmin = (s: AppState) => !!s.user?.roles?.includes('admin')
 export const CUSTOM_GROUP_ID = 4
 export const EXPRESSION_GROUP_ID = 5
 
@@ -592,7 +593,13 @@ const useAppStore = create<AppState>((set, get) => ({
   fetchCatalog: async () => {
     try {
       const { api } = await import('../api')
-      const { data } = await api.GET('/api/datasets')
+      // Fetched together; a failed filters request only means the fallback.
+      const [{ data }, filters] = await Promise.all([
+        api.GET('/api/datasets'),
+        Promise.resolve(api.GET('/api/filters'))
+          .then((r) => r?.data?.filters ?? null)
+          .catch(() => null),
+      ])
       if (!data?.datasets) return
 
       // Facet values ride along with the harvested metadata. `facets` is
@@ -605,7 +612,7 @@ const useAppStore = create<AppState>((set, get) => ({
 
       set({
         catalogDatasets: datasets,
-        facetDefs: facetDefsFrom(datasets.map((d) => d.facets).filter((f) => f != null)),
+        facetDefs: facetDefsFrom(datasets.map((d) => d.facets).filter((f) => f != null), filters),
       })
     } catch {
       // Backend unavailable or request failed — keep existing catalog

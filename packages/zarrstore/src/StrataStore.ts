@@ -2,6 +2,7 @@ import { ZarrStore } from "./ZarrStore";
 import { ProfileCollector, startMeasure } from "./ProfileCollector";
 import type { MeasureExtra } from "./ProfileCollector";
 import { readArray, toStringArray } from "./decoders";
+import { placeFixedUtf32Chunk } from "./strataHelpers";
 
 export type StrataTable = CoarseStrataTable | AtomicStrataTable;
 
@@ -192,6 +193,37 @@ export class StrataStore {
     ) as Promise<CoarseStrataTable>;
   }
 
+  /**
+   * Read only stratum keys and per-group cell counts (no expression arrays).
+   * `table` is "atomic" or a coarse slug.
+   */
+  async readStrataCounts(
+    table: "atomic" | string,
+    signal?: AbortSignal,
+  ): Promise<{ axes: string[]; stratumKeys: string[][]; nCells: Int32Array }> {
+    let axes: string[];
+    let groupPath: string;
+    if (table === "atomic") {
+      if (!this.#atomicAxes) throw new Error("no atomic table in this dataset");
+      axes = [...this.#atomicAxes];
+      groupPath = "uns/strata/atomic";
+    } else {
+      axes = this.coarseAxes(table);
+      groupPath = `uns/strata/coarse_${table}`;
+    }
+    const cacheKey = `counts:${table}`;
+    if (signal && this.#cache.has(cacheKey) && !this.#settled.has(cacheKey)) {
+      this.#cache.delete(cacheKey);
+    }
+    return this.#cached(cacheKey, async () => {
+      const [stratumKeys, nCells] = await Promise.all([
+        this.#readStringMatrix(`${groupPath}/stratum_keys`, signal),
+        this.#readInt32(`${groupPath}/n_cells`, signal),
+      ]);
+      return { axes, stratumKeys, nCells };
+    });
+  }
+
   async #fetchCoarse(slug: string, signal?: AbortSignal): Promise<CoarseStrataTable> {
     const groupPath = `uns/strata/coarse_${slug}`;
     const [sumX, sumXX, nnz, nCells, stratumKeys] = await Promise.all([
@@ -271,7 +303,6 @@ export class StrataStore {
     const dataType = arrayMeta.data_type as Record<string, unknown>;
     const dtConfig = dataType.configuration as Record<string, unknown>;
     const lengthBytes = dtConfig.length_bytes as number; // bytes per string
-    const charsPerString = lengthBytes / 4; // UTF-32 = 4 bytes per code point
 
     // Determine chunk key. For a single chunk (chunk covers whole array), key = c/0/0
     // More generally: chunk grid index is 0 for each dim.
@@ -288,7 +319,9 @@ export class StrataStore {
       (c) => c.name !== "bytes" && c.name !== "vlen-utf8",
     );
 
-    const flat: string[] = [];
+    // Chunks can split the columns as well as the rows, so place each chunk's
+    // strings at their global position rather than appending in fetch order.
+    const matrix: string[][] = Array.from({ length: nRows }, () => new Array<string>(nCols).fill(""));
 
     for (let ri = 0; ri < nChunkRows; ri++) {
       for (let ci = 0; ci < nChunkCols; ci++) {
@@ -310,32 +343,10 @@ export class StrataStore {
           // Other codecs (gzip, zlib) could be added here as needed
         }
 
-        // Decode fixed_length_utf32 from raw bytes
-        const chunkNRows = Math.min(chunkShape[0], nRows - ri * chunkShape[0]);
-        const chunkNCols = chunkShape[1] ?? 1;
-        const view = new DataView(
-          bytes.buffer,
-          bytes.byteOffset,
-          bytes.byteLength,
-        );
-        for (let row = 0; row < chunkNRows; row++) {
-          for (let col = 0; col < chunkNCols; col++) {
-            const stringOffset = (row * chunkNCols + col) * lengthBytes;
-            const chars: string[] = [];
-            for (let c = 0; c < charsPerString; c++) {
-              const cp = view.getUint32(stringOffset + c * 4, true /* little-endian */);
-              if (cp !== 0) chars.push(String.fromCodePoint(cp));
-            }
-            flat.push(chars.join(""));
-          }
-        }
+        placeFixedUtf32Chunk(matrix, bytes, { ri, ci, shape: [nRows, nCols], chunkShape, lengthBytes });
       }
     }
 
-    const matrix: string[][] = [];
-    for (let i = 0; i < nRows; i++) {
-      matrix.push(flat.slice(i * nCols, (i + 1) * nCols));
-    }
     return matrix;
   }
 

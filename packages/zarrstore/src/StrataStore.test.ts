@@ -169,6 +169,60 @@ describe("StrataStore — readAtomic (whole table)", () => {
   });
 });
 
+describe("StrataStore — readStrataCounts", () => {
+  it("reads axes, keys and counts for a coarse slug", async () => {
+    const zs = await ZarrStore.open(FIXTURE);
+    const strata = await StrataStore.fromZarrStore(zs);
+    const r = await strata.readStrataCounts("cell_type");
+    expect(r.axes).toEqual(["cell_type"]);
+    expect(r.stratumKeys.map((k) => k[0]).sort()).toEqual(["A", "B", "C"]);
+    expect(r.nCells).toBeInstanceOf(Int32Array);
+    expect(Array.from(r.nCells).reduce((a, b) => a + b, 0)).toBe(50);
+  });
+
+  it("reads the atomic table with 'atomic'", async () => {
+    const zs = await ZarrStore.open(FIXTURE);
+    const strata = await StrataStore.fromZarrStore(zs);
+    const r = await strata.readStrataCounts("atomic");
+    expect(r.axes).toEqual(["cell_type", "donor"]);
+    expect(r.stratumKeys.length).toBe(6);
+    expect(r.stratumKeys[0].length).toBe(2);
+    expect(Array.from(r.nCells).reduce((a, b) => a + b, 0)).toBe(50);
+  });
+
+  it("never opens sum_x / sum_xx / nnz", async () => {
+    const zs = await ZarrStore.open(FIXTURE);
+    const opened: string[] = [];
+    const orig = zs.openArray.bind(zs);
+    zs.openArray = ((path: string) => {
+      opened.push(path);
+      return orig(path);
+    }) as typeof zs.openArray;
+    const strata = await StrataStore.fromZarrStore(zs);
+    opened.length = 0;
+    await strata.readStrataCounts("cell_type");
+    await strata.readStrataCounts("atomic");
+    expect(opened.length).toBeGreaterThan(0);
+    expect(opened.filter((p) => /sum_x|sum_xx|nnz/.test(p))).toEqual([]);
+  });
+
+  it("rejects on unknown slug", async () => {
+    const zs = await ZarrStore.open(FIXTURE);
+    const strata = await StrataStore.fromZarrStore(zs);
+    await expect(strata.readStrataCounts("nope")).rejects.toThrow(
+      /Unknown coarse slug: nope/,
+    );
+  });
+
+  it("rejects 'atomic' when the dataset has no atomic table", async () => {
+    const zs = await ZarrStore.open(`${globalThis.__TEST_BASE_URL__}/pbmc3k.zarr`);
+    const strata = await StrataStore.fromZarrStore(zs);
+    await expect(strata.readStrataCounts("atomic")).rejects.toThrow(
+      /no atomic table in this dataset/,
+    );
+  });
+});
+
 describe("StrataStore — abort behavior", () => {
   it("settled cache entries are reused even when a new AbortSignal is passed", async () => {
     const zs = await ZarrStore.open(FIXTURE);

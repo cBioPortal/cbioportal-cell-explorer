@@ -32,6 +32,8 @@ export async function fetchShardIndex(
   shardShape: number[],
   innerChunkShape: number[],
   shardCoords?: number[],
+  /** Credentials for private stores (an Authorization header or `credentials: 'include'`). */
+  init?: RequestInit,
 ): Promise<ShardIndex> {
   // Number of inner chunks per shard along each axis
   const chunksPerAxis = shardShape.map((s, i) => Math.ceil(s / innerChunkShape[i]))
@@ -52,7 +54,7 @@ export async function fetchShardIndex(
   // it logs "failed loading" because there's no response body. The fetch
   // promise resolves correctly and head.ok is true. These messages are harmless
   // and cannot be suppressed from JavaScript.
-  const head = await fetch(shardUrl, { method: 'HEAD' })
+  const head = await fetch(shardUrl, { ...init, method: 'HEAD' })
   if (!head.ok) {
     throw new Error(`Failed to HEAD shard: ${head.status}`)
   }
@@ -71,7 +73,8 @@ export async function fetchShardIndex(
   const rangeStart = shardSize - suffixSize
   const rangeEnd = shardSize - 1 // inclusive
   const response = await fetch(shardUrl, {
-    headers: { Range: `bytes=${rangeStart}-${rangeEnd}` },
+    ...init,
+    headers: { ...(init?.headers as Record<string, string> | undefined), Range: `bytes=${rangeStart}-${rangeEnd}` },
   })
 
   if (!response.ok && response.status !== 206) {
@@ -108,4 +111,28 @@ export function formatBytes(bytes: number | bigint): string {
   const i = Math.min(Math.floor(Math.log(n) / Math.log(1024)), units.length - 1)
   const value = n / Math.pow(1024, i)
   return `${value < 10 ? value.toFixed(1) : Math.round(value)} ${units[i]}`
+}
+
+/** A row of the shard index table: one chunk, or a run of consecutive empty chunks. */
+export type ShardIndexRow =
+  | { kind: 'chunk'; entry: ShardIndexEntry }
+  | { kind: 'empty'; first: number; last: number }
+
+/**
+ * The shard index as table rows. With `mergeEmpty`, each run of consecutive
+ * empty chunks becomes one row, so the gaps stay visible without pushing the
+ * populated chunks out of view.
+ */
+export function shardIndexRows(entries: ShardIndexEntry[], mergeEmpty: boolean): ShardIndexRow[] {
+  const rows: ShardIndexRow[] = []
+  for (const entry of entries) {
+    if (entry.nbytes > 0n) {
+      rows.push({ kind: 'chunk', entry })
+      continue
+    }
+    const prev = rows[rows.length - 1]
+    if (mergeEmpty && prev?.kind === 'empty' && prev.last === entry.index - 1) prev.last = entry.index
+    else rows.push({ kind: 'empty', first: entry.index, last: entry.index })
+  }
+  return rows
 }

@@ -1,6 +1,7 @@
 import { Button, Popover, Typography } from 'antd'
-import { LoginOutlined, LogoutOutlined, SwapOutlined } from '@ant-design/icons'
-import useAppStore from '../store/useAppStore'
+import { Link } from 'react-router-dom'
+import { LoginOutlined, SettingOutlined, LogoutOutlined, SwapOutlined } from '@ant-design/icons'
+import useAppStore, { selectIsAdmin } from '../store/useAppStore'
 import { t } from './landingTokens'
 import { loginUrl } from '../utils/loginUrl'
 import { signOut, switchAccount } from '../utils/session'
@@ -25,6 +26,7 @@ export default function UserAvatar({ showName = false, onDark = false }: UserAva
   const backendInfo = useAppStore((s) => s.backendInfo)
   const authChecked = useAppStore((s) => s.authChecked)
   const user = useAppStore((s) => s.user)
+  const isAdmin = useAppStore(selectIsAdmin)
 
   if (!backendInfo?.auth_enabled || !authChecked) return null
 
@@ -60,6 +62,11 @@ export default function UserAvatar({ showName = false, onDark = false }: UserAva
         )}
       </div>
       <div style={{ borderTop: `1px solid ${t.line}`, margin: '8px -12px 4px' }} />
+      {isAdmin && (
+        <Link to="/admin" style={{ display: 'block', padding: '4px 8px', fontSize: 13, color: t.text }}>
+          <SettingOutlined /> Admin
+        </Link>
+      )}
       <Button type="text" block icon={<SwapOutlined />} onClick={() => switchAccount()} style={{ ...menuItem, color: t.text }}>
         Switch account
       </Button>

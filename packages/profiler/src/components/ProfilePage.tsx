@@ -514,13 +514,16 @@ export default function ProfilePage() {
       title: "",
       key: "actions",
       width: 50,
-      render: (_: unknown, __: ProfileSession, index: number) => (
+      // The row's key is its position in storage; the render index is its
+      // position on screen, which differs once the table is sorted.
+      render: (_: unknown, record: ProfileSession & { key: number }) => (
         <Button
           type="text"
           danger
           size="small"
+          aria-label="Delete session"
           icon={<DeleteOutlined />}
-          onClick={() => handleRemove(index)}
+          onClick={() => handleRemove(record.key)}
         />
       ),
     },

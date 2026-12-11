@@ -22,7 +22,7 @@ function setContact(access_contact: string | null) {
   useAppStore.setState({ backendInfo: { auth_enabled: true, access_contact } as never })
 }
 
-const jo = { sub: 'u1', name: 'Jo Smith', email: 'jo@example.org', roles: [] }
+const jo = { sub: 'u1', name: 'Jo Smith', email: 'jo@example.org', roles: [], via_mcp: false }
 
 describe('DatasetStatus', () => {
   beforeEach(() => {

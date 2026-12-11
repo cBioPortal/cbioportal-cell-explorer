@@ -1,0 +1,217 @@
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { MemoryRouter } from 'react-router-dom'
+import { afterEach, beforeAll, describe, expect, it } from 'vitest'
+import AdminDatasets from './AdminDatasets'
+import { AdminDataContext, type AdminData } from './useAdminData'
+import type { AdminDataset, FacetDefinition } from './types'
+
+beforeAll(() => {
+  window.matchMedia = ((query: string) => ({
+    matches: true,
+    media: query,
+    onchange: null,
+    addListener: () => {},
+    removeListener: () => {},
+    addEventListener: () => {},
+    removeEventListener: () => {},
+    dispatchEvent: () => false,
+  })) as unknown as typeof window.matchMedia
+})
+
+afterEach(cleanup)
+
+type Metadata = NonNullable<AdminDataset['metadata']>
+
+function metadata(overrides: Partial<Metadata> = {}): Metadata {
+  return {
+    n_obs: 5000,
+    n_vars: 20000,
+    zarr_version: 3,
+    obsm_keys: [],
+    obs_columns: [],
+    var_columns: [],
+    layers: [],
+    x_dtype: null,
+    x_encoding: null,
+    strata: { schema_version: '1', atomic: 'a', coarse: [] },
+    fetched_at: '2026-12-01T00:00:00Z',
+    last_attempt_at: '2026-12-01T00:00:00Z',
+    status: 'ok',
+    error: null,
+    ...overrides,
+  } as Metadata
+}
+
+function dataset(overrides: Partial<AdminDataset>): AdminDataset {
+  return {
+    id: 'id',
+    datasource_id: 'src',
+    collection_id: null,
+    name: 'Name',
+    slug: 'slug',
+    path: 'p',
+    description: null,
+    is_public: true,
+    required_roles: [],
+    prompt_addendum: null,
+    default_view: null,
+    chat_enabled: false,
+    anonymous_chat: false,
+    mcp_enabled: false,
+    facet_columns: {},
+    metadata: null,
+    ...overrides,
+  }
+}
+
+const datasets: AdminDataset[] = [
+  dataset({ id: '1', name: 'Alpha Atlas', slug: 'alpha', collection_id: 'c1', chat_enabled: true, metadata: metadata() }),
+  dataset({ id: '4', name: 'Coll One — Delta', slug: 'delta', collection_id: 'c1', metadata: metadata({ n_obs: 2000 }) }),
+  dataset({ id: '2', name: 'Beta Set', slug: 'beta-slug', is_public: false, required_roles: ['lab'], metadata: null }),
+  dataset({
+    id: '3',
+    name: 'Gamma Data',
+    slug: 'gamma',
+    metadata: metadata({ status: 'error', error: 'boom unreachable', n_obs: 1000 }),
+  }),
+]
+
+const facets = [
+  { key: 'tissue', label: 'Tissue', canonical: 'tissue', suggested: [], order: 0 },
+  { key: 'assay', label: 'Assay', canonical: 'assay', suggested: [], order: 1 },
+] as unknown as FacetDefinition[]
+const tagged = (name: string, facet: string) => ({ name, dtype: 'categorical', values: ['a'], facet })
+const gappy = dataset({
+  id: '5',
+  name: 'Epsilon',
+  slug: 'epsilon',
+  metadata: metadata({ obs_columns: [tagged('tissue', 'tissue')] } as Partial<Metadata>),
+})
+
+function renderPage(url = '/admin', list = datasets, facetList: FacetDefinition[] = []) {
+  const value: AdminData = {
+    status: 'ready',
+    replaceDataset: () => {},
+    reload: async () => {},
+    filters: [],
+    saving: new Set<string>(),
+    setSaving: () => {},
+    datasets: list,
+    collections: [{ id: 'c1', name: 'Coll One' } as AdminData['collections'][number]],
+    datasources: [],
+    facets: facetList,
+  }
+  render(
+    <MemoryRouter initialEntries={[url]}>
+      <AdminDataContext.Provider value={value}>
+        <AdminDatasets />
+      </AdminDataContext.Provider>
+    </MemoryRouter>,
+  )
+}
+
+const rowOf = (text: string) => screen.getByText(text).closest('tr')!
+
+describe('AdminDatasets', () => {
+  it('summarises the deployment', () => {
+    renderPage()
+    expect(screen.getByText('4 datasets · 8K cells · 1 collection')).toBeTruthy()
+  })
+
+  it('groups datasets under their collection, with no collection last', () => {
+    renderPage()
+    const headers = screen.getAllByTestId('group-name').map((el) => el.textContent)
+    expect(headers).toEqual(['Coll One', 'No collection'])
+    expect(within(rowOf('Coll One')).getByText('· 2 datasets')).toBeTruthy()
+    expect(within(rowOf('Coll One')).getByText('7K')).toBeTruthy()
+  })
+
+  it('drops the repeated collection prefix from names', () => {
+    renderPage()
+    expect(screen.getByText('Delta')).toBeTruthy()
+    expect(screen.queryByText('Coll One — Delta')).toBeNull()
+  })
+
+  it('marks a never-harvested private row', () => {
+    renderPage()
+    const row = rowOf('Beta Set')
+    expect(within(row).getByLabelText('Never harvested')).toBeTruthy()
+    expect(within(row).getByLabelText('Private: lab')).toBeTruthy()
+    expect(within(row).getAllByText('—').length).toBeGreaterThan(0)
+  })
+
+  it('marks a harvest error and keeps the formatted count', () => {
+    renderPage()
+    const row = rowOf('Gamma Data')
+    expect(within(row).getByLabelText('Harvest error')).toBeTruthy()
+    expect(within(row).getByText('1K')).toBeTruthy()
+  })
+
+  it('shows strata and chat on a healthy row', () => {
+    renderPage()
+    const row = rowOf('Alpha Atlas')
+    expect(within(row).getByLabelText('Harvested')).toBeTruthy()
+    expect(within(row).getByLabelText('Strata tables')).toBeTruthy()
+    expect(within(row).getByLabelText('Chat')).toBeTruthy()
+  })
+
+  it('filters to a problem from its chip, and back', () => {
+    renderPage()
+    fireEvent.click(screen.getByText('Harvest errors'))
+    expect(screen.getByText('Gamma Data')).toBeTruthy()
+    expect(screen.queryByText('Alpha Atlas')).toBeNull()
+    expect(screen.queryByText('Coll One')).toBeNull()
+    fireEvent.click(screen.getByText('Harvest errors'))
+    expect(screen.getByText('Alpha Atlas')).toBeTruthy()
+  })
+
+  it('only shows chips for problems that exist', () => {
+    renderPage()
+    expect(screen.getByText('Private')).toBeTruthy()
+    expect(screen.queryByText('No strata')).toBeNull()
+  })
+
+  it('filters by slug', () => {
+    renderPage()
+    fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'beta-slug' } })
+    expect(screen.queryByText('Alpha Atlas')).toBeNull()
+    expect(screen.getByText('Beta Set')).toBeTruthy()
+    expect(screen.queryByText('Gamma Data')).toBeNull()
+  })
+
+  it('filters by collection name', () => {
+    renderPage()
+    fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'coll one' } })
+    expect(screen.getByText('Alpha Atlas')).toBeTruthy()
+    expect(screen.queryByText('Beta Set')).toBeNull()
+  })
+
+  it('starts filtered from ?q= (the dataset page breadcrumb)', () => {
+    renderPage('/admin?q=Coll%20One')
+    expect((screen.getByRole('searchbox') as HTMLInputElement).value).toBe('Coll One')
+    expect(screen.getByText('Alpha Atlas')).toBeTruthy()
+    expect(screen.queryByText('Beta Set')).toBeNull()
+  })
+
+  it('collapses a group from its header', () => {
+    renderPage()
+    fireEvent.click(screen.getByText('Coll One'))
+    expect(screen.queryByText('Alpha Atlas')).toBeNull()
+    expect(screen.getByText('Beta Set')).toBeTruthy()
+  })
+
+  it('links names to the detail page', () => {
+    renderPage()
+    expect(screen.getByText('Alpha Atlas').closest('a')!.getAttribute('href')).toBe('/admin/datasets/alpha')
+    expect(screen.getByText('Beta Set').closest('a')!.getAttribute('href')).toBe('/admin/datasets/beta-slug')
+  })
+
+  it('flags missing filters and filters the table by them', () => {
+    renderPage('/admin', [...datasets, gappy], facets)
+    expect(within(rowOf('Epsilon')).getByLabelText('Filters need attention: Missing: Assay')).toBeTruthy()
+    expect(within(rowOf('Beta Set')).queryByLabelText(/Filters need attention/)).toBeNull()
+    fireEvent.click(screen.getByText('Missing filters'))
+    expect(screen.getByText('Epsilon')).toBeTruthy()
+    expect(screen.queryByText('Beta Set')).toBeNull()
+  })
+})

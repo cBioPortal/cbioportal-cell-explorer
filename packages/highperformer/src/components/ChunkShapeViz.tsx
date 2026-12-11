@@ -2,7 +2,7 @@ import { Popover, Button, Spin, Modal } from 'antd'
 import { Zoom } from '@visx/zoom'
 import type { TransformMatrix } from '@visx/zoom/lib/types'
 import type { ShardIndex } from '../utils/shardIndex'
-import { formatBytes } from '../utils/shardIndex'
+import { formatBytes, shardIndexRows } from '../utils/shardIndex'
 
 const DTYPE_BYTES: Record<string, number> = {
   bool: 1,
@@ -32,6 +32,10 @@ interface ChunkShapeVizProps {
   heatmapFailed?: number
   /** Callback to cancel the heatmap scan */
   onCancelScan?: () => void
+  /** Widest the shard grid may draw, in px (default 800). */
+  maxWidth?: number
+  /** Show each run of consecutive empty chunks as one row in the shard index table. */
+  mergeEmptyRuns?: boolean
 }
 
 const VISIBLE = 50
@@ -69,9 +73,10 @@ interface ShardGridProps {
   selectedShard?: number | null
   onShardSelect?: (linearIndex: number, coords: number[]) => void
   shardBytesMap?: Map<number, number>
+  maxWidth?: number
 }
 
-function ShardGrid({ nRows, nCols, shardRows, shardCols, nShards, isSharded, shardIndex, selectedShard, onShardSelect, shardBytesMap }: ShardGridProps) {
+function ShardGrid({ nRows, nCols, shardRows, shardCols, nShards, isSharded, shardIndex, selectedShard, onShardSelect, shardBytesMap, maxWidth = 800 }: ShardGridProps) {
   const shardsAlongRows = Math.ceil(nRows / shardRows)
   const shardsAlongCols = Math.ceil(nCols / shardCols)
 
@@ -95,7 +100,7 @@ function ShardGrid({ nRows, nCols, shardRows, shardCols, nShards, isSharded, sha
 
   // Adaptive cell size: fit all shards into a reasonable grid
   // Wrap into rows if too many columns — target max ~800px width
-  const MAX_WIDTH = 800
+  const MAX_WIDTH = maxWidth
   const MIN_CELL = 12
   const MAX_CELL = 28
 
@@ -115,7 +120,12 @@ function ShardGrid({ nRows, nCols, shardRows, shardCols, nShards, isSharded, sha
   const gridH = displayRows * cellSize
   const margin = { top: 20, right: 8, bottom: 8, left: 8 }
 
-  const svgW = margin.left + gridW + margin.right
+  // The label above the grid; a narrow grid (e.g. a 1-D array's single column)
+  // gets it left-aligned and the drawing widened to fit, instead of clipped.
+  const gridLabel = `${fmt(shardsAlongRows)} × ${fmt(shardsAlongCols)} ${isSharded ? 'shard' : 'chunk'}s (${fmt(nShards)} total)`
+  const labelW = gridLabel.length * 6 // ~6px per character at 10px
+  const labelFits = labelW <= gridW
+  const svgW = margin.left + Math.max(gridW, labelFits ? 0 : labelW) + margin.right
   const svgH = margin.top + gridH + margin.bottom
 
   // Map visual (row, col) to linear shard index
@@ -235,8 +245,14 @@ function ShardGrid({ nRows, nCols, shardRows, shardCols, nShards, isSharded, sha
           {cells}
 
           {/* Top label */}
-          <text x={margin.left + gridW / 2} y={12} textAnchor="middle" fontSize={10} fill="#555">
-            {fmt(shardsAlongRows)} × {fmt(shardsAlongCols)} {labelLower}s ({fmt(nShards)} total)
+          <text
+            x={labelFits ? margin.left + gridW / 2 : margin.left}
+            y={12}
+            textAnchor={labelFits ? 'middle' : 'start'}
+            fontSize={10}
+            fill="#555"
+          >
+            {gridLabel}
           </text>
         </svg>
       </Popover>
@@ -252,6 +268,8 @@ interface ShardSparklineProps {
   selectedShard?: number | null
   onShardSelect?: (linearIndex: number, coords: number[]) => void
   shardsAlongCols: number
+  /** Chart width in px (default 600). */
+  width?: number
 }
 
 const SPARK_BAR_WIDTH = 4
@@ -259,7 +277,7 @@ const SPARK_HEIGHT = 48
 const SPARK_MARGIN = { top: 16, right: 8, bottom: 20, left: 48 }
 const SPARK_VIEW_WIDTH = 600
 
-function ShardSparkline({ shardBytesMap, nShards, selectedShard, onShardSelect, shardsAlongCols }: ShardSparklineProps) {
+function ShardSparkline({ shardBytesMap, nShards, selectedShard, onShardSelect, shardsAlongCols, width = SPARK_VIEW_WIDTH }: ShardSparklineProps) {
 
   // Build ordered values
   const values: number[] = []
@@ -271,7 +289,7 @@ function ShardSparkline({ shardBytesMap, nShards, selectedShard, onShardSelect, 
 
   // Logical width of all bars (this is the pannable content)
   const contentWidth = nShards * SPARK_BAR_WIDTH
-  const chartWidth = SPARK_VIEW_WIDTH - SPARK_MARGIN.left - SPARK_MARGIN.right
+  const chartWidth = width - SPARK_MARGIN.left - SPARK_MARGIN.right
   const svgH = SPARK_MARGIN.top + SPARK_HEIGHT + SPARK_MARGIN.bottom
 
   // Minimum scaleX: all bars fit exactly within the chart width
@@ -296,7 +314,7 @@ function ShardSparkline({ shardBytesMap, nShards, selectedShard, onShardSelect, 
         <span style={{ fontSize: 10, color: '#bbb' }}>scroll to zoom · drag to pan · double-click to reset</span>
       </div>
       <Zoom<SVGSVGElement>
-        width={SPARK_VIEW_WIDTH}
+        width={width}
         height={svgH}
         scaleXMin={Math.min(1, chartWidth / contentWidth)}
         scaleXMax={Math.max(1, contentWidth / chartWidth * 4)}
@@ -306,7 +324,7 @@ function ShardSparkline({ shardBytesMap, nShards, selectedShard, onShardSelect, 
       >
         {(zoom) => (
           <svg
-            width={SPARK_VIEW_WIDTH}
+            width={width}
             height={svgH}
             style={{ display: 'block', cursor: zoom.isDragging ? 'grabbing' : 'grab', userSelect: 'none' }}
             ref={zoom.containerRef}
@@ -409,9 +427,10 @@ interface InnerChunkGridProps {
   dtype?: string
   shardIndex?: ShardIndex | null
   selectedShard?: number | null
+  mergeEmptyRuns?: boolean
 }
 
-function InnerChunkGrid({ shardRows, shardCols, chunkRows, chunkCols, dtype, shardIndex, selectedShard }: InnerChunkGridProps) {
+function InnerChunkGrid({ shardRows, shardCols, chunkRows, chunkCols, dtype, shardIndex, selectedShard, mergeEmptyRuns = false }: InnerChunkGridProps) {
   const chunksAlongRows = Math.ceil(shardRows / chunkRows)
   const chunksAlongCols = Math.ceil(shardCols / chunkCols)
   const totalChunks = chunksAlongRows * chunksAlongCols
@@ -527,6 +546,13 @@ function InnerChunkGrid({ shardRows, shardCols, chunkRows, chunkCols, dtype, sha
     </div>
   )
 
+
+  // Table rows: at most 100, each a chunk or (when merging) a run of empty chunks.
+  const shardRows_ = shardIndex ? shardIndexRows(shardIndex.entries, mergeEmptyRuns) : []
+  const shownChunks = shardRows_
+    .slice(0, 100)
+    .reduce((n, r) => n + (r.kind === 'empty' ? r.last - r.first + 1 : 1), 0)
+  const hiddenChunks = shardIndex ? shardIndex.entries.length - shownChunks : 0
   return (
     <div>
       <div style={sectionHeaderStyle}>Inner Chunks</div>
@@ -692,24 +718,32 @@ function InnerChunkGrid({ shardRows, shardCols, chunkRows, chunkCols, dtype, sha
                 </tr>
               </thead>
               <tbody>
-                {shardIndex.entries.slice(0, 100).map((entry) => {
+                {shardRows_.slice(0, 100).map((row) => {
+                  if (row.kind === 'empty') {
+                    const n = row.last - row.first + 1
+                    return (
+                      <tr key={row.first} style={{ borderBottom: '1px solid #fafafa', color: '#ccc' }}>
+                        <td style={{ padding: '3px 8px', fontFamily: 'monospace' }}>
+                          {n > 1 ? `${row.first}–${row.last}` : row.first}
+                        </td>
+                        <td style={{ padding: '3px 8px' }}>{n > 1 ? `${fmt(n)} empty` : 'empty'}</td>
+                        {uncompressedChunkBytes > 0 && <td style={{ padding: '3px 8px' }}>—</td>}
+                        <td style={{ padding: '3px 8px', fontFamily: 'monospace', fontSize: 11 }}>—</td>
+                      </tr>
+                    )
+                  }
+                  const entry = row.entry
                   const compressed = Number(entry.nbytes)
                   const ratio = uncompressedChunkBytes > 0 && compressed > 0
                     ? (uncompressedChunkBytes / compressed).toFixed(1)
                     : null
                   return (
-                    <tr
-                      key={entry.index}
-                      style={{
-                        borderBottom: '1px solid #fafafa',
-                        color: entry.nbytes > 0n ? '#333' : '#ccc',
-                      }}
-                    >
+                    <tr key={entry.index} style={{ borderBottom: '1px solid #fafafa', color: '#333' }}>
                       <td style={{ padding: '3px 8px', fontFamily: 'monospace' }}>
                         {entry.index}
                       </td>
                       <td style={{ padding: '3px 8px' }}>
-                        {entry.nbytes > 0n ? formatBytes(entry.nbytes) : 'empty'}
+                        {formatBytes(entry.nbytes)}
                       </td>
                       {uncompressedChunkBytes > 0 && (
                         <td style={{ padding: '3px 8px' }}>
@@ -717,18 +751,16 @@ function InnerChunkGrid({ shardRows, shardCols, chunkRows, chunkCols, dtype, sha
                         </td>
                       )}
                       <td style={{ padding: '3px 8px', fontFamily: 'monospace', fontSize: 11 }}>
-                        {entry.nbytes > 0n
-                          ? `${fmt(Number(entry.offset))}–${fmt(Number(entry.offset + entry.nbytes))}`
-                          : '—'}
+                        {`${fmt(Number(entry.offset))}–${fmt(Number(entry.offset + entry.nbytes))}`}
                       </td>
                     </tr>
                   )
                 })}
               </tbody>
             </table>
-            {shardIndex.entries.length > 100 && (
+            {hiddenChunks > 0 && (
               <div style={{ color: '#999', fontSize: 12, marginTop: 4 }}>
-                …{fmt(shardIndex.entries.length - 100)} more chunks
+                …{fmt(hiddenChunks)} more chunks
               </div>
             )}
           </div>
@@ -740,7 +772,7 @@ function InnerChunkGrid({ shardRows, shardCols, chunkRows, chunkCols, dtype, sha
 
 // ─── Main component ─────────────────────────────────────────────────
 
-export default function ChunkShapeViz({ shape, chunks, innerChunks, dtype, shardIndex, selectedShard, onShardSelect, shardBytesMap, onScanAll, heatmapLoading, heatmapFetched, heatmapFailed, onCancelScan }: ChunkShapeVizProps) {
+export default function ChunkShapeViz({ shape, chunks, innerChunks, dtype, shardIndex, selectedShard, onShardSelect, shardBytesMap, onScanAll, heatmapLoading, heatmapFetched, heatmapFailed, onCancelScan, maxWidth, mergeEmptyRuns }: ChunkShapeVizProps) {
   // Normalize to 2D — treat 1D arrays as (N, 1)
   const nRows = shape[0]
   const nCols = shape.length > 1 ? shape[1] : 1
@@ -767,6 +799,7 @@ export default function ChunkShapeViz({ shape, chunks, innerChunks, dtype, shard
         selectedShard={selectedShard}
         onShardSelect={onShardSelect}
         shardBytesMap={shardBytesMap}
+        maxWidth={maxWidth}
       />
 
       {/* Scan controls */}
@@ -778,7 +811,10 @@ export default function ChunkShapeViz({ shape, chunks, innerChunks, dtype, shard
               title: 'Scan all shards?',
               content: (
                 <div>
-                  <p>This will fetch the index from each of the {fmt(nShards)} shard files to build a data heatmap.</p>
+                  <p>
+                    This reads the index at the end of each of the {fmt(nShards)} shard files to build a data heatmap:
+                    about {fmt(nShards * 2)} requests (a size check and a small read per file).
+                  </p>
                   <p>Empty shards (no data on disk) will appear as <strong>404 errors</strong> in the browser DevTools network tab. This is expected and harmless.</p>
                 </div>
               ),
@@ -787,7 +823,7 @@ export default function ChunkShapeViz({ shape, chunks, innerChunks, dtype, shard
             })
           }}
         >
-          Scan all shards
+          Scan all {fmt(nShards)} shards
         </Button>
       )}
       {heatmapLoading && (
@@ -815,6 +851,7 @@ export default function ChunkShapeViz({ shape, chunks, innerChunks, dtype, shard
       {/* Section 2: Shard size distribution sparkline */}
       {shardBytesMap && shardBytesMap.size > 0 && (
         <ShardSparkline
+          width={maxWidth != null ? Math.min(SPARK_VIEW_WIDTH, maxWidth) : undefined}
           shardBytesMap={shardBytesMap}
           nShards={nShards}
           selectedShard={selectedShard}
@@ -833,6 +870,7 @@ export default function ChunkShapeViz({ shape, chunks, innerChunks, dtype, shard
           dtype={dtype}
           shardIndex={shardIndex}
           selectedShard={selectedShard}
+          mergeEmptyRuns={mergeEmptyRuns}
         />
       )}
     </div>

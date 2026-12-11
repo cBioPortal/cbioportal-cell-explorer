@@ -1,15 +1,16 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { MemoryRouter } from 'react-router-dom'
 import UserAvatar from './UserAvatar'
 import useAppStore from '../store/useAppStore'
 import { signOut, switchAccount } from '../utils/session'
 
 vi.mock('../utils/session', () => ({ signOut: vi.fn(), switchAccount: vi.fn() }))
 
-const jo = { sub: 'u1', name: 'Jo Smith', email: 'jo@example.org', roles: [] }
+const jo = { sub: 'u1', name: 'Jo Smith', email: 'jo@example.org', roles: [], via_mcp: false }
 
 function openMenu() {
-  render(<UserAvatar />)
+  render(<MemoryRouter><UserAvatar /></MemoryRouter>)
   fireEvent.click(screen.getByText('JS'))
 }
 
@@ -52,7 +53,20 @@ describe('UserAvatar', () => {
 
   it('signed out shows Sign in', () => {
     useAppStore.setState({ user: null })
-    render(<UserAvatar />)
+    render(<MemoryRouter><UserAvatar /></MemoryRouter>)
     expect(screen.getByRole('button', { name: /sign in/i })).toBeTruthy()
+  })
+
+  it('shows an Admin link for admins', async () => {
+    useAppStore.setState({ user: { ...jo, roles: ['admin'] } })
+    openMenu()
+    const link = await screen.findByRole('link', { name: /admin/i })
+    expect(link.getAttribute('href')).toBe('/admin')
+  })
+
+  it('hides the Admin link for non-admins', async () => {
+    openMenu()
+    await screen.findByText('Jo Smith')
+    expect(screen.queryByRole('link', { name: /admin/i })).toBeNull()
   })
 })

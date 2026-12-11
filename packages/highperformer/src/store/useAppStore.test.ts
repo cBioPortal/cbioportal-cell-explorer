@@ -33,7 +33,7 @@ vi.mock('../api', () => ({
   api: { GET: mockGET, POST: mockPOST },
 }))
 
-const { default: useAppStore, getColorBuildVersion, resetColorBuildVersion, resetSelectionVersion, DEFAULT_OPACITY } = await import('./useAppStore')
+const { default: useAppStore, selectIsAdmin, getColorBuildVersion, resetColorBuildVersion, resetSelectionVersion, DEFAULT_OPACITY } = await import('./useAppStore')
 
 describe('useAppStore', () => {
   beforeEach(() => {
@@ -1237,7 +1237,7 @@ describe('useAppStore', () => {
 
   describe('logout', () => {
     it('calls POST /api/auth/logout and clears user', async () => {
-      useAppStore.setState({ user: { sub: 'user-1', name: 'Test', email: null, roles: [] } })
+      useAppStore.setState({ user: { sub: 'user-1', name: 'Test', email: null, roles: [], via_mcp: false } })
       mockPOST.mockResolvedValue({ data: undefined })
 
       await useAppStore.getState().logout()
@@ -1247,7 +1247,7 @@ describe('useAppStore', () => {
     })
 
     it('clears user even when POST fails', async () => {
-      useAppStore.setState({ user: { sub: 'user-1', name: 'Test', email: null, roles: [] } })
+      useAppStore.setState({ user: { sub: 'user-1', name: 'Test', email: null, roles: [], via_mcp: false } })
       mockPOST.mockRejectedValue(new Error('Network error'))
 
       await useAppStore.getState().logout()
@@ -1310,6 +1310,42 @@ describe('useAppStore', () => {
       expect(useAppStore.getState().facetDefs).toEqual([
         { key: 'tissue', label: 'Tissue', order: 0 },
       ])
+    })
+
+    const catalogWith = (filtersResult: () => unknown) => {
+      mockGET.mockImplementation(async (path: string) => {
+        if (path === '/api/filters') return filtersResult()
+        return {
+          data: {
+            datasets: [{
+              slug: 'a', name: 'A', description: null, is_public: true, url: 'https://cdn/a.zarr', chat_enabled: false,
+              metadata: {
+                n_obs: 1, n_vars: 1,
+                obs_columns: [
+                  { name: 'tissue', dtype: 'categorical', cardinality: 1, values: ['lung'], facet: 'tissue' },
+                  { name: 'tumor_grade', dtype: 'categorical', cardinality: 1, values: ['G1'], facet: 'tumor_grade' },
+                ],
+              },
+            }],
+          },
+        }
+      })
+    }
+
+    it('fetchCatalog uses the filter list from the backend', async () => {
+      catalogWith(() => ({ data: { filters: [
+        { key: 'tumor_grade', label: 'Tumor grade', order: 1 },
+        { key: 'tissue', label: 'Tissue', order: 2 },
+      ] } }))
+      await useAppStore.getState().fetchCatalog()
+      expect(useAppStore.getState().facetDefs.map((d) => d.label)).toEqual(['Tumor grade', 'Tissue'])
+    })
+
+    it('falls back when the filters request fails', async () => {
+      catalogWith(() => { throw new Error('boom') })
+      await useAppStore.getState().fetchCatalog()
+      expect(useAppStore.getState().catalogDatasets).toHaveLength(1)
+      expect(useAppStore.getState().facetDefs.map((d) => d.key)).toEqual(['tissue', 'tumor_grade'])
     })
 
     it('fetchCatalog handles API failure gracefully', async () => {
@@ -1435,7 +1471,7 @@ describe('useAppStore', () => {
     })
 
     it('cold slug, GET 401 while the user was signed in → session_expired', async () => {
-      useAppStore.setState({ user: { sub: 'u1', name: 'Jo', email: 'jo@example.org', roles: [] } })
+      useAppStore.setState({ user: { sub: 'u1', name: 'Jo', email: 'jo@example.org', roles: [], via_mcp: false } })
       mockGET.mockResolvedValueOnce({
         data: undefined,
         error: { detail: 'Authentication required', slug: 'p', name: 'Private Study' },
@@ -1579,4 +1615,20 @@ describe('useAppStore', () => {
       expect(useAppStore.getState().categoryLabelsObsColumn).toBe("leiden");
     });
   });
+})
+
+describe('selectIsAdmin', () => {
+  const stateWith = (user: unknown) => ({ ...useAppStore.getState(), user }) as any
+
+  it('is false when signed out', () => {
+    expect(selectIsAdmin(stateWith(null))).toBe(false)
+  })
+
+  it('is false for a viewer', () => {
+    expect(selectIsAdmin(stateWith({ roles: ['viewer'] }))).toBe(false)
+  })
+
+  it('is true for an admin', () => {
+    expect(selectIsAdmin(stateWith({ roles: ['admin'] }))).toBe(true)
+  })
 })

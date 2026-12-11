@@ -3,7 +3,6 @@ import {
   facetValuesFor,
   facetDefsFrom,
   labelForFacet,
-  MAX_FACET_VALUES,
   type ObsColumn,
 } from './facetsFromMetadata'
 
@@ -62,34 +61,47 @@ describe('facetValuesFor', () => {
 })
 
 describe('facetDefsFrom', () => {
-  it('drops facets whose catalogue-wide vocabulary is too large to browse', () => {
-    const huge = Array.from({ length: MAX_FACET_VALUES + 1 }, (_, i) => `donor-${i}`)
-    const defs = facetDefsFrom([{ donor: huge, tissue: ['lung'] }])
-    expect(defs.map((d) => d.key)).toEqual(['tissue'])
+  it('keeps a main filter however many values the catalogue gives it', () => {
+    // Cell type is the most important filter; a large vocabulary is browsed
+    // with the sidebar's search and "Show all", never hidden.
+    const many = Array.from({ length: 150 }, (_, i) => `type-${i}`)
+    const defs = facetDefsFrom([{ cell_type: many, tissue: ['lung'] }])
+    expect(defs.map((d) => d.key)).toEqual(['tissue', 'cell_type'])
   })
 
-  it('applies the ceiling across datasets, not per dataset', () => {
-    // Each dataset contributes few values; together they exceed the ceiling.
-    const spread = Array.from({ length: MAX_FACET_VALUES + 1 }, (_, i) => ({
-      donor: [`donor-${i}`],
-    }))
-    expect(facetDefsFrom(spread).map((d) => d.key)).not.toContain('donor')
+  it('unions values across datasets', () => {
+    const spread = Array.from({ length: 150 }, (_, i) => ({ cell_type: [`type-${i}`] }))
+    expect(facetDefsFrom(spread).map((d) => d.key)).toEqual(['cell_type'])
   })
 
-  it('drops facets that are a graded axis rather than a set of choices', () => {
-    // 90 values of "1-month-old stage" / "10-year-old stage": small enough to
-    // pass the ceiling, but a range, not a checklist.
-    const defs = facetDefsFrom([{ development_stage: ['1-month-old stage'], tissue: ['lung'] }])
-    expect(defs.map((d) => d.key)).toEqual(['tissue'])
-  })
-
-  it('orders known facets deliberately and unknown ones after', () => {
-    const defs = facetDefsFrom([{ sex: ['female'], tissue: ['lung'], custom: ['x'] }])
-    expect(defs.map((d) => d.key)).toEqual(['tissue', 'sex', 'custom'])
+  it('orders the four main filters deliberately and unknown ones after', () => {
+    const defs = facetDefsFrom([{ assay: ['x'], disease: ['x'], custom: ['x'], cell_type: ['x'], tissue: ['lung'] }])
+    expect(defs.map((d) => d.key)).toEqual(['tissue', 'cell_type', 'disease', 'assay', 'custom'])
   })
 
   it('derives a readable label, since no manifest endpoint supplies one', () => {
     expect(labelForFacet('cell_type')).toBe('Cell type')
     expect(labelForFacet('tissue')).toBe('Tissue')
+  })
+
+  describe('with a configured filter list', () => {
+    const filters = [
+      { key: 'tumor_grade', label: 'Tumor grade', order: 10 },
+      { key: 'tissue', label: 'Site', order: 20 },
+      { key: 'assay', label: 'Assay', order: 30 },
+    ]
+
+    it('uses backend labels/order', () => {
+      const defs = facetDefsFrom([{ tissue: ['lung'], tumor_grade: ['G1'], cell_type: ['x'] }], filters)
+      expect(defs).toEqual([
+        { key: 'tumor_grade', label: 'Tumor grade', order: 10 },
+        { key: 'tissue', label: 'Site', order: 20 },
+      ])
+    })
+
+    it('hides a configured filter with no values', () => {
+      const defs = facetDefsFrom([{ tissue: ['lung'], assay: [] }], filters)
+      expect(defs.map((d) => d.key)).toEqual(['tissue'])
+    })
   })
 })
