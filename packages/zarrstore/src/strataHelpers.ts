@@ -101,3 +101,38 @@ export function dotplotData(
   }
   return { means, fracExpressing };
 }
+
+/**
+ * Decode one chunk of a fixed_length_utf32 2-D array and write its strings
+ * into `matrix` at their global row/column. Chunks are stored padded to the
+ * full chunk shape; padding beyond the array's shape is skipped. Works when
+ * chunks split the columns as well as the rows.
+ */
+export function placeFixedUtf32Chunk(
+  matrix: string[][],
+  bytes: Uint8Array,
+  opts: { ri: number; ci: number; shape: number[]; chunkShape: number[]; lengthBytes: number },
+): void {
+  const { ri, ci, shape, chunkShape, lengthBytes } = opts;
+  const nRows = shape[0];
+  const nCols = shape[1] ?? 1;
+  const chunkRows = chunkShape[0];
+  const chunkCols = chunkShape[1] ?? 1;
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  const chars = lengthBytes / 4;
+  for (let r = 0; r < chunkRows; r++) {
+    const row = ri * chunkRows + r;
+    if (row >= nRows) break;
+    for (let c = 0; c < chunkCols; c++) {
+      const col = ci * chunkCols + c;
+      if (col >= nCols) continue;
+      const offset = (r * chunkCols + c) * lengthBytes;
+      let out = "";
+      for (let k = 0; k < chars; k++) {
+        const cp = view.getUint32(offset + k * 4, true);
+        if (cp !== 0) out += String.fromCodePoint(cp);
+      }
+      matrix[row][col] = out;
+    }
+  }
+}
