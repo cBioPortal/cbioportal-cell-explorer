@@ -73,7 +73,7 @@ describe('StrataTab', () => {
 
   it('shows none state', () => {
     render(<StrataTab dataset={ds({ schema_version: '1.0', atomic: null, coarse: [] })} datasource={datasource} />)
-    expect(screen.getByText('This dataset has no strata tables')).toBeTruthy()
+    expect(screen.getByText('No strata tables. Grouped questions about this dataset scan the raw data.')).toBeTruthy()
   })
 
   it('summarises the tables', () => {

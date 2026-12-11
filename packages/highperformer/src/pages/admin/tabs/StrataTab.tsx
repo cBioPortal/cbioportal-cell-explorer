@@ -4,6 +4,7 @@ import type { ColumnsType } from 'antd/es/table'
 import type { AtomicStrataTable } from '@cbioportal-cell-explorer/zarrstore'
 import { openDatasetStores, resolveGeneIndex, type DatasetStores } from '../openDatasetStores'
 import { plural } from '../statusIcons'
+import StrataGuide from './StrataGuide'
 import { rollUp } from '../strataRollup'
 import type { AdminDataset, AdminDatasource } from '../types'
 
@@ -156,7 +157,7 @@ export default function StrataTab({ dataset, datasource }: Props) {
   if (strata == null) {
     return <p>Unknown: not harvested yet, or the strata read failed. Run a metadata refresh, then check the server logs.</p>
   }
-  if (tables.length === 0) return <p>This dataset has no strata tables</p>
+  if (tables.length === 0) return <StrataGuide dataset={dataset} />
 
   const summary = [strata.atomic ? 'atomic' : null, strata.coarse.length ? plural(strata.coarse.length, 'coarse table') : null]
     .filter(Boolean)
@@ -175,6 +176,7 @@ export default function StrataTab({ dataset, datasource }: Props) {
 
   return (
     <Space orientation="vertical" size="middle" style={{ width: '100%' }}>
+      <StrataGuide dataset={dataset} />
       <Card size="small" title={`Schema ${strata.schema_version ?? '—'} · ${summary}`} styles={{ body: { padding: 0 } }}>
         <div data-testid="strata-tables">
           <Table<TableInfo>
