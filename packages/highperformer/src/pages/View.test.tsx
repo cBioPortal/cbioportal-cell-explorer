@@ -1,4 +1,4 @@
-import { act, cleanup, render } from '@testing-library/react'
+import { act, cleanup, render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 
@@ -20,6 +20,12 @@ vi.mock('@deck.gl/react', async () => {
     }),
   }
 })
+// The profile bar itself is tested in packages/profiler; here only whether it shows.
+vi.mock('@cbioportal-cell-explorer/profiler', () => ({
+  ProfileBar: () => <div data-testid="profile-bar" />,
+  PROFILE_BAR_HEIGHT: 40,
+  saveProfileSession: vi.fn(),
+}))
 vi.mock('../api', () => ({
   api: { GET: vi.fn().mockResolvedValue({ data: undefined }), POST: vi.fn().mockResolvedValue({ data: undefined }) },
 }))
@@ -243,5 +249,41 @@ describe('View category labels across an embedding switch', () => {
     const secondMountLayers = labelLayer(deckMounts[1])
     expect(secondMountLayers.length).toBeGreaterThan(0)
     for (const layer of secondMountLayers) expect(firstMountLayers.has(layer)).toBe(false)
+  })
+})
+
+describe('View profile bar on request', () => {
+  beforeEach(() => {
+    localStorage.clear()
+    useAppStore.setState({
+      backendInfo: null,
+      backendProbed: true,
+      authChecked: true,
+      openDataset: vi.fn(async () => {}),
+      openCatalogDataset: vi.fn(async () => {}),
+    })
+  })
+
+  afterEach(() => {
+    cleanup()
+    useAppStore.setState({ user: null })
+  })
+
+  it('shows the bar to an admin who asks for it with ?profile=1', () => {
+    useAppStore.setState({ user: { roles: ['admin'] } as never })
+    renderView('url=https%3A%2F%2Fcdn%2Fa.zarr&profile=1')
+    expect(screen.getByTestId('profile-bar')).toBeTruthy()
+  })
+
+  it('ignores ?profile=1 for anyone else', () => {
+    useAppStore.setState({ user: { roles: [] } as never })
+    renderView('url=https%3A%2F%2Fcdn%2Fa.zarr&profile=1')
+    expect(screen.queryByTestId('profile-bar')).toBeNull()
+  })
+
+  it('does not show the bar to an admin who did not ask', () => {
+    useAppStore.setState({ user: { roles: ['admin'] } as never })
+    renderView('url=https%3A%2F%2Fcdn%2Fa.zarr')
+    expect(screen.queryByTestId('profile-bar')).toBeNull()
   })
 })
