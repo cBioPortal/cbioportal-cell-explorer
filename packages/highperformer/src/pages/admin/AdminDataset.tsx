@@ -5,13 +5,14 @@ import { formatCount } from '../../utils/formatCount'
 import { collectionName, harvestState, relativeTime, strataState } from './adminFormat'
 import { displayName } from './datasetGroups'
 import { Features, Harvest, PrivateIcon, Strata, plural, rolesText } from './statusIcons'
+import { DescriptionEditor, NameEditor } from './tabs/ConfigControls'
 import OverviewTab from './tabs/OverviewTab'
 import StrataTab from './tabs/StrataTab'
 import TagsTab from './tabs/TagsTab'
 import type { AdminDataset as Dataset } from './types'
 import { useAdminContext } from './useAdminData'
 
-const { Text, Title, Paragraph } = Typography
+const { Text, Title } = Typography
 
 const TAB_KEYS = ['overview', 'tags', 'strata']
 // Links from before Info and Config merged into Overview.
@@ -53,14 +54,16 @@ function Header({ dataset, collection }: { dataset: Dataset; collection: string 
         ]}
       />
       <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'baseline', justifyContent: 'space-between', gap: 8, marginTop: 8 }}>
-        <Title level={4} style={{ margin: 0 }}>
-          {displayName(dataset.name, collection)}
-          {!dataset.is_public && (
-            <span style={{ fontSize: 16, marginLeft: 8 }}>
-              <PrivateIcon d={dataset} />
-            </span>
-          )}
-        </Title>
+        <NameEditor dataset={dataset}>
+          <Title level={4} style={{ margin: 0 }}>
+            {displayName(dataset.name, collection)}
+            {!dataset.is_public && (
+              <span style={{ fontSize: 16, marginLeft: 8 }}>
+                <PrivateIcon d={dataset} />
+              </span>
+            )}
+          </Title>
+        </NameEditor>
         <Link to={`/view?dataset=${encodeURIComponent(dataset.slug)}`}>
           <span>Open in viewer</span> <ExportOutlined />
         </Link>
@@ -70,11 +73,9 @@ function Header({ dataset, collection }: { dataset: Dataset; collection: string 
           {dataset.slug}
         </Text>
       </div>
-      {dataset.description && (
-        <Paragraph type="secondary" ellipsis={{ rows: 2, expandable: true }} style={{ margin: '8px 0 0' }}>
-          {dataset.description}
-        </Paragraph>
-      )}
+      <div style={{ marginTop: 8 }}>
+        <DescriptionEditor dataset={dataset} />
+      </div>
       <Space size={8} wrap style={{ marginTop: 8, display: 'flex' }}>
         {md?.n_obs != null && <Text>{formatCount(md.n_obs)} cells</Text>}
         {md?.n_vars != null && (
@@ -149,7 +150,7 @@ export default function AdminDataset() {
 
   return (
     <div>
-      <Header dataset={dataset} collection={collection} />
+      <Header key={dataset.slug} dataset={dataset} collection={collection} />
       {harvest.kind === 'error' && (
         <Alert type="error" showIcon title="Harvest failed" description={harvest.error} style={{ margin: '12px 0' }} />
       )}

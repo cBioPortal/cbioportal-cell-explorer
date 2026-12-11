@@ -1,11 +1,12 @@
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
+import { EditOutlined } from '@ant-design/icons'
 import { Alert, Button, Input, Modal, Space, Switch, Typography, message } from 'antd'
 import { updateDataset, type DatasetPatch } from '../saveDataset'
 import { WARN } from '../statusIcons'
 import type { AdminDataset } from '../types'
 import { useAdminContext } from '../useAdminData'
 
-const { Text } = Typography
+const { Text, Paragraph } = Typography
 
 /**
  * Editable dataset settings on the admin Overview tab. Each save sends only
@@ -242,6 +243,78 @@ export function DefaultViewEditor({ dataset }: { dataset: AdminDataset }) {
       >
         Visitors will see the viewer's defaults for this dataset.
       </Modal>
+    </Space>
+  )
+}
+
+const pencil = { padding: '0 4px', height: 'auto' } as const
+
+/** The dataset's title with an edit button; edits the full stored name (the title may be shortened). */
+export function NameEditor({ dataset, children }: { dataset: AdminDataset; children: ReactNode }) {
+  const { saving, save } = useDatasetSave(dataset)
+  const [draft, setDraft] = useState<string | null>(null)
+
+  if (draft == null) {
+    return (
+      <div style={{ display: 'flex', alignItems: 'center', gap: 4, minWidth: 0 }}>
+        {children}
+        <Button type="text" size="small" style={pencil} icon={<EditOutlined />} disabled={saving} onClick={() => setDraft(dataset.name)} aria-label="Edit name" />
+      </div>
+    )
+  }
+
+  const name = draft.trim()
+  const submit = async () => {
+    if ((await save({ name })) == null) setDraft(null)
+  }
+  return (
+    <Space wrap>
+      <Input aria-label="Dataset name" value={draft} onChange={(e) => setDraft(e.target.value)} onPressEnter={() => name && !saving && submit()} style={{ width: 480, maxWidth: '100%' }} autoFocus />
+      <Button type="primary" size="small" loading={saving} disabled={!name} onClick={submit} aria-label="Save name">
+        Save
+      </Button>
+      <Button size="small" disabled={saving} onClick={() => setDraft(null)}>
+        Cancel
+      </Button>
+    </Space>
+  )
+}
+
+/** The dataset's description with an edit button; empty saves as no description. */
+export function DescriptionEditor({ dataset }: { dataset: AdminDataset }) {
+  const { saving, save } = useDatasetSave(dataset)
+  const [draft, setDraft] = useState<string | null>(null)
+
+  if (draft == null) {
+    return dataset.description ? (
+      <div style={{ display: 'flex', alignItems: 'flex-start', gap: 4 }}>
+        <Paragraph type="secondary" ellipsis={{ rows: 2, expandable: true }} style={{ margin: 0 }}>
+          {dataset.description}
+        </Paragraph>
+        <Button type="text" size="small" style={pencil} icon={<EditOutlined />} disabled={saving} onClick={() => setDraft(dataset.description ?? '')} aria-label="Edit description" />
+      </div>
+    ) : (
+      <Button type="link" size="small" style={{ padding: 0 }} disabled={saving} onClick={() => setDraft('')}>
+        Add a description
+      </Button>
+    )
+  }
+
+  const submit = async () => {
+    const text = draft.trim()
+    if ((await save({ description: text === '' ? null : draft })) == null) setDraft(null)
+  }
+  return (
+    <Space orientation="vertical" size={6} style={{ width: '100%' }}>
+      <Input.TextArea aria-label="Description" value={draft} onChange={(e) => setDraft(e.target.value)} autoSize={{ minRows: 2, maxRows: 8 }} autoFocus />
+      <Space>
+        <Button type="primary" size="small" loading={saving} onClick={submit} aria-label="Save description">
+          Save
+        </Button>
+        <Button size="small" disabled={saving} onClick={() => setDraft(null)}>
+          Cancel
+        </Button>
+      </Space>
     </Space>
   )
 }

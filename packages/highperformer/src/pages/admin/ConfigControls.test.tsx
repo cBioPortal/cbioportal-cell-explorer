@@ -1,6 +1,6 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
-import { AddendumEditor, ConfigSwitch, DefaultViewEditor } from './tabs/ConfigControls'
+import { AddendumEditor, ConfigSwitch, DefaultViewEditor, DescriptionEditor, NameEditor } from './tabs/ConfigControls'
 import { AdminDataContext, type AdminData } from './useAdminData'
 import type { AdminDataset } from './types'
 
@@ -192,5 +192,57 @@ describe('DefaultViewEditor', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Clear' }))
     fireEvent.click(await screen.findByRole('button', { name: 'Clear default view' }))
     await waitFor(() => expect(updateDataset).toHaveBeenCalledWith('alpha', { default_view: null }))
+  })
+})
+
+describe('NameEditor', () => {
+  const named = ds({ name: 'Coll One — All Cells' } as Partial<AdminDataset>)
+
+  it('shows the given title and edits the full stored name', async () => {
+    renderWith(<NameEditor dataset={named}>All Cells</NameEditor>)
+    expect(screen.getByText('All Cells')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Edit name' }))
+    const box = screen.getByLabelText('Dataset name') as HTMLInputElement
+    expect(box.value).toBe('Coll One — All Cells')
+    fireEvent.change(box, { target: { value: '  Coll One — Every Cell ' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Save name' }))
+    await waitFor(() => expect(updateDataset).toHaveBeenCalledWith('alpha', { name: 'Coll One — Every Cell' }))
+  })
+
+  it('does not allow an empty name', () => {
+    renderWith(<NameEditor dataset={named}>All Cells</NameEditor>)
+    fireEvent.click(screen.getByRole('button', { name: 'Edit name' }))
+    fireEvent.change(screen.getByLabelText('Dataset name'), { target: { value: '   ' } })
+    expect((screen.getByRole('button', { name: 'Save name' }) as HTMLButtonElement).disabled).toBe(true)
+  })
+
+  it('cancel keeps the old name', () => {
+    renderWith(<NameEditor dataset={named}>All Cells</NameEditor>)
+    fireEvent.click(screen.getByRole('button', { name: 'Edit name' }))
+    fireEvent.change(screen.getByLabelText('Dataset name'), { target: { value: 'Other' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+    expect(screen.getByText('All Cells')).toBeTruthy()
+    expect(updateDataset).not.toHaveBeenCalled()
+  })
+})
+
+describe('DescriptionEditor', () => {
+  it('offers to add a description when there is none', async () => {
+    renderWith(<DescriptionEditor dataset={ds({ description: null } as Partial<AdminDataset>)} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Add a description' }))
+    fireEvent.change(screen.getByLabelText('Description'), { target: { value: 'Tumour cells from 30 patients.' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Save description' }))
+    await waitFor(() =>
+      expect(updateDataset).toHaveBeenCalledWith('alpha', { description: 'Tumour cells from 30 patients.' }),
+    )
+  })
+
+  it('shows the description and saves empty text as cleared', async () => {
+    renderWith(<DescriptionEditor dataset={ds({ description: 'Old text' } as Partial<AdminDataset>)} />)
+    expect(screen.getByText('Old text')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Edit description' }))
+    fireEvent.change(screen.getByLabelText('Description'), { target: { value: '  ' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Save description' }))
+    await waitFor(() => expect(updateDataset).toHaveBeenCalledWith('alpha', { description: null }))
   })
 })
