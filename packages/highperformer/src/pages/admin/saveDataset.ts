@@ -1,0 +1,18 @@
+import type { components } from '@cbioportal-cell-explorer/api-client'
+import { api } from '../../api'
+import type { AdminDataset } from './types'
+
+export type DatasetPatch = components['schemas']['DatasetUpdate']
+
+/** Update some of a dataset's settings; resolves with the updated dataset or throws the server's message. */
+export async function updateDataset(slug: string, patch: DatasetPatch): Promise<AdminDataset> {
+  const { data, error, response } = await api.PUT('/api/admin/datasets/{slug}', {
+    params: { path: { slug } },
+    body: patch,
+  })
+  if (!response?.ok || !data) {
+    const detail = (error as { detail?: unknown } | undefined)?.detail
+    throw new Error(typeof detail === 'string' ? detail : `Save failed (${response?.status ?? 'network'})`)
+  }
+  return data
+}
