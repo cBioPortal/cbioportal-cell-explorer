@@ -1,5 +1,11 @@
 # @cbioportal-cell-explorer/profiler
 
+## 0.2.1
+
+### Patch Changes
+
+- [#351](https://github.com/cBioPortal/cbioportal-cell-explorer/pull/351) [`0c60be1`](https://github.com/cBioPortal/cbioportal-cell-explorer/commit/0c60be13b0107a80c63497ae020190ca3ab891a5) Thanks [@hweej](https://github.com/hweej)! - Profile history: deleting a session removes that session, not whichever one is stored at the row's on-screen position once the table is sorted.
+
 ## 0.2.0
 
 ### Minor Changes
