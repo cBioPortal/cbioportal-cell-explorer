@@ -7,6 +7,7 @@ import { displayName } from './datasetGroups'
 import { Features, Harvest, PrivateIcon, Strata, plural, rolesText } from './statusIcons'
 import { DescriptionEditor, NameEditor } from './tabs/ConfigControls'
 import OverviewTab from './tabs/OverviewTab'
+import PerformanceTab from './tabs/PerformanceTab'
 import StorageTab from './tabs/StorageTab'
 import StrataTab from './tabs/StrataTab'
 import TagsTab from './tabs/TagsTab'
@@ -15,7 +16,7 @@ import { useAdminContext } from './useAdminData'
 
 const { Text, Title } = Typography
 
-const TAB_KEYS = ['overview', 'tags', 'strata', 'storage']
+const TAB_KEYS = ['overview', 'tags', 'strata', 'storage', 'performance']
 // Links from before Info and Config merged into Overview.
 const OLD_TABS: Record<string, string> = { info: 'overview', config: 'overview' }
 
@@ -152,6 +153,7 @@ export default function AdminDataset() {
       label: 'Storage',
       children: datasource ? <StorageTab dataset={dataset} datasource={datasource} /> : <p>Datasource not found</p>,
     },
+    { key: 'performance', label: 'Performance', children: <PerformanceTab dataset={dataset} /> },
   ]
 
   return (
