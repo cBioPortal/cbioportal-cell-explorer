@@ -34,14 +34,14 @@ export function columnSpeeds(d: AdminDataset): ColumnSpeed[] {
     .filter((c) => c.dtype === 'categorical')
     .map((c): ColumnSpeed => {
       if (hasStrata && !chatLoadsStrata) {
-        return { name: c.name, speed: 'slow', reason: 'No shortcut tables: chat doesn’t load strata' }
+        return { name: c.name, speed: 'slow', reason: 'No shortcut tables; chat does not use strata for this dataset' }
       }
-      if (shortcuts.has(c.name)) return { name: c.name, speed: 'instant', reason: 'Shortcut table' }
-      if (atomicAxes.has(c.name)) return { name: c.name, speed: 'fast', reason: 'Summed from the grouping table' }
+      if (shortcuts.has(c.name)) return { name: c.name, speed: 'instant', reason: 'Read from a shortcut table' }
+      if (atomicAxes.has(c.name)) return { name: c.name, speed: 'fast', reason: 'Aggregated from the grouping table' }
       return {
         name: c.name,
         speed: 'slow',
-        reason: hasStrata ? 'Not a grouping column: scans raw data' : 'No strata tables: scans raw data',
+        reason: hasStrata ? 'Not a grouping column; reads the raw data' : 'No strata tables; reads the raw data',
       }
     })
     .sort((a, b) => ORDER[a.speed] - ORDER[b.speed] || a.name.localeCompare(b.name))

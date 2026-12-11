@@ -24,35 +24,43 @@ const strata = {
 }
 
 describe('StrataGuide', () => {
-  it('summarises how the cells were grouped', () => {
+  it('summarises how the cells were grouped as a diagram', () => {
     render(<StrataGuide dataset={ds(strata)} />)
-    const summary = screen.getByTestId('strata-summary')
-    expect(within(summary).getByText(/Cells are grouped by/)).toBeTruthy()
-    expect(within(summary).getByText('cell_type · donor_id')).toBeTruthy()
-    expect(within(summary).getByText(/331 groups/)).toBeTruthy()
-    expect(within(summary).getByText('cell_type (11)')).toBeTruthy()
+    const summary = within(screen.getByTestId('strata-summary'))
+    expect(summary.getByText('cell_type · donor_id')).toBeTruthy()
+    expect(summary.getByText('331 rows')).toBeTruthy()
+    // Nothing to select here, so a labelled box rather than a button.
+    expect(summary.getByLabelText('Shortcut table cell_type, 11 rows')).toBeTruthy()
   })
 
-  it('has a collapsed explainer', () => {
+  it('spells out what the strata tables are under the section title', () => {
     render(<StrataGuide dataset={ds(strata)} />)
-    fireEvent.click(screen.getByText('What is a strata table?'))
-    expect(screen.getByText(/pre-computed summary/)).toBeTruthy()
+    expect(screen.getByText('1 grouping table + 1 shortcut table')).toBeTruthy()
+    cleanup()
+    render(<StrataGuide dataset={ds({ ...strata, coarse: [] })} />)
+    expect(screen.getByText('1 grouping table, no shortcut tables')).toBeTruthy()
+  })
+
+  it('offers the how-it-works window from the summary title', () => {
+    render(<StrataGuide dataset={ds(strata)} />)
+    expect(screen.getByRole('button', { name: 'How strata tables work' })).toBeTruthy()
+    expect(screen.queryByText('What is a strata table?')).toBeNull()
   })
 
   it('lists which questions are fast, including the ones strata never answer', () => {
     render(<StrataGuide dataset={ds(strata)} />)
     const list = screen.getByTestId('strata-speeds')
     expect(within(list).getByText('cell_type')).toBeTruthy()
-    expect(within(list).getAllByText('instant')).toHaveLength(1)
-    expect(within(list).getAllByText('fast')).toHaveLength(1)
-    expect(within(list).getByText(/Lasso or other hand-picked cell selections/)).toBeTruthy()
+    expect(within(list).getAllByText('Instant')).toHaveLength(1)
+    expect(within(list).getAllByText('Fast')).toHaveLength(1)
+    expect(within(list).getByText(/Custom cell selections/)).toBeTruthy()
   })
 
   it('collapses slow columns into one line that can be expanded', () => {
     render(<StrataGuide dataset={ds(strata)} />)
     const list = screen.getByTestId('strata-speeds')
     expect(within(list).queryByText('Phase')).toBeNull()
-    expect(within(list).getByText('1 other column scans raw data')).toBeTruthy()
+    expect(within(list).getByText('1 additional column reads the raw data')).toBeTruthy()
     fireEvent.click(within(list).getByRole('button', { name: 'Show' }))
     expect(within(list).getByText('Phase')).toBeTruthy()
     fireEvent.click(within(list).getByRole('button', { name: 'Hide' }))
@@ -63,8 +71,8 @@ describe('StrataGuide', () => {
     render(<StrataGuide dataset={ds({ schema_version: null, atomic: null, coarse: [] })} />)
     expect(screen.getByText(/No strata tables\. Grouped questions about this dataset scan the raw data\./)).toBeTruthy()
     const list = screen.getByTestId('strata-speeds')
-    expect(within(list).queryByText('instant')).toBeNull()
-    expect(within(list).getByText('3 columns scan raw data')).toBeTruthy()
+    expect(within(list).queryByText('Instant')).toBeNull()
+    expect(within(list).getByText('3 columns read the raw data')).toBeTruthy()
   })
 
   it('renders nothing when the strata state is unknown', () => {

@@ -21,7 +21,8 @@ export const MUTED = '#bfbfbf'
 export const WARN = '#d48806'
 export const DANGER = '#cf1322'
 
-export const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`
+export const plural = (n: number, word: string) =>
+  `${typeof n === 'number' ? n.toLocaleString() : String(n)} ${word}${n === 1 ? '' : 's'}`
 
 export function Icon({ label, tip, children }: { label: string; tip: ReactNode; children: ReactNode }) {
   return (
@@ -105,8 +106,8 @@ export function Strata({ d }: { d: AdminDataset }) {
   }
   const s = d.metadata!.strata!
   const tip = [
-    s.atomic ? `atomic: ${s.atomic.n_strata} groups` : null,
-    s.coarse.length ? plural(s.coarse.length, 'coarse table') : null,
+    s.atomic ? `grouping table: ${plural(s.atomic.n_strata, 'group')}` : null,
+    s.coarse.length ? plural(s.coarse.length, 'shortcut table') : null,
   ]
     .filter(Boolean)
     .join(' · ')

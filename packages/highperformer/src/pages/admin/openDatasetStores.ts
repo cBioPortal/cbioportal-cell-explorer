@@ -45,17 +45,3 @@ export async function openDatasetStores(
   const strata = await StrataStore.fromZarrStore(adata.zarrStore)
   return { strata, adata }
 }
-
-export async function resolveGeneIndex(adata: AnnDataStore, label: string): Promise<number | null> {
-  const names = await adata.varNames()
-  const direct = names.findIndex((n) => n === label)
-  if (direct >= 0) return direct
-  const cols = await adata.varColumns()
-  if (cols.includes('feature_name')) {
-    const values = (await adata.varColumn('feature_name')) as ArrayLike<unknown>
-    for (let i = 0; i < values.length; i++) {
-      if (values[i] === label) return i
-    }
-  }
-  return null
-}

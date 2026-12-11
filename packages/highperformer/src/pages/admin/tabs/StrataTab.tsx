@@ -1,68 +1,44 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
-import { Alert, Button, Card, Input, Space, Table, Typography } from 'antd'
-import type { ColumnsType } from 'antd/es/table'
-import type { AtomicStrataTable } from '@cbioportal-cell-explorer/zarrstore'
-import { openDatasetStores, resolveGeneIndex, type DatasetStores } from '../openDatasetStores'
-import { plural } from '../statusIcons'
-import StrataExplorer from './StrataExplorer'
+import { useEffect, useRef, useState } from 'react'
+import { Alert, Button, Card, Space, Tag, Typography } from 'antd'
+import { openDatasetStores, type DatasetStores } from '../openDatasetStores'
+import StrataExplorer, { type GeneSums } from './StrataExplorer'
 import StrataGuide from './StrataGuide'
-import { rollUp } from '../strataRollup'
+import { geneNames, loadRawSample } from '../rawSample'
+import GeneSearch, { type PickedGene } from './GeneSearch'
+import { geneReadSize, loadGeneByGroup } from '../geneByGroup'
 import type { AdminDataset, AdminDatasource } from '../types'
 
 const { Text } = Typography
-
-const SMALL_GROUP = 10
-const SEP = '\u0000'
 
 interface Props {
   dataset: AdminDataset
   datasource: AdminDatasource
 }
 
-interface TableInfo { name: string; axes: string[]; n: number }
-
-interface GroupRow {
-  key: string
-  label: string
-  nCells: number
-  mean?: number
-  frac?: number
-}
-
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e))
-const fixed = (v: number | undefined) => (v == null ? '—' : v.toFixed(3))
+const sameColumns = (a: string[], b: string[]) => a.length === b.length && a.every((x, i) => x === b[i])
 
 /**
- * Strata tables: pick one to see its groups (one small read of n_cells), and
- * look up a gene to add its mean and fraction expressing to the same rows.
- * The gene is read once from the atomic table and rolled up locally, so
- * switching tables keeps it without another read.
+ * Strata tables: the diagram (from harvested metadata), the grouping table's
+ * rows summed by the chosen column(s), then chat speeds. Only the grouping table is read (its
+ * labels and cell counts, one small read); every tree and every shortcut
+ * table's groups are sums of its rows. A looked-up gene is read from the raw
+ * data (its column plus the grouping columns) and summed into the same rows.
  */
 export default function StrataTab({ dataset, datasource }: Props) {
   const strata = dataset.metadata?.strata ?? null
-  const tables: TableInfo[] = useMemo(
-    () =>
-      strata
-        ? [
-            ...(strata.atomic ? [{ name: 'atomic', axes: strata.atomic.axes, n: strata.atomic.n_strata }] : []),
-            ...strata.coarse.map((c) => ({ name: c.slug, axes: c.axes, n: c.n_strata })),
-          ]
-        : [],
-    [strata],
-  )
-  const hasAtomic = !!strata?.atomic
+  const atomic = strata?.atomic ?? null
 
   const storesRef = useRef<Promise<DatasetStores> | null>(null)
-  const [selected, setSelected] = useState<string | undefined>(tables[0]?.name)
   const [attempt, setAttempt] = useState(0)
   const [openError, setOpenError] = useState<string | null>(null)
-  const [sizes, setSizes] = useState<{ table: string; rows: GroupRow[] } | null>(null)
-  const [sizeError, setSizeError] = useState<string | null>(null)
-  const [atomicCounts, setAtomicCounts] = useState<{ stratumKeys: string[][]; nCells: ArrayLike<number> } | null>(null)
-  const [atomicError, setAtomicError] = useState<string | null>(null)
+  const [counts, setCounts] = useState<{ stratumKeys: string[][]; nCells: ArrayLike<number> } | null>(null)
+  const [countsError, setCountsError] = useState<string | null>(null)
+  /** Columns the Groups table sums by; defaults to the grouping table's first column. */
+  const [groupBy, setGroupBy] = useState<string[]>(() => atomic?.axes.slice(0, 1) ?? [])
 
-  const [gene, setGene] = useState('')
-  const [geneData, setGeneData] = useState<{ label: string; atomic: AtomicStrataTable } | null>(null)
+  const [gene, setGene] = useState<PickedGene | null>(null)
+  const [geneData, setGeneData] = useState<GeneSums | null>(null)
   const [geneError, setGeneError] = useState<string | null>(null)
   const [geneBusy, setGeneBusy] = useState(false)
   const geneAbort = useRef<AbortController | null>(null)
@@ -78,12 +54,12 @@ export default function StrataTab({ dataset, datasource }: Props) {
     return storesRef.current
   }
 
-  // Load the chosen table's group sizes. A fresh controller per run, so
-  // StrictMode's mount-cleanup-mount aborts only the first run.
+  // The grouping table's labels and cell counts. A fresh controller per run,
+  // so StrictMode's mount-cleanup-mount aborts only the first run.
   useEffect(() => {
-    if (!selected) return
+    if (!atomic) return
     const ctrl = new AbortController()
-    setSizeError(null)
+    setCountsError(null)
     ;(async () => {
       let stores: DatasetStores
       try {
@@ -93,53 +69,33 @@ export default function StrataTab({ dataset, datasource }: Props) {
         return
       }
       try {
-        const c = await stores.strata.readStrataCounts(selected, ctrl.signal)
-        if (ctrl.signal.aborted) return
-        setSizes({
-          table: selected,
-          rows: c.stratumKeys.map((k, i) => ({ key: k.join(SEP), label: k.join(' · '), nCells: c.nCells[i] })),
-        })
-      } catch (e) {
-        if (!ctrl.signal.aborted) setSizeError(message(e))
-      }
-    })()
-    return () => ctrl.abort()
-    // getStores reads the dataset props, which are fixed for this tab (keyed by slug).
-  }, [selected, attempt])
-
-  // The grouping table's labels and cell counts, for the explorer (no gene data).
-  useEffect(() => {
-    if (!hasAtomic) return
-    const ctrl = new AbortController()
-    setAtomicError(null)
-    ;(async () => {
-      let stores: DatasetStores
-      try {
-        stores = await getStores()
-      } catch {
-        return // the groups panel reports "could not open" and offers Retry
-      }
-      try {
         const c = await stores.strata.readStrataCounts('atomic', ctrl.signal)
-        if (!ctrl.signal.aborted) setAtomicCounts({ stratumKeys: c.stratumKeys, nCells: c.nCells })
+        if (!ctrl.signal.aborted) setCounts({ stratumKeys: c.stratumKeys, nCells: c.nCells })
       } catch (e) {
-        if (!ctrl.signal.aborted) setAtomicError(message(e))
+        if (!ctrl.signal.aborted) setCountsError(message(e))
       }
     })()
     return () => ctrl.abort()
     // getStores reads the dataset props, which are fixed for this tab (keyed by slug).
-  }, [hasAtomic, attempt])
+  }, [atomic, attempt])
 
   useEffect(() => () => geneAbort.current?.abort(), [])
 
-  const lookUp = async () => {
-    const label = gene.trim()
-    if (!label || !hasAtomic) return
+  /** Pick (or clear) a gene and sum it into the groups, like choosing a gene in the viewer. */
+  const pickGene = async (picked: PickedGene | null) => {
     geneAbort.current?.abort()
+    setGene(picked)
+    setGeneError(null)
+    // Drop the previous gene's columns now, so they never sit under the new gene's name.
+    setGeneData(null)
+    if (!picked || !atomic) {
+      setGeneBusy(false)
+      return
+    }
+    const { index: idx, label } = picked
     const ctrl = new AbortController()
     geneAbort.current = ctrl
     setGeneBusy(true)
-    setGeneError(null)
     try {
       let stores: DatasetStores
       try {
@@ -148,14 +104,14 @@ export default function StrataTab({ dataset, datasource }: Props) {
         if (!ctrl.signal.aborted) setOpenError(message(e))
         return
       }
-      const idx = await resolveGeneIndex(stores.adata, label)
+      // From the raw data, not the grouping table: each grouping-table chunk
+      // holds every gene for a few rows, so one gene would mean reading it all.
+      const sums = await loadGeneByGroup(stores.adata, atomic.axes, idx, label, ctrl.signal)
       if (ctrl.signal.aborted) return
-      if (idx == null) {
-        setGeneError(`Gene ${label} not found`)
-        return
+      setGeneData(sums)
+      if (Array.from(sums.nnz).every((n) => n === 0) && Array.from(sums.sumX).every((v) => v === 0)) {
+        setGeneError(`${label} is 0 in every cell of this dataset; it may be marked as filtered out.`)
       }
-      const atomic = await stores.strata.readAtomicGenes([idx], ctrl.signal)
-      if (!ctrl.signal.aborted) setGeneData({ label, atomic })
     } catch (e) {
       if (!ctrl.signal.aborted) setGeneError(message(e))
     } finally {
@@ -167,124 +123,90 @@ export default function StrataTab({ dataset, datasource }: Props) {
     storesRef.current = null
     setOpenError(null)
     setAttempt((a) => a + 1)
+    // A lookup that failed on the same open error runs again too.
+    if (gene && !geneData) void pickGene(gene)
   }
-
-  const table = tables.find((t) => t.name === selected)
-  const rows: GroupRow[] | null = useMemo(() => {
-    if (!sizes || sizes.table !== selected || !table) return null
-    if (!geneData) return sizes.rows
-    const stats = new Map(rollUp(geneData.atomic, table.axes).map((r) => [r.key.join(SEP), r]))
-    return sizes.rows.map((r) => {
-      const s = stats.get(r.key)
-      return { ...r, mean: s?.mean, frac: s?.fracExpressing }
-    })
-  }, [sizes, selected, table, geneData])
 
   if (strata == null) {
     return <p>Unknown: not harvested yet, or the strata read failed. Run a metadata refresh, then check the server logs.</p>
   }
-  if (tables.length === 0) return <StrataGuide dataset={dataset} />
+  if (!atomic && strata.coarse.length === 0) return <StrataGuide dataset={dataset} />
 
-  const summary = [strata.atomic ? 'atomic' : null, strata.coarse.length ? plural(strata.coarse.length, 'coarse table') : null]
-    .filter(Boolean)
-    .join(' + ')
+  // Diagram ↔ Groups: a box selects its columns; the box whose columns match
+  // the current grouping is highlighted.
+  const selectedTable =
+    atomic && sameColumns(atomic.axes, groupBy) ? 'atomic' : strata.coarse.find((c) => sameColumns(c.axes, groupBy))?.slug
+  const selectTable = (name: string) => {
+    const cols = name === 'atomic' ? atomic?.axes : strata.coarse.find((c) => c.slug === name)?.axes
+    if (cols?.length) setGroupBy(cols)
+  }
 
-  const groupColumns: ColumnsType<GroupRow> = [
-    { title: 'Group', dataIndex: 'label', sorter: (a, b) => a.label.localeCompare(b.label) },
-    { title: 'Cells', dataIndex: 'nCells', width: 110, align: 'right', sorter: (a, b) => a.nCells - b.nCells, defaultSortOrder: 'descend' },
-    ...(geneData
-      ? ([
-          { title: `${geneData.label} mean`, dataIndex: 'mean', width: 130, align: 'right', render: fixed, sorter: (a, b) => (a.mean ?? -1) - (b.mean ?? -1) },
-          { title: `${geneData.label} fraction`, dataIndex: 'frac', width: 150, align: 'right', render: fixed, sorter: (a, b) => (a.frac ?? -1) - (b.frac ?? -1) },
-        ] as ColumnsType<GroupRow>)
-      : []),
-  ]
+  const geneTools = (
+    <GeneSearch
+      loadGenes={() => getStores().then((st) => geneNames(st.adata))}
+      value={gene}
+      onChange={pickGene}
+      loading={geneBusy}
+    />
+  )
+
+  const notice = openError ? (
+    <Alert
+      type="error"
+      showIcon
+      title="Could not open dataset"
+      description={openError}
+      action={<Button size="small" onClick={retry}>Retry</Button>}
+    />
+  ) : countsError ? (
+    <Alert type="error" showIcon title="Could not load the grouping table" description={countsError} />
+  ) : geneError ? (
+    <Alert type="warning" showIcon title={geneError} />
+  ) : null
+
+  const groups = atomic ? (
+    <StrataExplorer
+      axes={atomic.axes}
+      counts={counts}
+      columns={groupBy}
+      onColumnsChange={setGroupBy}
+      source={
+        <Tag
+          data-testid="groups-source"
+          color={selectedTable === 'atomic' ? 'blue' : selectedTable ? 'cyan' : undefined}
+          style={{ fontWeight: 'normal' }}
+        >
+          {selectedTable === 'atomic'
+            ? 'Grouping table'
+            : selectedTable
+              ? `Shortcut table · ${groupBy.join(' · ')}`
+              : 'Custom grouping'}
+        </Tag>
+      }
+      gene={geneData}
+      toolbar={geneTools}
+      notice={notice}
+      hint={`Pick a gene to add its mean and % of cells above 0. It reads that gene for every cell${
+        dataset.metadata?.n_obs != null ? ` (${geneReadSize(dataset.metadata.n_obs, atomic.axes.length)})` : ''
+      }.`}
+    />
+  ) : (
+    <Card size="small" title="Groups">
+      <Text type="secondary">Exploring groups and looking up genes needs the grouping table</Text>
+    </Card>
+  )
 
   return (
     <Space orientation="vertical" size="middle" style={{ width: '100%' }}>
-      <StrataGuide dataset={dataset} />
-      {strata.atomic &&
-        (atomicError ? (
-          <Alert type="error" showIcon title="Could not load the grouping table" description={atomicError} />
-        ) : (
-          <StrataExplorer axes={strata.atomic.axes} counts={atomicCounts} />
-        ))}
-      <Card size="small" title={`Schema ${strata.schema_version ?? '—'} · ${summary}`} styles={{ body: { padding: 0 } }}>
-        <div data-testid="strata-tables">
-          <Table<TableInfo>
-            size="small"
-            rowKey="name"
-            pagination={false}
-            dataSource={tables}
-            onRow={(t) => ({
-              onClick: () => setSelected(t.name),
-              style: { cursor: 'pointer', background: t.name === selected ? '#e6f4ff' : undefined },
-            })}
-            columns={[
-              { title: 'Table', dataIndex: 'name', width: 220, render: (n: string) => <Text strong={n === selected}>{n}</Text> },
-              { title: 'Axes', dataIndex: 'axes', render: (a: string[]) => a.join(', ') },
-              { title: 'Groups', dataIndex: 'n', width: 120, align: 'right', render: (n: number) => plural(n, 'group') },
-            ]}
-          />
-        </div>
-      </Card>
-
-      <Card
-        size="small"
-        title={table ? `${table.name} · groups` : 'Groups'}
-        extra={
-          <Space size={4} wrap>
-            <Input
-              size="small"
-              style={{ width: 140 }}
-              placeholder="Gene"
-              value={gene}
-              disabled={!hasAtomic}
-              onChange={(e) => setGene(e.target.value)}
-              onPressEnter={lookUp}
-            />
-            <Button size="small" onClick={lookUp} loading={geneBusy} disabled={!hasAtomic}>
-              Look up
-            </Button>
-            {geneData && (
-              <Button size="small" type="link" onClick={() => setGeneData(null)}>
-                Clear {geneData.label}
-              </Button>
-            )}
-          </Space>
-        }
-        styles={{ body: { padding: openError || sizeError ? 12 : 0 } }}
-      >
-        {!hasAtomic && (
-          <div style={{ padding: '8px 12px' }}>
-            <Text type="secondary">Gene lookup needs the atomic table</Text>
-          </div>
-        )}
-        {geneError && <Alert type="warning" showIcon title={geneError} style={{ margin: 12 }} />}
-        {openError ? (
-          <Alert
-            type="error"
-            showIcon
-            title="Could not open dataset"
-            description={openError}
-            action={<Button size="small" onClick={retry}>Retry</Button>}
-          />
-        ) : sizeError ? (
-          <Alert type="error" showIcon title={sizeError} />
-        ) : (
-          <div data-testid="strata-groups">
-            <Table<GroupRow>
-              size="small"
-              rowKey="key"
-              loading={rows == null}
-              dataSource={rows ?? []}
-              columns={groupColumns}
-              pagination={{ pageSize: 50, hideOnSinglePage: true, showSizeChanger: false }}
-              onRow={(r) => (r.nCells < SMALL_GROUP ? { style: { background: 'rgba(250, 173, 20, 0.18)' } } : {})}
-            />
-          </div>
-        )}
-      </Card>
+      <StrataGuide
+        dataset={dataset}
+        counts={counts}
+        countsError={openError ?? countsError}
+        loadSample={atomic ? () => getStores().then((st) => loadRawSample(st.adata, atomic.axes)) : undefined}
+        selectedTable={selectedTable}
+        onSelectTable={atomic ? selectTable : undefined}
+        afterDiagram={groups}
+      />
     </Space>
   )
 }

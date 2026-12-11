@@ -1,61 +1,47 @@
-import { useState } from 'react'
-import { Button, Card, Collapse, Space, Table, Tag, Typography } from 'antd'
+import { useState, type ReactNode } from 'react'
+import { Button, Card, Space, Table, Tag, Typography } from 'antd'
 import { columnSpeeds, type ColumnSpeed, type Speed } from '../strataSpeed'
 import { plural } from '../statusIcons'
+import StrataHelp, { type GroupCounts } from './StrataHelp'
+import StrataDiagram from './StrataDiagram'
+import { SMALL_GROUP } from '../strataTree'
+import type { RawSample } from '../rawSample'
 import type { AdminDataset } from '../types'
 
-const { Text, Paragraph } = Typography
+const { Text } = Typography
 
 const SPEED_TAG: Record<Speed, { color?: string; label: string }> = {
-  instant: { color: 'green', label: 'instant' },
-  fast: { color: 'blue', label: 'fast' },
-  slow: { label: 'slow' },
+  instant: { color: 'green', label: 'Instant' },
+  fast: { color: 'blue', label: 'Fast' },
+  slow: { label: 'Slow' },
 }
 
 /** Questions strata tables can never answer, whatever the grouping (fixed text). */
-const NEVER = 'Lasso or other hand-picked cell selections · medians and quantiles · per-cell plots such as UMAP colouring'
-
-function Explainer() {
-  return (
-    <Collapse
-      size="small"
-      ghost
-      items={[
-        {
-          key: 'what',
-          label: 'What is a strata table?',
-          children: (
-            <div style={{ maxWidth: 760 }}>
-              <Paragraph>
-                A strata table is a pre-computed summary of the expression matrix. Cells are grouped by a few metadata
-                columns (the grouping columns). For every group it stores the number of cells, and for every gene the sum
-                and sum of squares of expression and how many cells express it. Means, variances and the fraction
-                expressing come straight from those numbers, and groups can simply be added together.
-              </Paragraph>
-              <Paragraph>
-                Without strata, the chat tools read the raw matrix one gene at a time, so a question like “which genes mark
-                T cells versus B cells” reads every gene for every cell. From a strata table it is a sum over its rows. The
-                chat agent’s group comparisons, marker finding and top-genes tools use strata when the dataset has at least
-                one shortcut table and the grouping allows it, and fall back to the raw data otherwise.
-              </Paragraph>
-              <Paragraph style={{ marginBottom: 0 }}>
-                The <Text strong>grouping table</Text> has one row for every combination of all grouping columns that
-                occurs. <Text strong>Shortcut tables</Text> are the same numbers already added up for a smaller grouping
-                (for example cell type alone). The grouping columns are chosen when the strata are built.
-              </Paragraph>
-            </div>
-          ),
-        },
-      ]}
-    />
-  )
-}
+const NEVER = 'Custom cell selections (e.g. lasso), medians and quantiles, and per-cell plots'
 
 /**
  * Plain-language summary of a dataset's strata and what they make fast. Built
  * from the harvested strata summary and obs columns only; no zarr reads.
  */
-export default function StrataGuide({ dataset }: { dataset: AdminDataset }) {
+export default function StrataGuide({
+  dataset,
+  counts = null,
+  countsError = null,
+  loadSample,
+  selectedTable,
+  onSelectTable,
+  afterDiagram,
+}: {
+  dataset: AdminDataset
+  counts?: GroupCounts | null
+  countsError?: string | null
+  loadSample?: () => Promise<RawSample>
+  /** The table chosen in the Strata tab's table list; the diagram's boxes select it. */
+  selectedTable?: string
+  onSelectTable?: (table: string) => void
+  /** Shown between the diagram and Chat query performance: the Groups table the diagram drives. */
+  afterDiagram?: ReactNode
+}) {
   const [showSlow, setShowSlow] = useState(false)
   const strata = dataset.metadata?.strata
   if (!dataset.metadata || strata == null) return null
@@ -67,53 +53,57 @@ export default function StrataGuide({ dataset }: { dataset: AdminDataset }) {
   // fast ones (and the rest of the tab) stay in view.
   const quick = speeds.filter((r) => r.speed !== 'slow')
   const slow = speeds.filter((r) => r.speed === 'slow')
-  const slowLine = `${plural(slow.length, quick.length ? 'other column' : 'column')} ${slow.length === 1 ? 'scans' : 'scan'} raw data`
+  const slowLine = `${plural(slow.length, quick.length ? 'additional column' : 'column')} ${slow.length === 1 ? 'reads' : 'read'} the raw data`
 
   type Row = ColumnSpeed & { kind?: 'never' | 'fold' }
   const rows: Row[] = [
     ...quick,
     ...(slow.length ? [{ name: slowLine, speed: 'slow' as Speed, reason: '', kind: 'fold' as const }] : []),
     ...(showSlow ? slow : []),
-    { name: NEVER, speed: 'slow', reason: 'Strata can’t answer these: always raw data', kind: 'never' },
+    { name: NEVER, speed: 'slow', reason: 'Not supported by strata tables; always reads the raw data', kind: 'never' },
   ]
 
   return (
     <Space orientation="vertical" size="middle" style={{ width: '100%' }}>
-      <Card size="small" title="How this dataset was summarised">
+      <Card
+        size="small"
+        title={
+          <div style={{ padding: '4px 0' }}>
+            <div>
+              Strata tables <StrataHelp dataset={dataset} counts={counts} countsError={countsError} loadSample={loadSample} />
+            </div>
+            {hasStrata && (
+              <Text type="secondary" style={{ fontSize: 12, fontWeight: 'normal' }}>
+                {`${strata.atomic ? '1 grouping table' : 'No grouping table'}${
+                  strata.coarse.length ? ` + ${plural(strata.coarse.length, 'shortcut table')}` : ', no shortcut tables'
+                }`}
+              </Text>
+            )}
+          </div>
+        }
+      >
         <div data-testid="strata-summary">
           {hasStrata ? (
-            <Space orientation="vertical" size={4}>
-              {strata.atomic && (
-                <div>
-                  <Text>Cells are grouped by </Text>
-                  <Text code>{strata.atomic.axes.join(' · ')}</Text>
-                  <Text> → {plural(strata.atomic.n_strata, 'group')}</Text>
-                </div>
-              )}
-              <div>
-                <Text>Shortcut tables: </Text>
-                {strata.coarse.length === 0 ? (
-                  <Text type="secondary">none</Text>
-                ) : (
-                  strata.coarse.map((c) => (
-                    <Tag key={c.slug} style={{ marginBottom: 4 }}>
-                      {`${c.axes.join(' · ') || 'all cells'} (${c.n_strata})`}
-                    </Tag>
-                  ))
-                )}
-              </div>
-            </Space>
+            <StrataDiagram
+              smallRows={counts ? Array.from(counts.nCells).filter((n) => n < SMALL_GROUP).length : null}
+              strata={strata}
+              nObs={dataset.metadata.n_obs}
+              nVars={dataset.metadata.n_vars}
+              selected={selectedTable}
+              onSelect={onSelectTable}
+            />
           ) : (
             <Text>No strata tables. Grouped questions about this dataset scan the raw data.</Text>
           )}
         </div>
-        <Explainer />
       </Card>
 
-      <Card size="small" title="Which questions are fast in chat?" styles={{ body: { padding: 0 } }}>
+      {afterDiagram}
+
+      <Card size="small" title="Chat query performance" styles={{ body: { padding: 0 } }}>
         <div style={{ padding: '8px 12px' }}>
           <Text type="secondary" style={{ fontSize: 12 }}>
-            For whole-transcriptome questions: comparing groups, finding marker genes, top genes per group.
+            Applies to whole-transcriptome queries: group comparisons, marker gene detection and top genes per group.
           </Text>
         </div>
         <div data-testid="strata-speeds">
@@ -124,7 +114,7 @@ export default function StrataGuide({ dataset }: { dataset: AdminDataset }) {
             dataSource={rows}
             columns={[
               {
-                title: 'Group cells by',
+                title: 'Grouping column',
                 dataIndex: 'name',
                 render: (name: string, r: Row) =>
                   r.kind === 'fold' ? (
@@ -141,12 +131,12 @@ export default function StrataGuide({ dataset }: { dataset: AdminDataset }) {
                   ),
               },
               {
-                title: 'Speed',
+                title: 'Performance',
                 dataIndex: 'speed',
                 width: 110,
                 render: (s: Speed) => <Tag color={SPEED_TAG[s].color}>{SPEED_TAG[s].label}</Tag>,
               },
-              { title: 'Why', dataIndex: 'reason', render: (t: string) => <Text type="secondary">{t}</Text> },
+              { title: 'Data source', dataIndex: 'reason', render: (t: string) => <Text type="secondary">{t}</Text> },
             ]}
           />
         </div>

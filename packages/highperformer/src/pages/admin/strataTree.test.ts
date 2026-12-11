@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { buildStrataTree, orderAxes } from './strataTree'
+import { groupRows } from './strataTree'
 
 // atomic axes: cell_type, donor, tissue
 const axes = ['cell_type', 'donor', 'tissue']
@@ -12,46 +12,28 @@ const keys = [
 ]
 const nCells = [100, 5, 40, 8, 60]
 
-describe('buildStrataTree', () => {
-  it('nests groups by the axis order, biggest first, with totals', () => {
-    const tree = buildStrataTree(axes, keys, nCells, axes)
-    expect(tree.map((n) => [n.label, n.cells, n.groups, n.small])).toEqual([
-      ['T', 145, 3, 1],
-      ['B', 68, 2, 1],
-    ])
-    const t = tree[0]
-    expect(t.children!.map((n) => [n.label, n.cells])).toEqual([
-      ['d1', 105],
-      ['d2', 40],
-    ])
-    expect(t.children![0].children!.map((n) => [n.label, n.cells, n.children])).toEqual([
-      ['lung', 100, undefined],
-      ['liver', 5, undefined],
+describe('groupRows', () => {
+  it('sums the grouping table’s rows by the chosen columns, one flat row per value, biggest first', () => {
+    const rows = groupRows(axes, keys, nCells, ['donor'])
+    expect(rows.map((r) => [r.values, r.cells, r.groups])).toEqual([
+      [['d1'], 113, 3],
+      [['d2'], 100, 2],
     ])
   })
 
-  it('follows a different column order', () => {
-    const tree = buildStrataTree(axes, keys, nCells, ['donor', 'cell_type', 'tissue'])
-    expect(tree.map((n) => [n.label, n.cells])).toEqual([
-      ['d1', 113],
-      ['d2', 100],
+  it('groups by a combination of columns, in the order given', () => {
+    const rows = groupRows(axes, keys, nCells, ['tissue', 'cell_type'])
+    expect(rows.map((r) => [r.values, r.cells])).toEqual([
+      [['lung', 'T'], 140],
+      [['liver', 'B'], 60],
+      [['lung', 'B'], 8],
+      [['liver', 'T'], 5],
     ])
-    expect(tree[0].axis).toBe('donor')
-    expect(tree[0].children![0].axis).toBe('cell_type')
   })
 
-  it('gives every node a unique key built from its path', () => {
-    const tree = buildStrataTree(axes, keys, nCells, axes)
-    const all: string[] = []
-    const walk = (ns: typeof tree) => ns.forEach((n) => { all.push(n.key); if (n.children) walk(n.children) })
-    walk(tree)
-    expect(new Set(all).size).toBe(all.length)
-  })
-})
-
-describe('orderAxes', () => {
-  it('puts the chosen column first and keeps the rest in build order', () => {
-    expect(orderAxes(axes, 'tissue')).toEqual(['tissue', 'cell_type', 'donor'])
-    expect(orderAxes(axes, 'cell_type')).toEqual(axes)
+  it('adds a gene’s sums when given', () => {
+    const gene = { sumX: [200, 0, 40, 4, 30], nnz: [90, 0, 20, 2, 15] }
+    const [t] = groupRows(axes, keys, nCells, ['cell_type'], gene)
+    expect([t.values, t.sumX, t.nnz]).toEqual([['T'], 240, 110])
   })
 })

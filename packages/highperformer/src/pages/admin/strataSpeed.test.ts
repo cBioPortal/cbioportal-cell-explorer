@@ -37,13 +37,13 @@ describe('columnSpeeds', () => {
   it('marks every categorical column slow when there are no strata tables', () => {
     const rows = columnSpeeds(ds({ schema_version: null, atomic: null, coarse: [] }, [cat('cell_type'), cat('tissue')]))
     expect(rows.every((r) => r.speed === 'slow')).toBe(true)
-    expect(rows[0].reason).toBe('No strata tables: scans raw data')
+    expect(rows[0].reason).toBe('No strata tables; reads the raw data')
   })
 
   it('treats a grouping table without shortcut tables as slow, because chat only loads strata with shortcut tables', () => {
     const only = { schema_version: '1', atomic: { axes: ['cell_type'], n_strata: 5 }, coarse: [] }
     const rows = columnSpeeds(ds(only, [cat('cell_type')]))
-    expect(rows).toEqual([{ name: 'cell_type', speed: 'slow', reason: 'No shortcut tables: chat doesn’t load strata' }])
+    expect(rows).toEqual([{ name: 'cell_type', speed: 'slow', reason: 'No shortcut tables; chat does not use strata for this dataset' }])
   })
 
   it('returns nothing when the strata state is unknown', () => {
