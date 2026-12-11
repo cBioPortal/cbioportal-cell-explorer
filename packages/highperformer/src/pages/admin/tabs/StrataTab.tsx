@@ -4,6 +4,7 @@ import type { ColumnsType } from 'antd/es/table'
 import type { AtomicStrataTable } from '@cbioportal-cell-explorer/zarrstore'
 import { openDatasetStores, resolveGeneIndex, type DatasetStores } from '../openDatasetStores'
 import { plural } from '../statusIcons'
+import StrataExplorer from './StrataExplorer'
 import StrataGuide from './StrataGuide'
 import { rollUp } from '../strataRollup'
 import type { AdminDataset, AdminDatasource } from '../types'
@@ -57,6 +58,8 @@ export default function StrataTab({ dataset, datasource }: Props) {
   const [openError, setOpenError] = useState<string | null>(null)
   const [sizes, setSizes] = useState<{ table: string; rows: GroupRow[] } | null>(null)
   const [sizeError, setSizeError] = useState<string | null>(null)
+  const [atomicCounts, setAtomicCounts] = useState<{ stratumKeys: string[][]; nCells: ArrayLike<number> } | null>(null)
+  const [atomicError, setAtomicError] = useState<string | null>(null)
 
   const [gene, setGene] = useState('')
   const [geneData, setGeneData] = useState<{ label: string; atomic: AtomicStrataTable } | null>(null)
@@ -103,6 +106,29 @@ export default function StrataTab({ dataset, datasource }: Props) {
     return () => ctrl.abort()
     // getStores reads the dataset props, which are fixed for this tab (keyed by slug).
   }, [selected, attempt])
+
+  // The grouping table's labels and cell counts, for the explorer (no gene data).
+  useEffect(() => {
+    if (!hasAtomic) return
+    const ctrl = new AbortController()
+    setAtomicError(null)
+    ;(async () => {
+      let stores: DatasetStores
+      try {
+        stores = await getStores()
+      } catch {
+        return // the groups panel reports "could not open" and offers Retry
+      }
+      try {
+        const c = await stores.strata.readStrataCounts('atomic', ctrl.signal)
+        if (!ctrl.signal.aborted) setAtomicCounts({ stratumKeys: c.stratumKeys, nCells: c.nCells })
+      } catch (e) {
+        if (!ctrl.signal.aborted) setAtomicError(message(e))
+      }
+    })()
+    return () => ctrl.abort()
+    // getStores reads the dataset props, which are fixed for this tab (keyed by slug).
+  }, [hasAtomic, attempt])
 
   useEffect(() => () => geneAbort.current?.abort(), [])
 
@@ -177,6 +203,12 @@ export default function StrataTab({ dataset, datasource }: Props) {
   return (
     <Space orientation="vertical" size="middle" style={{ width: '100%' }}>
       <StrataGuide dataset={dataset} />
+      {strata.atomic &&
+        (atomicError ? (
+          <Alert type="error" showIcon title="Could not load the grouping table" description={atomicError} />
+        ) : (
+          <StrataExplorer axes={strata.atomic.axes} counts={atomicCounts} />
+        ))}
       <Card size="small" title={`Schema ${strata.schema_version ?? '—'} · ${summary}`} styles={{ body: { padding: 0 } }}>
         <div data-testid="strata-tables">
           <Table<TableInfo>

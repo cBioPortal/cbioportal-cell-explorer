@@ -119,6 +119,21 @@ describe('StrataTab', () => {
     await waitFor(() => expect(within(groups()).getAllByText('0.091')).toHaveLength(2))
   })
 
+  it('lets you explore the grouping table, loaded from its counts', async () => {
+    const stores = mockStores()
+    vi.mocked(openDatasetStores).mockResolvedValue(stores as never)
+    render(<StrataTab dataset={ds(both)} datasource={datasource} />)
+    const explorer = await screen.findByTestId('strata-explorer')
+    await waitFor(() => expect(within(explorer).getAllByText('ct').length).toBeGreaterThan(0))
+    expect(stores.strata.readStrataCounts).toHaveBeenCalledWith('atomic', expect.anything())
+  })
+
+  it('has no explorer without a grouping table', () => {
+    vi.mocked(openDatasetStores).mockResolvedValue(mockStores() as never)
+    render(<StrataTab dataset={ds({ schema_version: '1.0', atomic: null, coarse: [{ slug: 'ct', axes: ['ct'], n_strata: 2 }] })} datasource={datasource} />)
+    expect(screen.queryByTestId('strata-explorer')).toBeNull()
+  })
+
   it('says when a gene is not found', async () => {
     vi.mocked(openDatasetStores).mockResolvedValue(mockStores() as never)
     vi.mocked(resolveGeneIndex).mockResolvedValue(null)
