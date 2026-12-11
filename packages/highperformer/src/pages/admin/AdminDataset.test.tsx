@@ -152,10 +152,18 @@ describe('AdminDataset', () => {
     expect(screen.getByText('Open in viewer').closest('a')!.getAttribute('href')).toBe('/view?dataset=alpha')
   })
 
-  it('shows on/off for chat, anonymous chat and MCP on the overview', () => {
+  it('shows editable switches for chat, anonymous chat and MCP on the overview', () => {
     renderAt('/admin/datasets/alpha', [dataset({ chat_enabled: true, anonymous_chat: false, mcp_enabled: true })])
-    expect(screen.getAllByText('on')).toHaveLength(2)
-    expect(screen.getAllByText('off')).toHaveLength(1)
+    const checked = (name: string) => screen.getByRole('switch', { name }).getAttribute('aria-checked')
+    expect(checked('Chat')).toBe('true')
+    expect(checked('Anonymous chat')).toBe('false')
+    expect(checked('MCP')).toBe('true')
+  })
+
+  it('offers addendum and default view editing on the overview', () => {
+    renderAt('/admin/datasets/alpha', [dataset({})])
+    expect(screen.getByRole('button', { name: 'Edit addendum' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Edit JSON' })).toBeTruthy()
   })
 
   it('opens the overview for old info and config tab links', () => {

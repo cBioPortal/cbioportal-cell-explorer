@@ -2,6 +2,7 @@ import type { ReactNode } from 'react'
 import { Card, Col, Collapse, Descriptions, Row, Space, Tag, Typography } from 'antd'
 import { AppConfigSchema } from '../../../config/schema'
 import { formatServerTime } from '../adminFormat'
+import { AddendumEditor, ConfigSwitch, DefaultViewEditor } from './ConfigControls'
 import type { AdminDataset, AdminDatasource } from '../types'
 
 const { Text } = Typography
@@ -17,10 +18,6 @@ function summarise(v: unknown): string {
 // Descriptions reads label/children straight off its direct children, so
 // rows go in through `items`, never through a wrapper component.
 type Item = { key: string; label: string; children: ReactNode }
-
-function flag(label: string, on: boolean): Item {
-  return { key: label, label, children: <Tag color={on ? 'green' : undefined}>{on ? 'on' : 'off'}</Tag> }
-}
 
 function Section({ title, items }: { title: string; items: Item[] }) {
   return (
@@ -61,18 +58,14 @@ export default function OverviewTab({ dataset, datasource }: Props) {
         </Space>
       ),
     },
-    flag('Chat', dataset.chat_enabled),
-    flag('Anonymous chat', dataset.anonymous_chat),
-    flag('MCP', dataset.mcp_enabled),
+    { key: 'chat', label: 'Chat', children: <ConfigSwitch dataset={dataset} field="chat_enabled" label="Chat" /> },
     {
-      key: 'addendum',
-      label: 'Prompt addendum',
-      children: dataset.prompt_addendum ? (
-        <pre style={{ margin: 0, whiteSpace: 'pre-wrap', fontFamily: 'inherit' }}>{dataset.prompt_addendum}</pre>
-      ) : (
-        'None'
-      ),
+      key: 'anon',
+      label: 'Anonymous chat',
+      children: <ConfigSwitch dataset={dataset} field="anonymous_chat" label="Anonymous chat" />,
     },
+    { key: 'mcp', label: 'MCP', children: <ConfigSwitch dataset={dataset} field="mcp_enabled" label="MCP" /> },
+    { key: 'addendum', label: 'Prompt addendum', children: <AddendumEditor dataset={dataset} /> },
   ]
 
   const storage: Item[] = [
@@ -121,6 +114,9 @@ export default function OverviewTab({ dataset, datasource }: Props) {
       </Col>
       <Col span={24}>
         <Card size="small" title="Default view">
+          <div style={{ marginBottom: 12 }}>
+            <DefaultViewEditor dataset={dataset} />
+          </div>
           {view == null ? (
             <Text>None (viewer defaults)</Text>
           ) : (

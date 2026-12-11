@@ -1,0 +1,196 @@
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { AddendumEditor, ConfigSwitch, DefaultViewEditor } from './tabs/ConfigControls'
+import { AdminDataContext, type AdminData } from './useAdminData'
+import type { AdminDataset } from './types'
+
+// Plain-function result, as in FilterPicker.test: avoids an unhandled derived rejection.
+const save = vi.hoisted(() => ({ impl: (() => Promise.resolve(undefined)) as () => Promise<unknown> }))
+const updateDataset = vi.hoisted(() => vi.fn())
+vi.mock('./saveDataset', () => ({
+  updateDataset: (...args: unknown[]) => {
+    updateDataset(...args)
+    return save.impl()
+  },
+}))
+
+beforeAll(() => {
+  window.matchMedia = ((query: string) => ({
+    matches: true, media: query, onchange: null,
+    addListener: () => {}, removeListener: () => {},
+    addEventListener: () => {}, removeEventListener: () => {},
+    dispatchEvent: () => false,
+  })) as unknown as typeof window.matchMedia
+})
+afterEach(cleanup)
+beforeEach(() => {
+  updateDataset.mockReset()
+  save.impl = () => Promise.resolve(undefined)
+})
+
+function ds(overrides: Partial<AdminDataset> = {}): AdminDataset {
+  return {
+    id: 'i', slug: 'alpha', is_public: true, chat_enabled: true, anonymous_chat: false, mcp_enabled: false,
+    prompt_addendum: null, default_view: null, facet_columns: {}, metadata: null, ...overrides,
+  } as unknown as AdminDataset
+}
+
+function renderWith(node: React.ReactNode, saving: Set<string> = new Set()) {
+  const replaceDataset = vi.fn()
+  const value = {
+    status: 'ready', datasets: [], collections: [], datasources: [], facets: [], filters: [],
+    reload: async () => {}, replaceDataset, saving, setSaving: () => {},
+  } as unknown as AdminData
+  render(<AdminDataContext.Provider value={value}>{node}</AdminDataContext.Provider>)
+  return { replaceDataset }
+}
+
+describe('ConfigSwitch', () => {
+  it('reflects the stored value', () => {
+    renderWith(<ConfigSwitch dataset={ds()} field="chat_enabled" label="Chat" />)
+    expect(screen.getByRole('switch', { name: 'Chat' }).getAttribute('aria-checked')).toBe('true')
+  })
+
+  it('saves the toggled value and replaces the dataset', async () => {
+    const updated = ds({ chat_enabled: false })
+    save.impl = () => Promise.resolve(updated)
+    const { replaceDataset } = renderWith(<ConfigSwitch dataset={ds()} field="chat_enabled" label="Chat" />)
+    fireEvent.click(screen.getByRole('switch', { name: 'Chat' }))
+    await waitFor(() => expect(replaceDataset).toHaveBeenCalledWith(updated))
+    expect(updateDataset).toHaveBeenCalledWith('alpha', { chat_enabled: false })
+  })
+
+  it('asks before turning anonymous chat on, and saves only when confirmed', async () => {
+    renderWith(<ConfigSwitch dataset={ds()} field="anonymous_chat" label="Anonymous chat" />)
+    fireEvent.click(screen.getByRole('switch', { name: 'Anonymous chat' }))
+    expect(await screen.findByText(/Every message costs LLM usage/)).toBeTruthy()
+    expect(updateDataset).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: 'Allow anonymous chat' }))
+    await waitFor(() => expect(updateDataset).toHaveBeenCalledWith('alpha', { anonymous_chat: true }))
+  })
+
+  it('does not save when the anonymous chat confirmation is cancelled', async () => {
+    renderWith(<ConfigSwitch dataset={ds()} field="anonymous_chat" label="Anonymous chat" />)
+    fireEvent.click(screen.getByRole('switch', { name: 'Anonymous chat' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Cancel' }))
+    await waitFor(() => expect(screen.queryByText(/Every message costs LLM usage/)).toBeNull())
+    expect(updateDataset).not.toHaveBeenCalled()
+  })
+
+  it('turning anonymous chat off needs no confirmation', async () => {
+    renderWith(<ConfigSwitch dataset={ds({ anonymous_chat: true })} field="anonymous_chat" label="Anonymous chat" />)
+    fireEvent.click(screen.getByRole('switch', { name: 'Anonymous chat' }))
+    await waitFor(() => expect(updateDataset).toHaveBeenCalledWith('alpha', { anonymous_chat: false }))
+  })
+
+  it('explains when anonymous chat is on but cannot take effect', () => {
+    renderWith(
+      <ConfigSwitch dataset={ds({ anonymous_chat: true, chat_enabled: false, is_public: false })} field="anonymous_chat" label="Anonymous chat" />,
+    )
+    expect(screen.getByText('No effect while chat is off and the dataset is private.')).toBeTruthy()
+  })
+
+  it('keeps the old value and shows the error when saving fails', async () => {
+    save.impl = () => Promise.reject(new Error('nope'))
+    const { replaceDataset } = renderWith(<ConfigSwitch dataset={ds()} field="mcp_enabled" label="MCP" />)
+    fireEvent.click(screen.getByRole('switch', { name: 'MCP' }))
+    expect(await screen.findByText('nope')).toBeTruthy()
+    expect(replaceDataset).not.toHaveBeenCalled()
+    expect(screen.getByRole('switch', { name: 'MCP' }).getAttribute('aria-checked')).toBe('false')
+  })
+
+  it('is disabled while the dataset is saving', () => {
+    renderWith(<ConfigSwitch dataset={ds()} field="chat_enabled" label="Chat" />, new Set(['alpha']))
+    expect((screen.getByRole('switch', { name: 'Chat' }) as HTMLButtonElement).disabled).toBe(true)
+  })
+})
+
+describe('AddendumEditor', () => {
+  it('shows None, then edits and saves the text', async () => {
+    renderWith(<AddendumEditor dataset={ds()} />)
+    expect(screen.getByText('None')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Edit addendum' }))
+    fireEvent.change(screen.getByLabelText('Prompt addendum'), { target: { value: 'Be terse.' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Save addendum' }))
+    await waitFor(() => expect(updateDataset).toHaveBeenCalledWith('alpha', { prompt_addendum: 'Be terse.' }))
+  })
+
+  it('saves empty text as cleared', async () => {
+    renderWith(<AddendumEditor dataset={ds({ prompt_addendum: 'Old' })} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Edit addendum' }))
+    fireEvent.change(screen.getByLabelText('Prompt addendum'), { target: { value: '   ' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Save addendum' }))
+    await waitFor(() => expect(updateDataset).toHaveBeenCalledWith('alpha', { prompt_addendum: null }))
+  })
+
+  it('cancel discards the edit', () => {
+    renderWith(<AddendumEditor dataset={ds({ prompt_addendum: 'Old' })} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Edit addendum' }))
+    fireEvent.change(screen.getByLabelText('Prompt addendum'), { target: { value: 'New' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+    expect(screen.getByText('Old')).toBeTruthy()
+    expect(updateDataset).not.toHaveBeenCalled()
+  })
+})
+
+describe('DefaultViewEditor', () => {
+  const view = { colorBy: 'category', category: 'cell_type' }
+
+  it('lists the allowed keys and opens the current JSON for editing', () => {
+    renderWith(<DefaultViewEditor dataset={ds({ default_view: view })} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Edit JSON' }))
+    const box = screen.getByLabelText('Default view JSON') as HTMLTextAreaElement
+    expect(JSON.parse(box.value)).toEqual(view)
+    expect(screen.getByText(/categoryLabelsObsColumn/)).toBeTruthy()
+  })
+
+  it('rejects invalid JSON without saving', () => {
+    renderWith(<DefaultViewEditor dataset={ds()} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Edit JSON' }))
+    fireEvent.change(screen.getByLabelText('Default view JSON'), { target: { value: '{"colorBy": ' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Save JSON' }))
+    expect(screen.getByText(/^Not valid JSON/)).toBeTruthy()
+    expect(updateDataset).not.toHaveBeenCalled()
+  })
+
+  it('rejects JSON that is not an object', () => {
+    renderWith(<DefaultViewEditor dataset={ds()} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Edit JSON' }))
+    fireEvent.change(screen.getByLabelText('Default view JSON'), { target: { value: '[1, 2]' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Save JSON' }))
+    expect(screen.getByText('The default view must be a JSON object.')).toBeTruthy()
+    expect(updateDataset).not.toHaveBeenCalled()
+  })
+
+  it('saves parsed JSON and shows a server error verbatim', async () => {
+    save.impl = () => Promise.reject(new Error('invalid default_view: unknown key foo'))
+    renderWith(<DefaultViewEditor dataset={ds()} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Edit JSON' }))
+    fireEvent.change(screen.getByLabelText('Default view JSON'), { target: { value: '{"foo": 1}' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Save JSON' }))
+    await waitFor(() => expect(updateDataset).toHaveBeenCalledWith('alpha', { default_view: { foo: 1 } }))
+    expect(await screen.findAllByText('invalid default_view: unknown key foo')).toHaveLength(1)
+  })
+
+  it('saves an empty object as no default view', async () => {
+    renderWith(<DefaultViewEditor dataset={ds()} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Edit JSON' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Save JSON' }))
+    await waitFor(() => expect(updateDataset).toHaveBeenCalledWith('alpha', { default_view: null }))
+  })
+
+  it('formats the JSON', () => {
+    renderWith(<DefaultViewEditor dataset={ds()} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Edit JSON' }))
+    fireEvent.change(screen.getByLabelText('Default view JSON'), { target: { value: '{"pointSize":3}' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Format' }))
+    expect((screen.getByLabelText('Default view JSON') as HTMLTextAreaElement).value).toBe('{\n  "pointSize": 3\n}')
+  })
+
+  it('clears the default view after confirmation', async () => {
+    renderWith(<DefaultViewEditor dataset={ds({ default_view: view })} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Clear' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Clear default view' }))
+    await waitFor(() => expect(updateDataset).toHaveBeenCalledWith('alpha', { default_view: null }))
+  })
+})
