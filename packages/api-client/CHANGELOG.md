@@ -1,5 +1,11 @@
 # @cbioportal-cell-explorer/api-client
 
+## 0.4.0
+
+### Minor Changes
+
+- [#351](https://github.com/cBioPortal/cbioportal-cell-explorer/pull/351) [`b30bfee`](https://github.com/cBioPortal/cbioportal-cell-explorer/commit/b30bfee3033be1ec7d940e96e558b0a18593fb74) Thanks [@hweej](https://github.com/hweej)! - Admin pages: datasets overview, editable dataset config, tags with per-dataset filter mapping, settings for priority filters, strata, a dataset's zarr storage layout, and its saved profiling sessions. Admins can turn on the viewer's profile bar with `?profile=1`.
+
 ## 0.3.1
 
 ### Patch Changes

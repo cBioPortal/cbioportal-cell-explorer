@@ -1,5 +1,18 @@
 # @cbioportal-cell-explorer/highperformer
 
+## 0.18.0
+
+### Minor Changes
+
+- [#351](https://github.com/cBioPortal/cbioportal-cell-explorer/pull/351) [`b30bfee`](https://github.com/cBioPortal/cbioportal-cell-explorer/commit/b30bfee3033be1ec7d940e96e558b0a18593fb74) Thanks [@hweej](https://github.com/hweej)! - Admin pages: datasets overview, editable dataset config, tags with per-dataset filter mapping, settings for priority filters, strata, a dataset's zarr storage layout, and its saved profiling sessions. Admins can turn on the viewer's profile bar with `?profile=1`.
+
+### Patch Changes
+
+- Updated dependencies [[`b30bfee`](https://github.com/cBioPortal/cbioportal-cell-explorer/commit/b30bfee3033be1ec7d940e96e558b0a18593fb74), [`0c60be1`](https://github.com/cBioPortal/cbioportal-cell-explorer/commit/0c60be13b0107a80c63497ae020190ca3ab891a5), [`5ee7388`](https://github.com/cBioPortal/cbioportal-cell-explorer/commit/5ee73886a95a82df51f4ac8b8b825eb8a907a40a)]:
+  - @cbioportal-cell-explorer/zarrstore@0.5.0
+  - @cbioportal-cell-explorer/api-client@0.4.0
+  - @cbioportal-cell-explorer/profiler@0.2.1
+
 ## 0.17.1
 
 ### Patch Changes
