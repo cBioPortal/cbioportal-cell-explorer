@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { Alert, Button, Modal, Select, Space, Table, Tabs, Tag, Typography } from 'antd'
 import type { ColumnsType } from 'antd/es/table'
@@ -212,6 +212,9 @@ function HistoryTab({ user }: { user: UserDetail }) {
 export default function AdminUser() {
   const { id } = useParams<{ id: string }>()
   const [params, setParams] = useSearchParams()
+  // Results for a user other than the one on screen are dropped.
+  const idRef = useRef(id)
+  idRef.current = id
   const [user, setUser] = useState<UserDetail | null>(null)
   const [report, setReport] = useState<Report | null>(null)
   const [accessError, setAccessError] = useState<string | null>(null)
@@ -221,6 +224,7 @@ export default function AdminUser() {
   const refresh = useCallback(async () => {
     if (!id) return
     const [u, r] = await Promise.allSettled([getUser(id), getUserAccess(id)])
+    if (idRef.current !== id) return
     if (u.status === 'fulfilled') {
       setUser(u.value)
       setLoadError(null)
@@ -248,23 +252,28 @@ export default function AdminUser() {
       </div>
     )
   }
-  if (!user) return <div><BackLink to="/admin/users" label="Users" /></div>
+  if (!user || user.id !== id) return <div><BackLink to="/admin/users" label="Users" /></div>
 
   const disabled = user.disabled_at != null
   const toggle = () => {
     const run = async () => {
       try {
-        setUser(await setUserDisabled(user.id, !disabled))
+        const updated = await setUserDisabled(user.id, !disabled)
+        if (idRef.current !== user.id) return
+        setUser(updated)
         setActionError(null)
         getUserAccess(user.id).then(
           (r) => {
+            if (idRef.current !== user.id) return
             setReport(r)
             setAccessError(null)
           },
-          (e) => setAccessError(message(e)),
+          (e) => {
+            if (idRef.current === user.id) setAccessError(message(e))
+          },
         )
       } catch (e) {
-        setActionError(message(e))
+        if (idRef.current === user.id) setActionError(message(e))
       }
     }
     if (!disabled) {
@@ -298,7 +307,7 @@ export default function AdminUser() {
         <Text type="secondary">Loading access…</Text>
       ),
     },
-    { key: 'mcp', label: 'MCP', children: <McpTab user={user} onChanged={() => void refresh()} onError={setActionError} /> },
+    { key: 'mcp', label: 'MCP', children: <McpTab user={user} onChanged={() => void refresh()} onError={(m) => { if (idRef.current === user.id) setActionError(m) }} /> },
     { key: 'history', label: 'History', children: <HistoryTab user={user} /> },
   ]
 

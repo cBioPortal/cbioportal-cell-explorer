@@ -1,5 +1,5 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
-import { MemoryRouter, Route, Routes } from 'react-router-dom'
+import { Link, MemoryRouter, Route, Routes } from 'react-router-dom'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import useAppStore from '../../store/useAppStore'
 import AdminUser from './AdminUser'
@@ -74,7 +74,15 @@ function renderPage(url = '/admin/users/u1') {
     <MemoryRouter initialEntries={[url]}>
       <AdminDataContext.Provider value={value}>
         <Routes>
-          <Route path="/admin/users/:id" element={<AdminUser />} />
+          <Route
+            path="/admin/users/:id"
+            element={
+              <>
+                <Link to="/admin/users/b">go-b</Link>
+                <AdminUser />
+              </>
+            }
+          />
         </Routes>
       </AdminDataContext.Provider>
     </MemoryRouter>,
@@ -205,6 +213,37 @@ describe('AdminUser', () => {
     expect(await screen.findByText('boom')).toBeTruthy()
     expect(screen.queryByText('Loading access…')).toBeNull()
     expect(screen.getByText('Ann Lee')).toBeTruthy()
+  })
+
+  it("ignores a previous user's late load after switching users", async () => {
+    let resolveA!: (v: never) => void
+    vi.mocked(getUser).mockImplementation(((id: string) =>
+      id === 'a' ? new Promise((r) => (resolveA = r as never)) : Promise.resolve(detail({ id: 'b', name: 'Bob Roe' }))) as never)
+    renderPage('/admin/users/a')
+    fireEvent.click(screen.getByText('go-b'))
+    expect(await screen.findByText('Bob Roe')).toBeTruthy()
+    resolveA(detail({ id: 'a', name: 'Ann Lee' }) as never)
+    await new Promise((r) => setTimeout(r, 20))
+    expect(screen.getByText('Bob Roe')).toBeTruthy()
+    expect(screen.queryByText('Ann Lee')).toBeNull()
+  })
+
+  it("ignores a previous user's late disable result and errors after switching", async () => {
+    let rejectDisable!: (e: Error) => void
+    vi.mocked(getUser).mockImplementation(((id: string) =>
+      Promise.resolve(id === 'b' ? detail({ id: 'b', name: 'Bob Roe' }) : detail())) as never)
+    vi.mocked(setUserDisabled).mockImplementation((() => new Promise((_, rej) => (rejectDisable = rej))) as never)
+    renderPage('/admin/users/u1')
+    await screen.findByText('Ann Lee')
+    fireEvent.click(screen.getByRole('button', { name: 'Disable' }))
+    const dialog = await screen.findByRole('dialog')
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Disable' }))
+    fireEvent.click(screen.getByText('go-b'))
+    expect(await screen.findByText('Bob Roe')).toBeTruthy()
+    rejectDisable(new Error('late failure'))
+    await new Promise((r) => setTimeout(r, 20))
+    expect(screen.queryByText('late failure')).toBeNull()
+    expect(screen.getByText('Bob Roe')).toBeTruthy()
   })
 
   it('shows an error when the user cannot be loaded', async () => {
