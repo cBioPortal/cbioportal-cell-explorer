@@ -45,7 +45,7 @@ const detail = (o: Record<string, unknown> = {}) => ({
   mcp_grants: [],
   audit: [
     { id: 'a1', at: '2026-12-09T00:00:00', actor_user_id: null, actor_label: 'ADMIN_API_KEY', action: 'grant_role', target_user_id: 'u1', detail: { role: 'admin' } },
-    { id: 'a2', at: '2026-12-09T01:00:00', actor_user_id: 'x', actor_label: 'root@example.org', action: 'revoke_mcp_grants', target_user_id: 'u1', detail: { count: 2 } },
+    { id: 'a2', at: '2026-12-09T01:00:00', actor_user_id: 'x', actor_label: 'root@example.org', action: 'revoke_mcp_grants', target_user_id: 'u1', detail: { revoked: 2 } },
   ],
   ...o,
 })
@@ -156,6 +156,19 @@ describe('AdminUser', () => {
     await waitFor(() => expect(setUserDisabled).toHaveBeenCalledWith('u1', true))
     expect(await screen.findByText('Disabled')).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Enable' })).toBeTruthy()
+    expect(screen.getByText(/takes effect within about 10 seconds/)).toBeTruthy()
+  })
+
+  it('enables without confirming and shows the delay note', async () => {
+    vi.mocked(getUser).mockResolvedValue(detail({ disabled_at: '2026-12-11T00:00:00' }) as never)
+    vi.mocked(setUserDisabled).mockResolvedValue(detail() as never)
+    renderPage()
+    await screen.findByText('Disabled')
+    expect(screen.queryByText(/takes effect within/)).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Enable' }))
+    await waitFor(() => expect(setUserDisabled).toHaveBeenCalledWith('u1', false))
+    expect(await screen.findByText('Active')).toBeTruthy()
+    expect(screen.getByText(/takes effect within about 10 seconds/)).toBeTruthy()
   })
 
   it('shows the chat verdict and datasets under collections', async () => {

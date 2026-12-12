@@ -197,7 +197,7 @@ function HistoryTab({ user }: { user: UserDetail }) {
   const detail = (e: Entry) => {
     const d = e.detail ?? {}
     if (typeof d.role === 'string') return d.role
-    if (d.count != null) return String(d.count)
+    if (d.revoked != null) return String(d.revoked)
     return ''
   }
   const columns: ColumnsType<Entry> = [
@@ -220,6 +220,7 @@ export default function AdminUser() {
   const [accessError, setAccessError] = useState<string | null>(null)
   const [loadError, setLoadError] = useState<string | null>(null)
   const [actionError, setActionError] = useState<string | null>(null)
+  const [toggled, setToggled] = useState<'Disabled' | 'Enabled' | null>(null)
 
   const refresh = useCallback(async () => {
     if (!id) return
@@ -241,6 +242,7 @@ export default function AdminUser() {
     setAccessError(null)
     setLoadError(null)
     setActionError(null)
+    setToggled(null)
     void refresh()
   }, [refresh])
 
@@ -257,11 +259,13 @@ export default function AdminUser() {
   const disabled = user.disabled_at != null
   const toggle = () => {
     const run = async () => {
+      setToggled(null)
       try {
         const updated = await setUserDisabled(user.id, !disabled)
         if (idRef.current !== user.id) return
         setUser(updated)
         setActionError(null)
+        setToggled(disabled ? 'Enabled' : 'Disabled')
         getUserAccess(user.id).then(
           (r) => {
             if (idRef.current !== user.id) return
@@ -323,6 +327,11 @@ export default function AdminUser() {
           <Button danger={!disabled} onClick={toggle}>{disabled ? 'Enable' : 'Disable'}</Button>
         </div>
         {user.email && <Text type="secondary">{user.email}</Text>}
+        {toggled && (
+          <div>
+            <Text type="success">{toggled}. This takes effect within about 10 seconds.</Text>
+          </div>
+        )}
         {actionError && <Alert type="error" showIcon title={actionError} closable onClose={() => setActionError(null)} style={{ marginTop: 8 }} />}
       </div>
       <Tabs activeKey={active} onChange={(key) => setParams({ tab: key }, { replace: true })} items={items} />
