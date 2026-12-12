@@ -7,13 +7,29 @@ import { getUser, grantableRoles, setUserDisabled, setUserRoles } from './usersA
 
 beforeEach(() => vi.clearAllMocks())
 
-const failure = (status: number, error: unknown) => ({
+const failure = (status: number, error: unknown, requestId?: string) => ({
   data: undefined,
   error,
-  response: { ok: false, status },
+  response: {
+    ok: false,
+    status,
+    headers: new Headers(requestId ? { 'X-Request-ID': requestId } : {}),
+  },
 })
 
 describe('usersApi errors', () => {
+  it('ends the message with the request ref when the server sent one', async () => {
+    PUT.mockResolvedValue(failure(422, { detail: 'nope' }, 'r-abc123def456'))
+    await expect(setUserRoles('u1', [])).rejects.toThrow('nope (ref r-abc123def456)')
+    GET.mockResolvedValue(failure(500, undefined, 'r-abc123def456'))
+    await expect(getUser('x')).rejects.toThrow('Request failed (500) (ref r-abc123def456)')
+  })
+
+  it('leaves the message unchanged without the header', async () => {
+    PUT.mockResolvedValue(failure(422, { detail: 'nope' }))
+    await expect(setUserRoles('u1', [])).rejects.toThrow(/^nope$/)
+  })
+
   it('uses a string detail as the message', async () => {
     PUT.mockResolvedValue(failure(422, { detail: 'You cannot remove your own admin role' }))
     await expect(setUserRoles('u1', [])).rejects.toThrow('You cannot remove your own admin role')

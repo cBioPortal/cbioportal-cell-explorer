@@ -190,10 +190,19 @@ export type ChipDef = { label: string; prompt: string };
 // ---------- error class for non-2xx pre-stream HTTP failures ----------
 
 export class HttpError extends Error {
-  constructor(public status: number, public body: string) {
+  constructor(
+    public status: number,
+    public body: string,
+    public requestId?: string,
+  ) {
     super(`HTTP ${status}: ${body.slice(0, 200)}`);
     this.name = "HttpError";
   }
+}
+
+/** Append the server's request ref (X-Request-ID) so a report can be matched to its logs. */
+export function withRef(message: string, requestId?: string | null): string {
+  return requestId ? `${message} (ref ${requestId})` : message;
 }
 
 /**
@@ -205,10 +214,11 @@ export function chatErrorMessage(e: unknown): string {
   if (e instanceof HttpError && (e.status === 429 || e.status === 413)) {
     try {
       const detail = JSON.parse(e.body)?.detail;
-      if (typeof detail === "string" && detail) return detail;
+      if (typeof detail === "string" && detail) return withRef(detail, e.requestId);
     } catch {
       // not JSON — fall through
     }
   }
-  return (e as Error)?.message ?? "request failed";
+  const message = (e as Error)?.message ?? "request failed";
+  return e instanceof HttpError ? withRef(message, e.requestId) : message;
 }

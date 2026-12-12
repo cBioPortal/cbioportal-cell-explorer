@@ -41,7 +41,7 @@ export async function recentLogs(filters: LogFilters, before?: string | null, li
   const { data, error, response } = await api.GET('/api/admin/logs', {
     params: { query: { ...clean(filters), limit, ...(before ? { before } : {}) } },
   })
-  if (!response?.ok || !data) fail(error, response?.status)
+  if (!response?.ok || !data) fail(error, response)
   return data as {
     records: LogRecord[]
     source: string | null
