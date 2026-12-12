@@ -1,0 +1,68 @@
+import { api } from '../../api'
+
+type ListParams = {
+  q?: string
+  disabled?: boolean
+  role?: string
+  offset?: number
+  limit?: number
+}
+
+function fail(error: unknown, status: number | undefined): never {
+  const detail = (error as { detail?: unknown } | undefined)?.detail
+  throw new Error(typeof detail === 'string' ? detail : `Request failed (${status ?? 'network'})`)
+}
+
+export async function listUsers(params: ListParams = {}) {
+  const { data, error, response } = await api.GET('/api/admin/users', { params: { query: params } })
+  if (!response?.ok || !data) fail(error, response?.status)
+  return data
+}
+
+export async function getUser(id: string) {
+  const { data, error, response } = await api.GET('/api/admin/users/{user_id}', {
+    params: { path: { user_id: id } },
+  })
+  if (!response?.ok || !data) fail(error, response?.status)
+  return data
+}
+
+export async function getUserAccess(id: string) {
+  const { data, error, response } = await api.GET('/api/admin/users/{user_id}/access', {
+    params: { path: { user_id: id } },
+  })
+  if (!response?.ok || !data) fail(error, response?.status)
+  return data
+}
+
+export async function setUserRoles(id: string, roles: string[]) {
+  const { data, error, response } = await api.PUT('/api/admin/users/{user_id}/roles', {
+    params: { path: { user_id: id } },
+    body: { roles },
+  })
+  if (!response?.ok || !data) fail(error, response?.status)
+  return data
+}
+
+export async function setUserDisabled(id: string, disabled: boolean) {
+  const path = { params: { path: { user_id: id } } }
+  const { data, error, response } = disabled
+    ? await api.POST('/api/admin/users/{user_id}/disable', path)
+    : await api.POST('/api/admin/users/{user_id}/enable', path)
+  if (!response?.ok || !data) fail(error, response?.status)
+  return data
+}
+
+export async function revokeUserMcp(id: string) {
+  const { data, error, response } = await api.POST('/api/admin/users/{user_id}/revoke-mcp', {
+    params: { path: { user_id: id } },
+  })
+  if (!response?.ok || !data) fail(error, response?.status)
+  return data
+}
+
+export async function grantableRoles() {
+  const { data, error, response } = await api.GET('/api/admin/roles/grantable')
+  if (!response?.ok || !data) fail(error, response?.status)
+  return data.roles
+}

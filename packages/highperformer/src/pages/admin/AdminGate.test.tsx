@@ -30,7 +30,7 @@ function mockByPath(overrides: Record<string, unknown> = {}) {
   })
 }
 
-const user = (roles: string[]) => ({ sub: 'u', name: 'U', email: 'u@x.org', roles, via_mcp: false })
+const user = (roles: string[]) => ({ sub: 'u', name: 'U', email: 'u@x.org', roles, via_mcp: false, role_sources: {} })
 
 describe('AdminGate', () => {
   beforeEach(() => {

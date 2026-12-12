@@ -213,6 +213,7 @@ export interface AppState {
   // Auth
   user: User | null
   authChecked: boolean
+  accountDisabled: boolean
   checkAuth: () => Promise<void>
   logout: () => Promise<void>
 
@@ -569,11 +570,13 @@ const useAppStore = create<AppState>((set, get) => ({
 
   user: null,
   authChecked: false,
+  accountDisabled: false,
   checkAuth: async () => {
     try {
       const { api } = await import('../api')
-      const { data } = await api.GET('/api/auth/me')
-      set({ user: data ?? null, authChecked: true })
+      const { data, error } = await api.GET('/api/auth/me')
+      const disabled = (error as { detail?: unknown } | undefined)?.detail === 'account_disabled'
+      set({ user: data ?? null, authChecked: true, accountDisabled: disabled })
     } catch {
       set({ user: null, authChecked: true })
     }

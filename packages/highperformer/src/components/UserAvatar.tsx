@@ -26,9 +26,27 @@ export default function UserAvatar({ showName = false, onDark = false }: UserAva
   const backendInfo = useAppStore((s) => s.backendInfo)
   const authChecked = useAppStore((s) => s.authChecked)
   const user = useAppStore((s) => s.user)
+  const accountDisabled = useAppStore((s) => s.accountDisabled)
   const isAdmin = useAppStore(selectIsAdmin)
 
   if (!backendInfo?.auth_enabled || !authChecked) return null
+
+  if (accountDisabled && !user) {
+    const muted = onDark ? '#eaf1f8' : t.textMuted
+    return (
+      <span style={{ fontSize: 12, color: muted }}>
+        Your account has been disabled
+        {backendInfo.access_contact && (
+          <>
+            {' · '}
+            <a href={`mailto:${backendInfo.access_contact}`} style={{ color: 'inherit', textDecoration: 'underline' }}>
+              {backendInfo.access_contact}
+            </a>
+          </>
+        )}
+      </span>
+    )
+  }
 
   if (!user) {
     return (
