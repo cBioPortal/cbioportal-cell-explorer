@@ -5,6 +5,7 @@ import AdminDataset from './AdminDataset'
 import AdminDatasources from './AdminDatasources'
 import AdminTags from './AdminTags'
 import AdminUsers from './AdminUsers'
+import AdminUser from './AdminUser'
 import AdminSettings from './AdminSettings'
 
 export default function AdminRoutes() {
@@ -16,6 +17,7 @@ export default function AdminRoutes() {
         <Route path="datasources" element={<AdminDatasources />} />
         <Route path="tags" element={<AdminTags />} />
         <Route path="users" element={<AdminUsers />} />
+        <Route path="users/:id" element={<AdminUser />} />
         <Route path="settings" element={<AdminSettings />} />
       </Route>
     </Routes>
