@@ -129,9 +129,10 @@ describe('AdminRoles', () => {
 })
 
 describe('admin nav', () => {
-  it('has Roles between Users and Settings', () => {
+  it('has Roles after Users, then Logs, then Settings', () => {
     const keys = ADMIN_NAV.map((i) => i.key)
     expect(keys.indexOf('roles')).toBe(keys.indexOf('users') + 1)
-    expect(keys.indexOf('settings')).toBe(keys.indexOf('roles') + 1)
+    expect(keys.indexOf('logs')).toBe(keys.indexOf('roles') + 1)
+    expect(keys.indexOf('settings')).toBe(keys.indexOf('logs') + 1)
   })
 })

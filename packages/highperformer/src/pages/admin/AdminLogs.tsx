@@ -1,0 +1,211 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { Link } from 'react-router-dom'
+import { Alert, Button, Drawer, Input, Select, Space, Switch, Table, Tag, Typography } from 'antd'
+import type { ColumnsType } from 'antd/es/table'
+import { parseServerTime } from './adminFormat'
+import { openLogStream, recentLogs, type LogFilters, type LogRecord } from './logsApi'
+import { listUsers } from './usersApi'
+
+const { Text } = Typography
+
+const MAX_ROWS = 2000
+const LEVELS = ['DEBUG', 'INFO', 'WARNING', 'ERROR', 'CRITICAL']
+const KINDS = ['access', 'app', 'raw', 'source']
+const LEVEL_COLORS: Record<string, string> = { WARNING: 'orange', ERROR: 'red', CRITICAL: 'red' }
+
+const opts = (xs: string[]) => xs.map((x) => ({ value: x, label: x }))
+
+async function loadUserNames(): Promise<Map<string, string>> {
+  const names = new Map<string, string>()
+  const limit = 200
+  for (let offset = 0; offset < 10000; offset += limit) {
+    const r = await listUsers({ offset, limit })
+    for (const u of r.users) names.set(u.id, u.name || u.id.slice(0, 8))
+    if (offset + limit >= r.total) break
+  }
+  return names
+}
+
+function describe(r: LogRecord): string {
+  if (r.kind === 'access') return `${r.method ?? ''} ${r.route ?? ''} ${r.status ?? ''} ${r.ms ?? ''} ms`.replace(/\s+/g, ' ').trim()
+  return r.msg ?? ''
+}
+
+function timeLabel(t: string): string {
+  const ms = parseServerTime(t)
+  return Number.isNaN(ms) ? t : new Date(ms).toLocaleTimeString(undefined, { hour12: false })
+}
+
+export default function AdminLogs() {
+  const [filters, setFilters] = useState<LogFilters>({})
+  const [dsDraft, setDsDraft] = useState('')
+  const [qDraft, setQDraft] = useState('')
+  const [live, setLive] = useState(true)
+  const [rows, setRows] = useState<LogRecord[]>([])
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState<string | null>(null)
+  const [notice, setNotice] = useState<string | null>(null)
+  const [sourceNote, setSourceNote] = useState<string | null>(null)
+  const [nextCursor, setNextCursor] = useState<string | null>(null)
+  const [oldest, setOldest] = useState<string | null>(null)
+  const [names, setNames] = useState<Map<string, string>>(new Map())
+  const [selected, setSelected] = useState<LogRecord | null>(null)
+  const loadSeq = useRef(0)
+
+  useEffect(() => {
+    let cancelled = false
+    loadUserNames().then((m) => !cancelled && setNames(m)).catch(() => {})
+    return () => { cancelled = true }
+  }, [])
+
+  useEffect(() => {
+    const seq = ++loadSeq.current
+    setLoading(true)
+    recentLogs(filters)
+      .then((r) => {
+        if (seq !== loadSeq.current) return
+        setRows(r.records)
+        setSourceNote(r.source_note)
+        setNextCursor(r.next_cursor)
+        setOldest(r.oldest)
+        setError(null)
+      })
+      .catch((e: Error) => {
+        if (seq !== loadSeq.current) return
+        setRows([])
+        setNextCursor(null)
+        setOldest(null)
+        setError(e.message)
+      })
+      .finally(() => seq === loadSeq.current && setLoading(false))
+  }, [filters])
+
+  useEffect(() => {
+    if (!live) return
+    const close = openLogStream(
+      filters,
+      (r) => setRows((prev) => [r, ...prev].slice(0, MAX_ROWS)),
+      () => {
+        setLive(false)
+        setNotice('Live stream stopped (connection lost or too many streams open). Turn Live back on to retry.')
+      },
+    )
+    return close
+  }, [filters, live])
+
+  const loadOlder = useCallback(() => {
+    if (!nextCursor) return
+    setLoading(true)
+    recentLogs(filters, nextCursor)
+      .then((r) => {
+        setRows((prev) => [...prev, ...r.records])
+        setNextCursor(r.next_cursor)
+        setOldest(r.oldest)
+      })
+      .catch((e: Error) => setError(e.message))
+      .finally(() => setLoading(false))
+  }, [filters, nextCursor])
+
+  const setFilter = (patch: Partial<LogFilters>) => setFilters((f) => ({ ...f, ...patch }))
+  const nameOf = (id?: string) => (id ? names.get(id) ?? id.slice(0, 8) : '')
+
+  const userOptions = useMemo(
+    () => [...names].map(([id, name]) => ({ value: id, label: name })).sort((a, b) => a.label.localeCompare(b.label)),
+    [names],
+  )
+
+  const columns: ColumnsType<LogRecord> = [
+    { title: 'Time', key: 't', width: 100, render: (_, r) => timeLabel(r.t) },
+    {
+      title: 'Level',
+      key: 'lvl',
+      width: 90,
+      render: (_, r) => (r.kind === 'source' ? <Tag color="blue">INFO</Tag> : r.lvl ? <Tag color={LEVEL_COLORS[r.lvl]}>{r.lvl}</Tag> : null),
+    },
+    { title: 'User', key: 'user', width: 140, render: (_, r) => nameOf(r.user_id) },
+    { title: 'Dataset', dataIndex: 'ds', key: 'ds', width: 140 },
+    {
+      title: 'Message',
+      key: 'msg',
+      render: (_, r) => (r.kind === 'source' ? <Text type="secondary">{describe(r)}</Text> : describe(r)),
+    },
+  ]
+
+  const jsonText = selected ? JSON.stringify(selected, null, 2) : ''
+
+  return (
+    <div>
+      <Typography.Title level={4}>Logs</Typography.Title>
+      <Space wrap style={{ marginBottom: 16 }}>
+        <Select aria-label="Level" placeholder="Level" allowClear style={{ width: 120 }} options={opts(LEVELS)}
+          onChange={(v) => setFilter({ level: v ?? undefined })} />
+        <Select aria-label="Kind" placeholder="Kind" allowClear style={{ width: 110 }} options={opts(KINDS)}
+          onChange={(v) => setFilter({ kind: v ?? undefined })} />
+        <Select aria-label="User" placeholder="User" allowClear showSearch optionFilterProp="label" style={{ width: 180 }}
+          options={userOptions} onChange={(v) => setFilter({ user_id: v ?? undefined })} />
+        <Select aria-label="Status" placeholder="Status" allowClear style={{ width: 100 }} options={opts(['4xx', '5xx'])}
+          onChange={(v) => setFilter({ status_class: v ?? undefined })} />
+        <Input placeholder="Dataset" allowClear style={{ width: 140 }} value={dsDraft}
+          onChange={(e) => { setDsDraft(e.target.value); if (!e.target.value) setFilter({ ds: undefined }) }}
+          onPressEnter={() => setFilter({ ds: dsDraft.trim() || undefined })} />
+        <Input placeholder="Search messages" allowClear style={{ width: 220 }} value={qDraft}
+          onChange={(e) => { setQDraft(e.target.value); if (!e.target.value) setFilter({ q: undefined }) }}
+          onPressEnter={() => setFilter({ q: qDraft.trim() || undefined })} />
+        <Space size={6}>
+          <Switch aria-label="Live" checked={live} onChange={(v) => { setLive(v); if (v) setNotice(null) }} />
+          <Text>Live</Text>
+        </Space>
+      </Space>
+      {sourceNote && <Alert type="info" showIcon message={sourceNote} style={{ marginBottom: 16 }} />}
+      {notice && <Alert type="warning" showIcon closable message={notice} onClose={() => setNotice(null)} style={{ marginBottom: 16 }} />}
+      {error && <Alert type="error" showIcon message={error} style={{ marginBottom: 16 }} />}
+      <Table
+        rowKey={(r) => `${r.t}|${r.pod ?? ''}|${r.req ?? ''}|${r.msg ?? ''}|${r.route ?? ''}`}
+        size="small"
+        columns={columns}
+        dataSource={rows}
+        loading={loading}
+        pagination={false}
+        onRow={(r) => ({ onClick: () => setSelected(r), style: { cursor: 'pointer' } })}
+      />
+      <div style={{ marginTop: 12, display: 'flex', alignItems: 'center', gap: 12 }}>
+        {nextCursor && <Button onClick={loadOlder} loading={loading}>Load older</Button>}
+        {oldest && (
+          <Text type="secondary">
+            History starts at {new Date(parseServerTime(oldest)).toLocaleString()}
+          </Text>
+        )}
+      </div>
+      <Drawer open={!!selected} onClose={() => setSelected(null)} width={560} title="Log record" destroyOnClose>
+        {selected && (
+          <Space direction="vertical" size={12} style={{ width: '100%' }}>
+            <Space wrap>
+              {selected.req && (
+                <Button onClick={() => { setQDraft(selected.req!); setFilter({ q: selected.req }); setSelected(null) }}>
+                  All lines for this request
+                </Button>
+              )}
+              {selected.user_id && selected.user_id !== 'ADMIN_API_KEY' && (
+                <Link to={`/admin/users/${selected.user_id}`}>{nameOf(selected.user_id)}</Link>
+              )}
+              {selected.ds && <Link to={`/admin/datasets/${selected.ds}`}>{selected.ds}</Link>}
+            </Space>
+            {selected.trace && (
+              <div>
+                <Text type="secondary">Trace id: </Text>
+                <Text copyable code>{selected.trace}</Text>
+              </div>
+            )}
+            {selected.exc && (
+              <div>
+                <Text strong>Traceback</Text>
+                <pre style={{ whiteSpace: 'pre-wrap', fontSize: 12 }}>{selected.exc}</pre>
+              </div>
+            )}
+            <pre style={{ whiteSpace: 'pre-wrap', fontSize: 12 }}>{jsonText}</pre>
+          </Space>
+        )}
+      </Drawer>
+    </div>
+  )
+}
