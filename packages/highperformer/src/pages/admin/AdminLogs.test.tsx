@@ -172,4 +172,48 @@ describe('AdminLogs', () => {
     expect(within(dlg).getByText('Traceback: ValueError boom')).toBeTruthy()
     expect(within(dlg).getByText('trace-abc')).toBeTruthy()
   })
+  it('shows ADMIN_API_KEY as-is in the user column', async () => {
+    vi.mocked(recentLogs).mockResolvedValue({
+      records: [{ t: '2026-12-12T10:00:05Z', lvl: 'INFO', kind: 'access', method: 'GET', route: '/x', status: 200, ms: 1, user_id: 'ADMIN_API_KEY' }],
+      source: 'kubernetes', source_note: null, next_cursor: null, oldest: null,
+    } as never)
+    renderPage()
+    expect(await screen.findByText('ADMIN_API_KEY')).toBeTruthy()
+  })
+
+  it('drops a stale Load older result after a filter change', async () => {
+    renderPage()
+    await screen.findByText('Ann Lee')
+    let resolveOlder!: (v: unknown) => void
+    vi.mocked(recentLogs).mockImplementationOnce(() => new Promise((res) => { resolveOlder = res }) as never)
+    fireEvent.click(screen.getByRole('button', { name: 'Load older' }))
+    vi.mocked(recentLogs).mockResolvedValueOnce({
+      records: [{ t: '2026-12-12T10:05:00Z', lvl: 'ERROR', kind: 'app', msg: 'new filter row' }],
+      source: 'kubernetes', source_note: null, next_cursor: 'cur-new', oldest: '2026-12-12T09:30:00Z',
+    } as never)
+    await pick('Level', 'ERROR')
+    expect(await screen.findByText('new filter row')).toBeTruthy()
+    await act(async () => {
+      resolveOlder({
+        records: [{ t: '2026-12-12T07:00:00Z', lvl: 'INFO', kind: 'app', msg: 'stale old row' }],
+        source: 'kubernetes', source_note: null, next_cursor: null, oldest: '2026-12-12T06:00:00Z',
+      })
+    })
+    expect(screen.queryByText('stale old row')).toBeNull()
+    expect(screen.getByRole('button', { name: 'Load older' })).toBeTruthy()
+  })
+
+  it('renders records that share t/pod/req/msg/route without key warnings', async () => {
+    const spy = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const base = { t: '2026-12-12T10:00:00Z', lvl: 'INFO', kind: 'access', pod: 'p1', req: 'r', msg: 'request', method: 'GET', route: '/same' }
+    vi.mocked(recentLogs).mockResolvedValue({
+      records: [{ ...base, status: 200, ms: 1 }, { ...base, status: 500, ms: 2 }],
+      source: 'kubernetes', source_note: null, next_cursor: null, oldest: null,
+    } as never)
+    renderPage()
+    expect(await screen.findByText('GET /same 200 1 ms')).toBeTruthy()
+    expect(screen.getByText('GET /same 500 2 ms')).toBeTruthy()
+    expect(spy.mock.calls.some((c) => String(c[0]).includes('same key'))).toBe(false)
+    spy.mockRestore()
+  })
 })

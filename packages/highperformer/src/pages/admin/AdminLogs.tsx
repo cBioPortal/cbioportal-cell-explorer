@@ -26,6 +26,17 @@ async function loadUserNames(): Promise<Map<string, string>> {
   return names
 }
 
+const rowIds = new WeakMap<LogRecord, number>()
+let nextRowId = 0
+
+// Each record entering state gets its own object and a unique id, so rows
+// that share every field still have distinct keys.
+function fresh(r: LogRecord): LogRecord {
+  const c = { ...r }
+  rowIds.set(c, ++nextRowId)
+  return c
+}
+
 function describe(r: LogRecord): string {
   if (r.kind === 'access') return `${r.method ?? ''} ${r.route ?? ''} ${r.status ?? ''} ${r.ms ?? ''} ms`.replace(/\s+/g, ' ').trim()
   return r.msg ?? ''
@@ -64,7 +75,7 @@ export default function AdminLogs() {
     recentLogs(filters)
       .then((r) => {
         if (seq !== loadSeq.current) return
-        setRows(r.records)
+        setRows(r.records.map(fresh))
         setSourceNote(r.source_note)
         setNextCursor(r.next_cursor)
         setOldest(r.oldest)
@@ -84,7 +95,7 @@ export default function AdminLogs() {
     if (!live) return
     const close = openLogStream(
       filters,
-      (r) => setRows((prev) => [r, ...prev].slice(0, MAX_ROWS)),
+      (r) => setRows((prev) => [fresh(r), ...prev].slice(0, MAX_ROWS)),
       () => {
         setLive(false)
         setNotice('Live stream stopped (connection lost or too many streams open). Turn Live back on to retry.')
@@ -95,19 +106,22 @@ export default function AdminLogs() {
 
   const loadOlder = useCallback(() => {
     if (!nextCursor) return
+    const seq = loadSeq.current
     setLoading(true)
     recentLogs(filters, nextCursor)
       .then((r) => {
-        setRows((prev) => [...prev, ...r.records])
+        if (seq !== loadSeq.current) return
+        setRows((prev) => [...prev, ...r.records.map(fresh)])
         setNextCursor(r.next_cursor)
         setOldest(r.oldest)
+        setError(null)
       })
-      .catch((e: Error) => setError(e.message))
-      .finally(() => setLoading(false))
+      .catch((e: Error) => seq === loadSeq.current && setError(e.message))
+      .finally(() => seq === loadSeq.current && setLoading(false))
   }, [filters, nextCursor])
 
   const setFilter = (patch: Partial<LogFilters>) => setFilters((f) => ({ ...f, ...patch }))
-  const nameOf = (id?: string) => (id ? names.get(id) ?? id.slice(0, 8) : '')
+  const nameOf = (id?: string) => (id ? names.get(id) ?? (id === 'ADMIN_API_KEY' ? id : id.slice(0, 8)) : '')
 
   const userOptions = useMemo(
     () => [...names].map(([id, name]) => ({ value: id, label: name })).sort((a, b) => a.label.localeCompare(b.label)),
@@ -160,7 +174,7 @@ export default function AdminLogs() {
       {notice && <Alert type="warning" showIcon closable message={notice} onClose={() => setNotice(null)} style={{ marginBottom: 16 }} />}
       {error && <Alert type="error" showIcon message={error} style={{ marginBottom: 16 }} />}
       <Table
-        rowKey={(r) => `${r.t}|${r.pod ?? ''}|${r.req ?? ''}|${r.msg ?? ''}|${r.route ?? ''}`}
+        rowKey={(r) => rowIds.get(r) ?? 0}
         size="small"
         columns={columns}
         dataSource={rows}
