@@ -10,7 +10,14 @@ type ListParams = {
 
 function fail(error: unknown, status: number | undefined): never {
   const detail = (error as { detail?: unknown } | undefined)?.detail
-  throw new Error(typeof detail === 'string' ? detail : `Request failed (${status ?? 'network'})`)
+  if (typeof detail === 'string') throw new Error(detail)
+  if (Array.isArray(detail)) {
+    const msgs = detail
+      .map((d) => (d as { msg?: unknown } | null)?.msg)
+      .filter((m): m is string => typeof m === 'string')
+    if (msgs.length) throw new Error(msgs.join('; '))
+  }
+  throw new Error(`Request failed (${status ?? 'network'})`)
 }
 
 export async function listUsers(params: ListParams = {}) {
