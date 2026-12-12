@@ -669,6 +669,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/logs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Recent Logs
+         * @description Recent log records, newest first; pass ``next_cursor`` as ``before`` for older ones.
+         */
+        get: operations["recent_logs_api_admin_logs_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/logs/stream": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Stream Logs
+         * @description Server-sent events: matching log records as they are written (at most 5 streams per process).
+         */
+        get: operations["stream_logs_api_admin_logs_stream_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/health": {
         parameters: {
             query?: never;
@@ -1662,6 +1702,21 @@ export interface components {
             /** Access Contact */
             access_contact: string | null;
             brand: components["schemas"]["BrandInfo"] | null;
+        };
+        /** LogsResponse */
+        LogsResponse: {
+            /** Records */
+            records: {
+                [key: string]: unknown;
+            }[];
+            /** Source */
+            source: string | null;
+            /** Source Note */
+            source_note: string | null;
+            /** Next Cursor */
+            next_cursor: string | null;
+            /** Oldest */
+            oldest: string | null;
         };
         /** McpGrant */
         McpGrant: {
@@ -3318,6 +3373,82 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RevokedResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    recent_logs_api_admin_logs_get: {
+        parameters: {
+            query?: {
+                limit?: number;
+                before?: string | null;
+                level?: string | null;
+                kind?: string | null;
+                user_id?: string | null;
+                ds?: string | null;
+                route?: string | null;
+                status_class?: ("4xx" | "5xx") | null;
+                q?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LogsResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    stream_logs_api_admin_logs_stream_get: {
+        parameters: {
+            query?: {
+                level?: string | null;
+                kind?: string | null;
+                user_id?: string | null;
+                ds?: string | null;
+                route?: string | null;
+                status_class?: ("4xx" | "5xx") | null;
+                q?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
                 };
             };
             /** @description Validation Error */
