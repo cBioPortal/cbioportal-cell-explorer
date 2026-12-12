@@ -8,7 +8,7 @@ type ListParams = {
   limit?: number
 }
 
-function fail(error: unknown, status: number | undefined): never {
+export function fail(error: unknown, status: number | undefined): never {
   const detail = (error as { detail?: unknown } | undefined)?.detail
   if (typeof detail === 'string') throw new Error(detail)
   if (Array.isArray(detail)) {

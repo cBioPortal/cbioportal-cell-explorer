@@ -1,0 +1,103 @@
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { MemoryRouter } from 'react-router-dom'
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import AdminRoles from './AdminRoles'
+import { ADMIN_NAV } from './adminNav'
+import { createRole, deleteRole, listRoles, updateRole } from './rolesApi'
+
+vi.mock('./rolesApi', () => ({ listRoles: vi.fn(), createRole: vi.fn(), updateRole: vi.fn(), deleteRole: vi.fn() }))
+
+beforeAll(() => {
+  window.matchMedia = ((query: string) => ({
+    matches: true, media: query, onchange: null,
+    addListener: () => {}, removeListener: () => {},
+    addEventListener: () => {}, removeEventListener: () => {}, dispatchEvent: () => false,
+  })) as unknown as typeof window.matchMedia
+})
+
+const role = (o: Record<string, unknown>) => ({
+  name: 'lab', description: 'Lab members', source: 'app', provider_seen_at: null,
+  created_at: '2026-12-01T00:00:00', user_count: 3, datasets: ['ds-a', 'ds-b'],
+  is_chat_role: false, delete_blocked_reason: null, ...o,
+})
+
+beforeEach(() => {
+  vi.mocked(listRoles).mockResolvedValue([
+    role({}),
+    role({ name: 'kc-admin', source: 'provider', description: null, user_count: 2, datasets: [], delete_blocked_reason: 'held by 2 user(s)' }),
+  ] as never)
+})
+afterEach(() => { cleanup(); vi.clearAllMocks() })
+
+const renderPage = () => render(<MemoryRouter><AdminRoles /></MemoryRouter>)
+
+describe('AdminRoles', () => {
+  it('lists roles with source, users, dataset links and description', async () => {
+    renderPage()
+    expect(await screen.findByText('lab')).toBeTruthy()
+    expect(screen.getByText('Lab members')).toBeTruthy()
+    expect(screen.getByText('App role')).toBeTruthy()
+    expect(screen.getByText('Provider role')).toBeTruthy()
+    expect(screen.getByRole('link', { name: 'ds-a' }).getAttribute('href')).toBe('/admin/datasets/ds-a')
+    expect(screen.getByText('3')).toBeTruthy()
+  })
+
+  it('creates a role and shows it', async () => {
+    vi.mocked(createRole).mockResolvedValue(role({ name: 'newrole', description: 'N', datasets: [] }) as never)
+    renderPage()
+    await screen.findByText('lab')
+    fireEvent.click(screen.getByRole('button', { name: /New role/ }))
+    fireEvent.change(await screen.findByLabelText('Name'), { target: { value: 'newrole' } })
+    fireEvent.change(screen.getByLabelText('Description'), { target: { value: 'N' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Create' }))
+    await waitFor(() => expect(createRole).toHaveBeenCalledWith('newrole', 'N'))
+    expect(await screen.findByText('newrole')).toBeTruthy()
+  })
+
+  it('shows a server error inline and keeps the form open', async () => {
+    vi.mocked(createRole).mockRejectedValue(new Error('Role already exists'))
+    renderPage()
+    await screen.findByText('lab')
+    fireEvent.click(screen.getByRole('button', { name: /New role/ }))
+    fireEvent.change(await screen.findByLabelText('Name'), { target: { value: 'lab' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Create' }))
+    expect(await screen.findByText('Role already exists')).toBeTruthy()
+    expect(screen.getByLabelText('Name')).toBeTruthy()
+  })
+
+  it('edits a description inline', async () => {
+    vi.mocked(updateRole).mockResolvedValue(role({ description: 'Changed' }) as never)
+    renderPage()
+    await screen.findByText('lab')
+    fireEvent.click(screen.getAllByRole('button', { name: /edit/i })[0])
+    const box = (await screen.findAllByDisplayValue('Lab members'))[0]
+    fireEvent.change(box, { target: { value: 'Changed' } })
+    fireEvent.keyDown(box, { key: 'Enter', code: 'Enter', keyCode: 13 })
+    fireEvent.keyUp(box, { key: 'Enter', code: 'Enter', keyCode: 13 })
+    await waitFor(() => expect(updateRole).toHaveBeenCalledWith('lab', 'Changed'))
+    expect(await screen.findByText('Changed')).toBeTruthy()
+  })
+
+  it('disables Delete with the blocked reason; unblocked Delete confirms then removes', async () => {
+    vi.mocked(deleteRole).mockResolvedValue(undefined)
+    renderPage()
+    await screen.findByText('lab')
+    const buttons = screen.getAllByRole('button', { name: 'Delete' })
+    expect((buttons[1] as HTMLButtonElement).disabled).toBe(true)
+    fireEvent.mouseOver(buttons[1].parentElement as HTMLElement)
+    expect(await screen.findByText('held by 2 user(s)')).toBeTruthy()
+    fireEvent.click(buttons[0])
+    await screen.findByText('Delete role lab?')
+    fireEvent.click(document.querySelector('.ant-popover .ant-btn-primary') as HTMLElement)
+    await waitFor(() => expect(deleteRole).toHaveBeenCalledWith('lab'))
+    await waitFor(() => expect(screen.queryByText('Lab members')).toBeNull())
+  })
+})
+
+describe('admin nav', () => {
+  it('has Roles between Users and Settings', () => {
+    const keys = ADMIN_NAV.map((i) => i.key)
+    expect(keys.indexOf('roles')).toBe(keys.indexOf('users') + 1)
+    expect(keys.indexOf('settings')).toBe(keys.indexOf('roles') + 1)
+  })
+})

@@ -3,4 +3,4 @@
 '@cbioportal-cell-explorer/api-client': minor
 ---
 
-Admin Users pages: grant roles, disable users, revoke MCP access and see why a user can or can't open each dataset; a disabled account sees a notice instead of Sign in.
+Admin Users and Roles pages: create and describe roles, grant roles, disable users, revoke MCP access and see why a user can or can't open each dataset; a disabled account sees a notice instead of Sign in.

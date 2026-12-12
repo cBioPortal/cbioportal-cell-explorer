@@ -4,8 +4,8 @@ import { Space, Tag, Tooltip, Typography } from 'antd'
 const { Text } = Typography
 
 // Where a role comes from: the identity provider's token, or a grant made in Cell Explorer.
-const ProviderMark = () => <IdcardOutlined data-source="provider" />
-const AppMark = () => <AppstoreOutlined data-source="app" />
+export const ProviderMark = () => <IdcardOutlined data-source="provider" />
+export const AppMark = () => <AppstoreOutlined data-source="app" />
 
 function describe(provider: boolean, app: boolean): string {
   if (provider && app) return 'provider role and app role'

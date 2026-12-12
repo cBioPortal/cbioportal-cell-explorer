@@ -1,4 +1,4 @@
-import { CloudServerOutlined, DatabaseOutlined, SettingOutlined, TagsOutlined, TeamOutlined } from '@ant-design/icons'
+import { CloudServerOutlined, DatabaseOutlined, SafetyCertificateOutlined, SettingOutlined, TagsOutlined, TeamOutlined } from '@ant-design/icons'
 import type { AppShellItem } from '../../components/AppShell'
 
 export const ADMIN_NAV: AppShellItem[] = [
@@ -6,5 +6,6 @@ export const ADMIN_NAV: AppShellItem[] = [
   { key: 'datasources', label: 'Datasources', icon: <CloudServerOutlined />, to: '/admin/datasources' },
   { key: 'tags', label: 'Tags', icon: <TagsOutlined />, to: '/admin/tags' },
   { key: 'users', label: 'Users', icon: <TeamOutlined />, to: '/admin/users' },
+  { key: 'roles', label: 'Roles', icon: <SafetyCertificateOutlined />, to: '/admin/roles' },
   { key: 'settings', label: 'Settings', icon: <SettingOutlined />, to: '/admin/settings' },
 ]
