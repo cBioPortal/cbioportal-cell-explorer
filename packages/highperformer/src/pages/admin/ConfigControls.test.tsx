@@ -46,8 +46,9 @@ function renderWith(node: React.ReactNode, saving: Set<string> = new Set()) {
     status: 'ready', datasets: [], collections: [], datasources: [], facets: [], filters: [],
     reload: async () => {}, replaceDataset, saving, setSaving: () => {},
   } as unknown as AdminData
-  render(<AdminDataContext.Provider value={value}>{node}</AdminDataContext.Provider>)
-  return { replaceDataset }
+  const wrap = (n: React.ReactNode) => <AdminDataContext.Provider value={value}>{n}</AdminDataContext.Provider>
+  const result = render(wrap(node))
+  return { replaceDataset, rerender: (n: React.ReactNode) => result.rerender(wrap(n)) }
 }
 
 describe('ConfigSwitch', () => {
@@ -295,15 +296,50 @@ describe('AccessEditor', () => {
     await waitFor(() => expect(updateDataset).toHaveBeenCalledWith('alpha', { is_public: true }))
   })
 
-  it('making private needs no confirm', async () => {
-    renderWith(<AccessEditor dataset={ds()} />)
+  it('making private needs no confirm when roles are set', async () => {
+    renderWith(<AccessEditor dataset={ds({ required_roles: ['reader'] } as Partial<AdminDataset>)} />)
     fireEvent.click(screen.getByRole('switch', { name: 'Public' }))
+    await waitFor(() => expect(updateDataset).toHaveBeenCalledWith('alpha', { is_public: false }))
+  })
+
+  it('confirms before making a dataset with no roles admins-only', async () => {
+    renderWith(<AccessEditor dataset={ds({ name: 'Alpha set' } as Partial<AdminDataset>)} />)
+    fireEvent.click(screen.getByRole('switch', { name: 'Public' }))
+    expect(await screen.findByText('Make this dataset admins-only?')).toBeTruthy()
+    expect(updateDataset).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: 'Make private' }))
     await waitFor(() => expect(updateDataset).toHaveBeenCalledWith('alpha', { is_public: false }))
   })
 
   it('private with no roles shows the admins-only note', () => {
     renderWith(<AccessEditor dataset={priv([])} />)
     expect(screen.getByText('Only admins can open this dataset.')).toBeTruthy()
+  })
+
+  it('says any one of the roles is enough', async () => {
+    renderWith(<AccessEditor dataset={priv(['reader'])} />)
+    expect(await screen.findByText('Anyone with one of these roles can open this dataset.')).toBeTruthy()
+  })
+
+  it('saves an empty role list', async () => {
+    renderWith(<AccessEditor dataset={priv(['reader'])} />)
+    await screen.findByRole('combobox', { name: 'Allowed roles' })
+    fireEvent.click(document.querySelector('.ant-select-selection-item-remove')!)
+    fireEvent.click(screen.getByRole('button', { name: 'Save roles' }))
+    await waitFor(() => expect(updateDataset).toHaveBeenCalledWith('alpha', { required_roles: [] }))
+  })
+
+  it('drops unsaved role edits when the Public switch is used', async () => {
+    const { rerender } = renderWith(<AccessEditor dataset={priv(['reader'])} />)
+    await screen.findByRole('combobox', { name: 'Allowed roles' })
+    fireEvent.click(document.querySelector('.ant-select-selection-item-remove')!)
+    expect(screen.queryByText('reader')).toBeNull()
+    fireEvent.click(screen.getByRole('switch', { name: 'Public' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Make public' }))
+    await waitFor(() => expect(updateDataset).toHaveBeenCalledWith('alpha', { is_public: true }))
+    rerender(<AccessEditor dataset={priv(['reader'])} />)
+    expect(screen.getByText('reader')).toBeTruthy()
+    expect((screen.getByRole('button', { name: 'Save roles' }) as HTMLButtonElement).disabled).toBe(true)
   })
 
   it('a role no longer in the table still shows as selected', async () => {

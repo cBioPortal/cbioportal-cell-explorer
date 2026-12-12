@@ -84,7 +84,7 @@ const sameRoles = (a: string[], b: string[]) => a.length === b.length && a.every
 /** Public switch plus, while private, the roles that may open the dataset (any one of them). */
 export function AccessEditor({ dataset }: { dataset: AdminDataset }) {
   const { saving, save } = useDatasetSave(dataset)
-  const [confirming, setConfirming] = useState(false)
+  const [confirming, setConfirming] = useState<'public' | 'private' | null>(null)
   const [known, setKnown] = useState<string[]>([])
   const [loadError, setLoadError] = useState(false)
   const [draft, setDraft] = useState<string[] | null>(null)
@@ -105,6 +105,19 @@ export function AccessEditor({ dataset }: { dataset: AdminDataset }) {
   // Roles the dataset names that are not in the table stay selectable.
   const options = [...new Set([...known, ...stored, ...roles])].map((r) => ({ value: r, label: r }))
 
+  // Unsaved role edits don't survive a Public/Private change.
+  const togglePublic = (next: boolean) => {
+    setDraft(null)
+    if (next) setConfirming('public')
+    else if (stored.length === 0) setConfirming('private')
+    else void save({ is_public: false })
+  }
+  const confirm = () => {
+    const isPublic = confirming === 'public'
+    setConfirming(null)
+    void save({ is_public: isPublic })
+  }
+
   return (
     <Space orientation="vertical" size={6} style={{ width: '100%' }}>
       <Space>
@@ -113,7 +126,7 @@ export function AccessEditor({ dataset }: { dataset: AdminDataset }) {
           disabled={saving}
           loading={saving}
           aria-label="Public"
-          onChange={(next) => (next ? setConfirming(true) : void save({ is_public: false }))}
+          onChange={togglePublic}
         />
         <Text>{dataset.is_public ? 'Public' : 'Private'}</Text>
       </Space>
@@ -134,7 +147,11 @@ export function AccessEditor({ dataset }: { dataset: AdminDataset }) {
               Could not load roles; showing only the roles already set.
             </Text>
           )}
-          {roles.length === 0 && <Text type="secondary">Only admins can open this dataset.</Text>}
+          <Text type="secondary">
+            {roles.length === 0
+              ? 'Only admins can open this dataset.'
+              : 'Anyone with one of these roles can open this dataset.'}
+          </Text>
           <Space>
             <Button
               type="primary"
@@ -157,17 +174,16 @@ export function AccessEditor({ dataset }: { dataset: AdminDataset }) {
         </>
       )}
       <Modal
-        open={confirming}
-        title="Make this dataset public?"
-        okText="Make public"
-        onOk={() => {
-          setConfirming(false)
-          void save({ is_public: true })
-        }}
-        onCancel={() => setConfirming(false)}
+        open={confirming != null}
+        title={confirming === 'private' ? 'Make this dataset admins-only?' : 'Make this dataset public?'}
+        okText={confirming === 'private' ? 'Make private' : 'Make public'}
+        onOk={confirm}
+        onCancel={() => setConfirming(null)}
         destroyOnHidden
       >
-        Anyone, signed in or not, will be able to open {dataset.name}.
+        {confirming === 'private'
+          ? `${dataset.name} has no allowed roles, so only admins will be able to open it until you add some.`
+          : `Anyone, signed in or not, will be able to open ${dataset.name}.`}
       </Modal>
     </Space>
   )
