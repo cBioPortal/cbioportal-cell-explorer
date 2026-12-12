@@ -199,6 +199,14 @@ describe('AdminUser', () => {
     expect(screen.getByText('2', { selector: 'td' })).toBeTruthy()
   })
 
+  it('shows the access report error instead of loading forever', async () => {
+    vi.mocked(getUserAccess).mockRejectedValue(new Error('boom'))
+    renderPage('/admin/users/u1?tab=access')
+    expect(await screen.findByText('boom')).toBeTruthy()
+    expect(screen.queryByText('Loading access…')).toBeNull()
+    expect(screen.getByText('Ann Lee')).toBeTruthy()
+  })
+
   it('shows an error when the user cannot be loaded', async () => {
     vi.mocked(getUser).mockRejectedValue(new Error('User not found'))
     renderPage()

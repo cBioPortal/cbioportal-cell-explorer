@@ -214,6 +214,7 @@ export default function AdminUser() {
   const [params, setParams] = useSearchParams()
   const [user, setUser] = useState<UserDetail | null>(null)
   const [report, setReport] = useState<Report | null>(null)
+  const [accessError, setAccessError] = useState<string | null>(null)
   const [loadError, setLoadError] = useState<string | null>(null)
   const [actionError, setActionError] = useState<string | null>(null)
 
@@ -224,12 +225,16 @@ export default function AdminUser() {
       setUser(u.value)
       setLoadError(null)
     } else setLoadError(message(u.reason))
-    if (r.status === 'fulfilled') setReport(r.value)
+    if (r.status === 'fulfilled') {
+      setReport(r.value)
+      setAccessError(null)
+    } else setAccessError(message(r.reason))
   }, [id])
 
   useEffect(() => {
     setUser(null)
     setReport(null)
+    setAccessError(null)
     setLoadError(null)
     setActionError(null)
     void refresh()
@@ -251,7 +256,13 @@ export default function AdminUser() {
       try {
         setUser(await setUserDisabled(user.id, !disabled))
         setActionError(null)
-        void getUserAccess(user.id).then(setReport, () => {})
+        getUserAccess(user.id).then(
+          (r) => {
+            setReport(r)
+            setAccessError(null)
+          },
+          (e) => setAccessError(message(e)),
+        )
       } catch (e) {
         setActionError(message(e))
       }
@@ -279,7 +290,13 @@ export default function AdminUser() {
     {
       key: 'access',
       label: 'Access',
-      children: report ? <AccessTab report={report} /> : <Text type="secondary">Loading access…</Text>,
+      children: accessError ? (
+        <Alert type="error" showIcon title={accessError} />
+      ) : report ? (
+        <AccessTab report={report} />
+      ) : (
+        <Text type="secondary">Loading access…</Text>
+      ),
     },
     { key: 'mcp', label: 'MCP', children: <McpTab user={user} onChanged={() => void refresh()} onError={setActionError} /> },
     { key: 'history', label: 'History', children: <HistoryTab user={user} /> },
