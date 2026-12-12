@@ -1,8 +1,11 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
-import { AddendumEditor, ConfigSwitch, DefaultViewEditor, DescriptionEditor, NameEditor } from './tabs/ConfigControls'
+import { AccessEditor, AddendumEditor, ConfigSwitch, DefaultViewEditor, DescriptionEditor, NameEditor } from './tabs/ConfigControls'
 import { AdminDataContext, type AdminData } from './useAdminData'
 import type { AdminDataset } from './types'
+
+const listRoles = vi.hoisted(() => vi.fn())
+vi.mock('./rolesApi', () => ({ listRoles: () => listRoles() }))
 
 // Plain-function result, as in FilterPicker.test: avoids an unhandled derived rejection.
 const save = vi.hoisted(() => ({ impl: (() => Promise.resolve(undefined)) as () => Promise<unknown> }))
@@ -25,13 +28,15 @@ beforeAll(() => {
 afterEach(cleanup)
 beforeEach(() => {
   updateDataset.mockReset()
+  listRoles.mockReset()
+  listRoles.mockResolvedValue([{ name: 'reader' }, { name: 'editor' }])
   save.impl = () => Promise.resolve(undefined)
 })
 
 function ds(overrides: Partial<AdminDataset> = {}): AdminDataset {
   return {
     id: 'i', slug: 'alpha', is_public: true, chat_enabled: true, anonymous_chat: false, mcp_enabled: false,
-    prompt_addendum: null, default_view: null, facet_columns: {}, metadata: null, ...overrides,
+    required_roles: [], prompt_addendum: null, default_view: null, facet_columns: {}, metadata: null, ...overrides,
   } as unknown as AdminDataset
 }
 
@@ -244,5 +249,73 @@ describe('DescriptionEditor', () => {
     fireEvent.change(screen.getByLabelText('Description'), { target: { value: '  ' } })
     fireEvent.click(screen.getByRole('button', { name: 'Save description' }))
     await waitFor(() => expect(updateDataset).toHaveBeenCalledWith('alpha', { description: null }))
+  })
+})
+
+describe('AccessEditor', () => {
+  const priv = (roles: string[]) => ds({ is_public: false, required_roles: roles, name: 'Alpha set' } as Partial<AdminDataset>)
+
+  it('shows Public/Private and the allowed roles, with options from the roles table', async () => {
+    renderWith(<AccessEditor dataset={priv(['reader'])} />)
+    expect(screen.getByRole('switch', { name: 'Public' }).getAttribute('aria-checked')).toBe('false')
+    const select = await screen.findByRole('combobox', { name: 'Allowed roles' })
+    expect(screen.getByText('reader')).toBeTruthy()
+    fireEvent.mouseDown(select)
+    await waitFor(() => expect(document.querySelector('.ant-select-item-option[title="editor"]')).toBeTruthy())
+  })
+
+  it('hides the roles select while public', () => {
+    renderWith(<AccessEditor dataset={ds({ required_roles: ['reader'] } as Partial<AdminDataset>)} />)
+    expect(screen.queryByRole('combobox', { name: 'Allowed roles' })).toBeNull()
+  })
+
+  it('saves allowed roles, and Save is disabled when unchanged', async () => {
+    renderWith(<AccessEditor dataset={priv(['reader'])} />)
+    const select = await screen.findByRole('combobox', { name: 'Allowed roles' })
+    const saveBtn = screen.getByRole('button', { name: 'Save roles' }) as HTMLButtonElement
+    expect(saveBtn.disabled).toBe(true)
+    fireEvent.mouseDown(select)
+    await waitFor(() => expect(document.querySelector('.ant-select-item-option[title="editor"]')).toBeTruthy())
+    fireEvent.click(document.querySelector('.ant-select-item-option[title="editor"]')!)
+    expect(saveBtn.disabled).toBe(false)
+    fireEvent.click(saveBtn)
+    await waitFor(() => expect(updateDataset).toHaveBeenCalledWith('alpha', { required_roles: ['reader', 'editor'] }))
+  })
+
+  it('confirms before making a dataset public', async () => {
+    renderWith(<AccessEditor dataset={priv(['reader'])} />)
+    fireEvent.click(screen.getByRole('switch', { name: 'Public' }))
+    expect(await screen.findByText(/Alpha set/)).toBeTruthy()
+    expect(updateDataset).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+    await waitFor(() => expect(screen.queryByText(/Alpha set/)).toBeNull())
+    expect(updateDataset).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('switch', { name: 'Public' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Make public' }))
+    await waitFor(() => expect(updateDataset).toHaveBeenCalledWith('alpha', { is_public: true }))
+  })
+
+  it('making private needs no confirm', async () => {
+    renderWith(<AccessEditor dataset={ds()} />)
+    fireEvent.click(screen.getByRole('switch', { name: 'Public' }))
+    await waitFor(() => expect(updateDataset).toHaveBeenCalledWith('alpha', { is_public: false }))
+  })
+
+  it('private with no roles shows the admins-only note', () => {
+    renderWith(<AccessEditor dataset={priv([])} />)
+    expect(screen.getByText('Only admins can open this dataset.')).toBeTruthy()
+  })
+
+  it('a role no longer in the table still shows as selected', async () => {
+    renderWith(<AccessEditor dataset={priv(['old-role'])} />)
+    await screen.findByRole('combobox', { name: 'Allowed roles' })
+    expect(screen.getByText('old-role')).toBeTruthy()
+  })
+
+  it('keeps the editor usable when the roles list fails to load', async () => {
+    listRoles.mockRejectedValue(new Error('boom'))
+    renderWith(<AccessEditor dataset={priv(['reader'])} />)
+    expect(await screen.findByText(/Could not load roles/)).toBeTruthy()
+    expect(screen.getByText('reader')).toBeTruthy()
   })
 })

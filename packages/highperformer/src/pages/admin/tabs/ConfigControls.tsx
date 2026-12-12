@@ -1,6 +1,7 @@
-import { useState, type ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { EditOutlined } from '@ant-design/icons'
-import { Alert, Button, Input, Modal, Space, Switch, Typography, message } from 'antd'
+import { Alert, Button, Input, Modal, Select, Space, Switch, Typography, message } from 'antd'
+import { listRoles } from '../rolesApi'
 import { updateDataset, type DatasetPatch } from '../saveDataset'
 import { WARN } from '../statusIcons'
 import type { AdminDataset } from '../types'
@@ -75,6 +76,100 @@ export function ConfigSwitch({ dataset, field, label }: { dataset: AdminDataset;
         Signed-out visitors will be able to chat on this dataset. Every message costs LLM usage.
       </Modal>
     </div>
+  )
+}
+
+const sameRoles = (a: string[], b: string[]) => a.length === b.length && a.every((r, i) => r === b[i])
+
+/** Public switch plus, while private, the roles that may open the dataset (any one of them). */
+export function AccessEditor({ dataset }: { dataset: AdminDataset }) {
+  const { saving, save } = useDatasetSave(dataset)
+  const [confirming, setConfirming] = useState(false)
+  const [known, setKnown] = useState<string[]>([])
+  const [loadError, setLoadError] = useState(false)
+  const [draft, setDraft] = useState<string[] | null>(null)
+  const stored = dataset.required_roles
+  const roles = draft ?? stored
+
+  useEffect(() => {
+    let live = true
+    listRoles().then(
+      (rs) => live && setKnown(rs.map((r) => r.name)),
+      () => live && setLoadError(true),
+    )
+    return () => {
+      live = false
+    }
+  }, [])
+
+  // Roles the dataset names that are not in the table stay selectable.
+  const options = [...new Set([...known, ...stored, ...roles])].map((r) => ({ value: r, label: r }))
+
+  return (
+    <Space orientation="vertical" size={6} style={{ width: '100%' }}>
+      <Space>
+        <Switch
+          checked={dataset.is_public}
+          disabled={saving}
+          loading={saving}
+          aria-label="Public"
+          onChange={(next) => (next ? setConfirming(true) : void save({ is_public: false }))}
+        />
+        <Text>{dataset.is_public ? 'Public' : 'Private'}</Text>
+      </Space>
+      {!dataset.is_public && (
+        <>
+          <Select
+            mode="multiple"
+            aria-label="Allowed roles"
+            placeholder="Allowed roles"
+            value={roles}
+            options={options}
+            onChange={setDraft}
+            disabled={saving}
+            style={{ width: '100%', minWidth: 240 }}
+          />
+          {loadError && (
+            <Text type="danger" style={{ fontSize: 12 }}>
+              Could not load roles; showing only the roles already set.
+            </Text>
+          )}
+          {roles.length === 0 && <Text type="secondary">Only admins can open this dataset.</Text>}
+          <Space>
+            <Button
+              type="primary"
+              size="small"
+              aria-label="Save roles"
+              loading={saving}
+              disabled={draft == null || sameRoles(draft, stored)}
+              onClick={async () => {
+                if (draft && (await save({ required_roles: draft })) == null) setDraft(null)
+              }}
+            >
+              Save
+            </Button>
+            {draft != null && (
+              <Button size="small" disabled={saving} onClick={() => setDraft(null)}>
+                Cancel
+              </Button>
+            )}
+          </Space>
+        </>
+      )}
+      <Modal
+        open={confirming}
+        title="Make this dataset public?"
+        okText="Make public"
+        onOk={() => {
+          setConfirming(false)
+          void save({ is_public: true })
+        }}
+        onCancel={() => setConfirming(false)}
+        destroyOnHidden
+      >
+        Anyone, signed in or not, will be able to open {dataset.name}.
+      </Modal>
+    </Space>
   )
 }
 
