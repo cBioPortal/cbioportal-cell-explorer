@@ -13,7 +13,7 @@ describe('recentLogs', () => {
     GET.mockResolvedValue({ data: { records: [] }, response: { ok: true, status: 200 } })
     await recentLogs({ level: 'ERROR', q: '', ds: 'crc' }, 'cur')
     expect(GET).toHaveBeenCalledWith('/api/admin/logs', {
-      params: { query: { level: 'ERROR', ds: 'crc', limit: 200, before: 'cur' } },
+      params: { query: { level: 'ERROR', ds: 'crc', limit: 500, before: 'cur' } },
     })
   })
 

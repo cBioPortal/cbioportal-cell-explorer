@@ -152,6 +152,31 @@ describe('AdminLogs', () => {
     expect(await screen.findByText('Logs are not available on this deployment')).toBeTruthy()
   })
 
+  it('shows kind, short request id and short pod columns', async () => {
+    vi.mocked(recentLogs).mockResolvedValue({
+      records: [{ ...access, pod: 'cell-explorer-7d9f8b-xk2lp', req: 'r-0123456789ab' }],
+      source: 'kubernetes', source_note: null, next_cursor: null, oldest: null,
+    } as never)
+    renderPage()
+    await screen.findByText('GET /api/datasets/{slug} 200 12 ms')
+    const headers = screen.getAllByRole('columnheader').map((h) => h.textContent)
+    expect(headers).toEqual(expect.arrayContaining(['Kind', 'Request ID', 'Pod']))
+    const row = screen.getAllByRole('row')[1]
+    expect(within(row).getByText('access')).toBeTruthy()
+    expect(within(row).getByText('xk2lp').getAttribute('title')).toBe('cell-explorer-7d9f8b-xk2lp')
+    expect(within(row).getByRole('button', { name: 'r-012345' }).getAttribute('title')).toBe('r-0123456789ab')
+  })
+
+  it('clicking a request id filters to that request without opening the drawer', async () => {
+    renderPage()
+    await screen.findByText('GET /api/datasets/{slug} 200 12 ms')
+    fireEvent.click(screen.getByRole('button', { name: 'req-1' }))
+    await waitFor(() =>
+      expect(vi.mocked(recentLogs).mock.calls.at(-1)![0]).toMatchObject({ q: 'req-1' }),
+    )
+    expect(screen.queryByRole('dialog')).toBeNull()
+  })
+
   it('opens a drawer with JSON, traceback and links', async () => {
     renderPage()
     fireEvent.click(await screen.findByText('GET /api/datasets/{slug} 200 12 ms'))

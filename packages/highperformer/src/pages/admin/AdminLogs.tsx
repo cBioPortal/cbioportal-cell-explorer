@@ -128,6 +128,8 @@ export default function AdminLogs() {
     [names],
   )
 
+  const filterToRequest = (req: string) => { setQDraft(req); setFilter({ q: req }) }
+
   const columns: ColumnsType<LogRecord> = [
     { title: 'Time', key: 't', width: 100, render: (_, r) => timeLabel(r.t) },
     {
@@ -135,6 +137,25 @@ export default function AdminLogs() {
       key: 'lvl',
       width: 90,
       render: (_, r) => (r.kind === 'source' ? <Tag color="blue">INFO</Tag> : r.lvl ? <Tag color={LEVEL_COLORS[r.lvl]}>{r.lvl}</Tag> : null),
+    },
+    { title: 'Kind', dataIndex: 'kind', key: 'kind', width: 80 },
+    {
+      title: 'Request ID',
+      key: 'req',
+      width: 110,
+      render: (_, r) =>
+        r.req ? (
+          <Button type="link" size="small" title={r.req} style={{ padding: 0 }}
+            onClick={(e) => { e.stopPropagation(); filterToRequest(r.req!) }}>
+            {r.req.slice(0, 8)}
+          </Button>
+        ) : null,
+    },
+    {
+      title: 'Pod',
+      key: 'pod',
+      width: 90,
+      render: (_, r) => (r.pod ? <span title={r.pod}>{r.pod.split('-').pop()}</span> : null),
     },
     { title: 'User', key: 'user', width: 140, render: (_, r) => nameOf(r.user_id) },
     { title: 'Dataset', dataIndex: 'ds', key: 'ds', width: 140 },
@@ -195,7 +216,7 @@ export default function AdminLogs() {
           <Space direction="vertical" size={12} style={{ width: '100%' }}>
             <Space wrap>
               {selected.req && (
-                <Button onClick={() => { setQDraft(selected.req!); setFilter({ q: selected.req }); setSelected(null) }}>
+                <Button onClick={() => { filterToRequest(selected.req!); setSelected(null) }}>
                   All lines for this request
                 </Button>
               )}

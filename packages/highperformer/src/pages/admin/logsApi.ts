@@ -37,7 +37,7 @@ function clean(filters: LogFilters): Record<string, string> {
   return out
 }
 
-export async function recentLogs(filters: LogFilters, before?: string | null, limit = 200) {
+export async function recentLogs(filters: LogFilters, before?: string | null, limit = 500) {
   const { data, error, response } = await api.GET('/api/admin/logs', {
     params: { query: { ...clean(filters), limit, ...(before ? { before } : {}) } },
   })
