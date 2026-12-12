@@ -88,4 +88,35 @@ describe('AdminUsers', () => {
     const link = await screen.findByRole('link', { name: 'Ann Lee' })
     expect(link.getAttribute('href')).toBe('/admin/users/id-1')
   })
+
+  it('shows a Service account tag and filters by kind', async () => {
+    vi.mocked(listUsers).mockResolvedValue({
+      users: [user({ id: 'svc-1', name: 'ci-bot', provider_sub: null, kind: 'service' })],
+      total: 1,
+    } as never)
+    renderPage()
+    expect(await screen.findByText('Service account')).toBeTruthy()
+    fireEvent.click(screen.getByText('Service accounts'))
+    await waitFor(() =>
+      expect(vi.mocked(listUsers)).toHaveBeenLastCalledWith(expect.objectContaining({ kind: 'service' })),
+    )
+    fireEvent.click(screen.getByText('People'))
+    await waitFor(() =>
+      expect(vi.mocked(listUsers)).toHaveBeenLastCalledWith(expect.objectContaining({ kind: 'person' })),
+    )
+    fireEvent.click(screen.getByText('All'))
+    await waitFor(() =>
+      expect(vi.mocked(listUsers)).toHaveBeenLastCalledWith(expect.objectContaining({ kind: undefined })),
+    )
+  })
+
+  it('falls back to id when there is no name or subject', async () => {
+    vi.mocked(listUsers).mockResolvedValue({
+      users: [user({ id: 'only-id', name: null, provider_sub: null, kind: 'service' })],
+      total: 1,
+    } as never)
+    renderPage()
+    const link = await screen.findByRole('link', { name: 'only-id' })
+    expect(link.getAttribute('href')).toBe('/admin/users/only-id')
+  })
 })

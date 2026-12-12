@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Alert, Checkbox, Input, Space, Table, Tag, Typography } from 'antd'
+import { Alert, Checkbox, Input, Segmented, Space, Table, Tag, Typography } from 'antd'
 import type { ColumnsType } from 'antd/es/table'
-import { relativeTime } from './adminFormat'
+import { relativeTime, userDisplayName } from './adminFormat'
 import RoleTags, { RoleLegend } from './RoleTags'
 import { listUsers } from './usersApi'
 
@@ -10,13 +10,20 @@ const { Text } = Typography
 
 type UserRow = Awaited<ReturnType<typeof listUsers>>['users'][number]
 
+type KindFilter = 'all' | 'person' | 'service'
+
 const PAGE_SIZE = 50
 
 const columns: ColumnsType<UserRow> = [
   {
     title: 'Name',
     key: 'name',
-    render: (_, u) => <Link to={`/admin/users/${u.id}`}>{u.name || u.provider_sub}</Link>,
+    render: (_, u) => (
+      <Space size={6}>
+        <Link to={`/admin/users/${u.id}`}>{userDisplayName(u)}</Link>
+        {u.kind === 'service' && <Tag>Service account</Tag>}
+      </Space>
+    ),
   },
   { title: 'Email', dataIndex: 'email', key: 'email', render: (e: string | null) => e ?? '—' },
   {
@@ -41,6 +48,7 @@ export default function AdminUsers() {
   const [q, setQ] = useState('')
   const [disabledOnly, setDisabledOnly] = useState(false)
   const [adminOnly, setAdminOnly] = useState(false)
+  const [kind, setKind] = useState<KindFilter>('all')
   const [page, setPage] = useState(1)
   const [rows, setRows] = useState<UserRow[]>([])
   const [total, setTotal] = useState(0)
@@ -55,6 +63,7 @@ export default function AdminUsers() {
         q: q.trim() || undefined,
         disabled: disabledOnly ? true : undefined,
         role: adminOnly ? 'admin' : undefined,
+        kind: kind === 'all' ? undefined : kind,
         offset: (page - 1) * PAGE_SIZE,
         limit: PAGE_SIZE,
       })
@@ -71,7 +80,7 @@ export default function AdminUsers() {
       cancelled = true
       clearTimeout(timer)
     }
-  }, [q, disabledOnly, adminOnly, page])
+  }, [q, disabledOnly, adminOnly, kind, page])
 
   return (
     <div>
@@ -83,6 +92,16 @@ export default function AdminUsers() {
             placeholder="Search name, email or subject"
             style={{ width: 280 }}
             onChange={(e) => { setQ(e.target.value); setPage(1) }}
+          />
+          <Segmented
+            aria-label="Kind"
+            value={kind}
+            onChange={(v) => { setKind(v as KindFilter); setPage(1) }}
+            options={[
+              { label: 'All', value: 'all' },
+              { label: 'People', value: 'person' },
+              { label: 'Service accounts', value: 'service' },
+            ]}
           />
           <Checkbox checked={disabledOnly} onChange={(e) => { setDisabledOnly(e.target.checked); setPage(1) }}>
             Disabled only

@@ -267,4 +267,13 @@ describe('AdminUser', () => {
     renderPage()
     expect(await screen.findByText('User not found')).toBeTruthy()
   })
+
+  it('service account hides the provider line', async () => {
+    vi.mocked(getUser).mockResolvedValue(
+      detail({ kind: 'service', issuer: null, provider_sub: null, name: 'ci-bot' }) as never,
+    )
+    renderPage()
+    expect(await screen.findByText('Service account')).toBeTruthy()
+    expect(screen.queryByText(/^Provider /)).toBeNull()
+  })
 })

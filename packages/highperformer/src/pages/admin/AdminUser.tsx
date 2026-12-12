@@ -6,7 +6,7 @@ import useAppStore from '../../store/useAppStore'
 import BackLink from './BackLink'
 import RoleTags from './RoleTags'
 import CollectionGroupedTable, { type GroupedRow, type ItemGroup } from './CollectionGroupedTable'
-import { collectionName, formatServerTime, relativeTime } from './adminFormat'
+import { collectionName, formatServerTime, relativeTime, userDisplayName } from './adminFormat'
 import { displayName, groupDatasets } from './datasetGroups'
 import type { AdminDataset } from './types'
 import { useAdminContext } from './useAdminData'
@@ -281,7 +281,7 @@ export default function AdminUser() {
     }
     if (!disabled) {
       Modal.confirm({
-        title: `Disable ${user.name || user.provider_sub}?`,
+        title: `Disable ${userDisplayName(user)}?`,
         content: 'They will be signed out and lose access to everything, and their MCP access will be revoked.',
         okText: 'Disable',
         okButtonProps: { danger: true },
@@ -320,15 +320,18 @@ export default function AdminUser() {
         <BackLink to="/admin/users" label="Users" />
         <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'baseline', justifyContent: 'space-between', gap: 8, marginTop: 8 }}>
           <Space size={8} align="baseline" wrap>
-            <Title level={4} style={{ margin: 0 }}>{user.name || user.provider_sub}</Title>
+            <Title level={4} style={{ margin: 0 }}>{userDisplayName(user)}</Title>
+            {user.kind === 'service' && <Tag>Service account</Tag>}
             {disabled ? <Tag color="red">Disabled</Tag> : <Tag color="green">Active</Tag>}
           </Space>
           <Button danger={!disabled} onClick={toggle}>{disabled ? 'Enable' : 'Disable'}</Button>
         </div>
         {user.email && <div><Text type="secondary">{user.email}</Text></div>}
-        <Text type="secondary">
-          Provider <Text code copyable>{user.issuer}</Text> · Subject <Text code copyable>{user.provider_sub}</Text>
-        </Text>
+        {user.provider_sub && (
+          <Text type="secondary">
+            Provider <Text code copyable>{user.issuer}</Text> · Subject <Text code copyable>{user.provider_sub}</Text>
+          </Text>
+        )}
         {toggled && (
           <div>
             <Text type="success">{toggled}. This takes effect within about 10 seconds.</Text>

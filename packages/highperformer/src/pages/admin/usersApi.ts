@@ -4,6 +4,7 @@ type ListParams = {
   q?: string
   disabled?: boolean
   role?: string
+  kind?: 'person' | 'service'
   offset?: number
   limit?: number
 }
