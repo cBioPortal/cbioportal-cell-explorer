@@ -34,6 +34,7 @@ const detail = (o: Record<string, unknown> = {}) => ({
   name: 'Ann Lee',
   email: 'ann@example.org',
   provider_sub: 'sub-1',
+  issuer: 'https://kc.example.org/realms/lab',
   roles: ['admin', 'lab'],
   app_roles: ['admin'],
   last_seen_at: '2026-12-10T00:00:00',
@@ -111,6 +112,8 @@ describe('AdminUser', () => {
     renderPage()
     expect(await screen.findByText('Ann Lee')).toBeTruthy()
     expect(screen.getByText('ann@example.org')).toBeTruthy()
+    expect(screen.getByText('https://kc.example.org/realms/lab')).toBeTruthy()
+    expect(screen.getByText('sub-1')).toBeTruthy()
     expect(screen.getByText('Active')).toBeTruthy()
     expect(screen.getByRole('link', { name: /Users/ }).getAttribute('href')).toBe('/admin/users')
     for (const t of ['Roles', 'Access', 'MCP', 'History']) expect(screen.getByRole('tab', { name: t })).toBeTruthy()
@@ -118,9 +121,9 @@ describe('AdminUser', () => {
 
   it('shows provider roles read-only and app roles editable', async () => {
     renderPage()
-    expect(await screen.findByText(/from sign-in provider, as of 3h ago/)).toBeTruthy()
+    expect(await screen.findByText(/from the identity provider, as of 3h ago/)).toBeTruthy()
     const provider = screen.getByTestId('provider-roles')
-    expect(within(provider).getByText('lab')).toBeTruthy()
+    expect(within(provider).getByLabelText('lab: provider role')).toBeTruthy()
     expect(screen.getByRole('combobox')).toBeTruthy()
   })
 

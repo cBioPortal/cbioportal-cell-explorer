@@ -4,6 +4,7 @@ import { Alert, Button, Modal, Select, Space, Table, Tabs, Tag, Typography } fro
 import type { ColumnsType } from 'antd/es/table'
 import useAppStore from '../../store/useAppStore'
 import BackLink from './BackLink'
+import RoleTags from './RoleTags'
 import CollectionGroupedTable, { type GroupedRow, type ItemGroup } from './CollectionGroupedTable'
 import { collectionName, formatServerTime, relativeTime } from './adminFormat'
 import { displayName, groupDatasets } from './datasetGroups'
@@ -58,12 +59,10 @@ function RolesTab({ user, onSaved }: { user: UserDetail; onSaved: () => Promise<
     <div style={{ maxWidth: 560 }}>
       <Title level={5}>Provider roles</Title>
       <div data-testid="provider-roles">
-        <Space size={[0, 4]} wrap>
-          {user.provider_roles.length ? user.provider_roles.map((r) => <Tag key={r}>{r}</Tag>) : <Text type="secondary">None</Text>}
-        </Space>
+        {user.provider_roles.length ? <RoleTags providerRoles={user.provider_roles} appRoles={[]} /> : <Text type="secondary">None</Text>}
       </div>
       <Text type="secondary">
-        from sign-in provider
+        from the identity provider
         {user.provider_roles_seen_at ? `, as of ${relativeTime(user.provider_roles_seen_at)}` : ''}
       </Text>
       <Title level={5} style={{ marginTop: 24 }}>App roles</Title>
@@ -326,7 +325,10 @@ export default function AdminUser() {
           </Space>
           <Button danger={!disabled} onClick={toggle}>{disabled ? 'Enable' : 'Disable'}</Button>
         </div>
-        {user.email && <Text type="secondary">{user.email}</Text>}
+        {user.email && <div><Text type="secondary">{user.email}</Text></div>}
+        <Text type="secondary">
+          Provider <Text code copyable>{user.issuer}</Text> · Subject <Text code copyable>{user.provider_sub}</Text>
+        </Text>
         {toggled && (
           <div>
             <Text type="success">{toggled}. This takes effect within about 10 seconds.</Text>

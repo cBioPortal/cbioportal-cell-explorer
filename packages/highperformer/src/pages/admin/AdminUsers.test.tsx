@@ -25,6 +25,7 @@ const user = (o: Record<string, unknown>) => ({
   email: 'ann@example.org',
   provider_sub: 'sub-1',
   roles: ['admin', 'lab'],
+  provider_roles: ['admin', 'lab'],
   app_roles: ['admin'],
   last_seen_at: new Date().toISOString().replace('Z', ''),
   disabled_at: null,
@@ -33,7 +34,7 @@ const user = (o: Record<string, unknown>) => ({
 
 beforeEach(() => {
   vi.mocked(listUsers).mockResolvedValue({
-    users: [user({}), user({ id: 'id-2', name: null, email: null, provider_sub: 'kc|nameless', roles: [], app_roles: [], disabled_at: '2026-12-01T00:00:00' })],
+    users: [user({}), user({ id: 'id-2', name: null, email: null, provider_sub: 'kc|nameless', roles: [], provider_roles: [], app_roles: [], disabled_at: '2026-12-01T00:00:00' })],
     total: 2,
   } as never)
 })
@@ -56,12 +57,12 @@ describe('AdminUsers', () => {
     expect(screen.getByText('Disabled')).toBeTruthy()
   })
 
-  it('tags app roles differently from provider roles', async () => {
+  it('marks each role with its source and shows a legend', async () => {
     renderPage()
-    const app = (await screen.findByText('admin')).closest('.ant-tag')!
-    const provider = screen.getByText('lab').closest('.ant-tag')!
-    expect(app.className).toContain('ant-tag-blue')
-    expect(provider.className).not.toContain('ant-tag-blue')
+    expect(await screen.findByLabelText('admin: provider role and app role')).toBeTruthy()
+    expect(screen.getByLabelText('lab: provider role')).toBeTruthy()
+    expect(screen.getByText('Provider role')).toBeTruthy()
+    expect(screen.getByText('App role')).toBeTruthy()
   })
 
   it('searching calls listUsers with q', async () => {

@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { Alert, Checkbox, Input, Space, Table, Tag, Typography } from 'antd'
 import type { ColumnsType } from 'antd/es/table'
 import { relativeTime } from './adminFormat'
+import RoleTags, { RoleLegend } from './RoleTags'
 import { listUsers } from './usersApi'
 
 const { Text } = Typography
@@ -21,17 +22,7 @@ const columns: ColumnsType<UserRow> = [
   {
     title: 'Roles',
     key: 'roles',
-    render: (_, u) => (
-      <Space size={[0, 4]} wrap>
-        {u.roles.map((r) =>
-          u.app_roles.includes(r) ? (
-            <Tag key={r} color="blue">{r}</Tag>
-          ) : (
-            <Tag key={r}>{r}</Tag>
-          ),
-        )}
-      </Space>
-    ),
+    render: (_, u) => <RoleTags providerRoles={u.provider_roles} appRoles={u.app_roles} />,
   },
   {
     title: 'Last seen',
@@ -85,20 +76,23 @@ export default function AdminUsers() {
   return (
     <div>
       <Typography.Title level={4}>Users</Typography.Title>
-      <Space style={{ marginBottom: 16 }} wrap>
-        <Input.Search
-          allowClear
-          placeholder="Search name, email or subject"
-          style={{ width: 280 }}
-          onChange={(e) => { setQ(e.target.value); setPage(1) }}
-        />
-        <Checkbox checked={disabledOnly} onChange={(e) => { setDisabledOnly(e.target.checked); setPage(1) }}>
-          Disabled only
-        </Checkbox>
-        <Checkbox checked={adminOnly} onChange={(e) => { setAdminOnly(e.target.checked); setPage(1) }}>
-          Admins only
-        </Checkbox>
-      </Space>
+      <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 8, marginBottom: 16 }}>
+        <Space wrap>
+          <Input.Search
+            allowClear
+            placeholder="Search name, email or subject"
+            style={{ width: 280 }}
+            onChange={(e) => { setQ(e.target.value); setPage(1) }}
+          />
+          <Checkbox checked={disabledOnly} onChange={(e) => { setDisabledOnly(e.target.checked); setPage(1) }}>
+            Disabled only
+          </Checkbox>
+          <Checkbox checked={adminOnly} onChange={(e) => { setAdminOnly(e.target.checked); setPage(1) }}>
+            Admins only
+          </Checkbox>
+        </Space>
+        <RoleLegend />
+      </div>
       {error && <Alert type="error" message={error} style={{ marginBottom: 16 }} />}
       <Table
         rowKey="id"
