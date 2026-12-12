@@ -7,10 +7,12 @@ const { Text } = Typography
 export const ProviderMark = () => <IdcardOutlined data-source="provider" />
 export const AppMark = () => <AppstoreOutlined data-source="app" />
 
-function describe(provider: boolean, app: boolean): string {
+export function describe(provider: boolean, app: boolean): string {
   if (provider && app) return 'provider role and app role'
   return provider ? 'provider role' : 'app role'
 }
+
+export const capitalize = (s: string) => s[0].toUpperCase() + s.slice(1)
 
 /** One pill per role, marked with its source(s); roles with an app grant are blue. */
 export default function RoleTags({ providerRoles, appRoles }: { providerRoles: string[]; appRoles: string[] }) {
@@ -22,7 +24,7 @@ export default function RoleTags({ providerRoles, appRoles }: { providerRoles: s
         const app = appRoles.includes(r)
         const label = describe(provider, app)
         return (
-          <Tooltip key={r} title={label[0].toUpperCase() + label.slice(1)}>
+          <Tooltip key={r} title={capitalize(label)}>
             <Tag role="listitem" aria-label={`${r}: ${label}`} color={app ? 'blue' : undefined}>
               <Space size={4}>
                 {provider && <ProviderMark />}

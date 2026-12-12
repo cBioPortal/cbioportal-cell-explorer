@@ -16,7 +16,7 @@ beforeAll(() => {
 })
 
 const role = (o: Record<string, unknown>) => ({
-  name: 'lab', description: 'Lab members', source: 'app', provider_seen_at: null,
+  name: 'lab', description: 'Lab members', sources: ['app'], provider_seen_at: null, provider_last_seen_at: null,
   created_at: '2026-12-01T00:00:00', user_count: 3, datasets: ['ds-a', 'ds-b'],
   is_chat_role: false, delete_blocked_reason: null, ...o,
 })
@@ -24,7 +24,7 @@ const role = (o: Record<string, unknown>) => ({
 beforeEach(() => {
   vi.mocked(listRoles).mockResolvedValue([
     role({}),
-    role({ name: 'kc-admin', source: 'provider', description: null, user_count: 2, datasets: [], delete_blocked_reason: 'held by 2 user(s)' }),
+    role({ name: 'kc-admin', sources: ['provider'], provider_last_seen_at: new Date(Date.now() - 3 * 3600 * 1000).toISOString(), description: null, user_count: 2, datasets: [], delete_blocked_reason: 'held by 2 user(s)' }),
   ] as never)
 })
 afterEach(() => { cleanup(); vi.clearAllMocks() })
@@ -40,6 +40,24 @@ describe('AdminRoles', () => {
     expect(screen.getByText('Provider role')).toBeTruthy()
     expect(screen.getByRole('link', { name: 'ds-a' }).getAttribute('href')).toBe('/admin/datasets/ds-a')
     expect(screen.getByText('3')).toBeTruthy()
+  })
+
+  it('shows both origins for a role that is provider and app, and when the provider last sent it', async () => {
+    vi.mocked(listRoles).mockResolvedValue([
+      role({ name: 'both', sources: ['provider', 'app'], provider_last_seen_at: new Date(Date.now() - 2 * 86400 * 1000).toISOString() }),
+      role({ name: 'appy' }),
+    ] as never)
+    const { container } = renderPage()
+    await screen.findByText('both')
+    expect(screen.getByText('Provider role and app role')).toBeTruthy()
+    expect(screen.getByText('App role')).toBeTruthy()
+    expect(screen.getByText('Last sent by provider')).toBeTruthy()
+    expect(screen.getByText('2d ago')).toBeTruthy()
+    expect(screen.getByText('—', { selector: 'td' })).toBeTruthy()
+    const row = screen.getByText('both').closest('tr')!
+    expect(row.querySelector('[data-source="provider"]')).toBeTruthy()
+    expect(row.querySelector('[data-source="app"]')).toBeTruthy()
+    expect(container.querySelectorAll('tr').length).toBeGreaterThan(2)
   })
 
   it('creates a role and shows it', async () => {

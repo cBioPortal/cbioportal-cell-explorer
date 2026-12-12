@@ -2,7 +2,8 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Alert, Button, Form, Input, Popconfirm, Space, Table, Tooltip, Typography } from 'antd'
 import type { ColumnsType } from 'antd/es/table'
-import { AppMark, ProviderMark } from './RoleTags'
+import { AppMark, ProviderMark, capitalize, describe } from './RoleTags'
+import { relativeTime } from './adminFormat'
 import { createRole, deleteRole, listRoles, updateRole, type RoleSummary } from './rolesApi'
 
 const { Text } = Typography
@@ -55,14 +56,25 @@ export default function AdminRoles() {
     { title: 'Role', dataIndex: 'name', key: 'name', render: (n: string) => <Text code>{n}</Text> },
     {
       title: 'Source',
-      dataIndex: 'source',
-      key: 'source',
-      render: (s: string) =>
-        s === 'provider' ? (
-          <Space size={4}><ProviderMark /> Provider role</Space>
-        ) : (
-          <Space size={4}><AppMark /> App role</Space>
-        ),
+      dataIndex: 'sources',
+      key: 'sources',
+      render: (sources: RoleSummary['sources']) => {
+        const provider = sources.includes('provider')
+        const app = sources.includes('app')
+        return (
+          <Space size={4}>
+            {provider && <ProviderMark />}
+            {app && <AppMark />}
+            {capitalize(describe(provider, app))}
+          </Space>
+        )
+      },
+    },
+    {
+      title: 'Last sent by provider',
+      dataIndex: 'provider_last_seen_at',
+      key: 'provider_last_seen_at',
+      render: (t: string | null) => (t ? relativeTime(t) : '—'),
     },
     { title: 'Users', dataIndex: 'user_count', key: 'user_count', align: 'right' },
     {
