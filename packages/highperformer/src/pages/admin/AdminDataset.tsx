@@ -1,7 +1,8 @@
-import { Alert, Breadcrumb, Space, Tabs, Typography } from 'antd'
+import { Alert, Space, Tabs, Typography } from 'antd'
 import { ExportOutlined } from '@ant-design/icons'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { formatCount } from '../../utils/formatCount'
+import BackLink from './BackLink'
 import { collectionName, harvestState, relativeTime, strataState } from './adminFormat'
 import { displayName } from './datasetGroups'
 import { Features, Harvest, PrivateIcon, Strata, plural, rolesText } from './statusIcons'
@@ -43,18 +44,7 @@ function Header({ dataset, collection }: { dataset: Dataset; collection: string 
   const harvested = harvestState(md).kind === 'ok'
   return (
     <div data-testid="dataset-header" style={{ marginBottom: 8 }}>
-      <Breadcrumb
-        items={[
-          { title: <Link to="/admin">Datasets</Link> },
-          {
-            title: collection ? (
-              <Link to={`/admin?q=${encodeURIComponent(collection)}`}>{collection}</Link>
-            ) : (
-              'No collection'
-            ),
-          },
-        ]}
-      />
+      <BackLink to="/admin" label="Datasets" />
       <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'baseline', justifyContent: 'space-between', gap: 8, marginTop: 8 }}>
         <NameEditor dataset={dataset}>
           <Title level={4} style={{ margin: 0 }}>
@@ -70,11 +60,17 @@ function Header({ dataset, collection }: { dataset: Dataset; collection: string 
           <span>Open in viewer</span> <ExportOutlined />
         </Link>
       </div>
-      <div style={{ marginTop: 4 }}>
+      <Space size={8} wrap style={{ marginTop: 4, display: 'flex' }}>
+        {collection ? (
+          <Link to={`/admin?q=${encodeURIComponent(collection)}`}>{collection}</Link>
+        ) : (
+          <Text type="secondary">No collection</Text>
+        )}
+        {SEP}
         <Text type="secondary" code copyable style={{ fontSize: 12 }}>
           {dataset.slug}
         </Text>
-      </div>
+      </Space>
       <div style={{ marginTop: 8 }}>
         <DescriptionEditor dataset={dataset} />
       </div>

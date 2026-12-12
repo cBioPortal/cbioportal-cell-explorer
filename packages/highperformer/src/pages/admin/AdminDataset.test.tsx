@@ -96,9 +96,16 @@ describe('AdminDataset', () => {
 
   it('heads the page with collection, short name and slug', () => {
     renderAt('/admin/datasets/alpha', [dataset({ name: 'Coll One — All Cells' })])
-    expect(screen.getByRole('link', { name: 'Coll One' })).toBeTruthy()
+    expect(screen.getByRole('link', { name: 'Coll One' }).getAttribute('href')).toBe('/admin?q=Coll%20One')
     expect(screen.getByRole('heading', { name: 'All Cells' })).toBeTruthy()
     expect(screen.getAllByText('alpha').length).toBeGreaterThan(0)
+  })
+
+  it('links back to the datasets list', () => {
+    renderAt('/admin/datasets/alpha', [dataset({})])
+    const back = screen.getByRole('link', { name: 'Datasets' })
+    expect(back.querySelector('.anticon-arrow-left')).toBeTruthy()
+    expect(back.getAttribute('href')).toBe('/admin')
   })
 
   it('summarises size and health in the header', () => {
@@ -135,7 +142,7 @@ describe('AdminDataset', () => {
 
   it('shows storage with the full URL', () => {
     renderAt('/admin/datasets/alpha', [dataset({ metadata: metadata() })])
-    expect(screen.getByText('Src Name')).toBeTruthy()
+    expect(screen.getByRole('link', { name: 'Src Name' }).getAttribute('href')).toBe('/admin/datasources?open=src')
     expect(screen.getByText('https://cdn.example/root/a/b.zarr')).toBeTruthy()
     expect(screen.getByText('zarr v3 · float32 · dense')).toBeTruthy()
   })
