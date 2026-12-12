@@ -565,6 +565,42 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/roles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Roles */
+        get: operations["list_roles_api_admin_roles_get"];
+        put?: never;
+        /** Create Role */
+        post: operations["create_role_api_admin_roles_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/roles/{name}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Update Role */
+        put: operations["update_role_api_admin_roles__name__put"];
+        post?: never;
+        /** Delete Role */
+        delete: operations["delete_role_api_admin_roles__name__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/users/{user_id}/roles": {
         parameters: {
             query?: never;
@@ -1734,6 +1770,50 @@ export interface components {
             /** Revoked */
             revoked: number;
         };
+        /** RoleCreate */
+        RoleCreate: {
+            /** Name */
+            name: string;
+            /** Description */
+            description?: string | null;
+        };
+        /** RoleListResponse */
+        RoleListResponse: {
+            /** Roles */
+            roles: components["schemas"]["RoleSummary"][];
+        };
+        /** RoleSummary */
+        RoleSummary: {
+            /** Name */
+            name: string;
+            /** Description */
+            description: string | null;
+            /**
+             * Source
+             * @enum {string}
+             */
+            source: "provider" | "app";
+            /** Provider Seen At */
+            provider_seen_at: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** User Count */
+            user_count: number;
+            /** Datasets */
+            datasets: string[];
+            /** Is Chat Role */
+            is_chat_role: boolean;
+            /** Delete Blocked Reason */
+            delete_blocked_reason: string | null;
+        };
+        /** RoleUpdate */
+        RoleUpdate: {
+            /** Description */
+            description: string | null;
+        };
         /** RolesBody */
         RolesBody: {
             /** Roles */
@@ -1894,8 +1974,13 @@ export interface components {
             name: string | null;
             /** Email */
             email: string | null;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "person" | "service";
             /** Provider Sub */
-            provider_sub: string;
+            provider_sub: string | null;
             /** Roles */
             roles: string[];
             /** Provider Roles */
@@ -1910,7 +1995,7 @@ export interface components {
             /** Disabled At */
             disabled_at: string | null;
             /** Issuer */
-            issuer: string;
+            issuer: string | null;
             /** Provider Roles Seen At */
             provider_roles_seen_at: string | null;
             /**
@@ -1936,8 +2021,13 @@ export interface components {
             name: string | null;
             /** Email */
             email: string | null;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "person" | "service";
             /** Provider Sub */
-            provider_sub: string;
+            provider_sub: string | null;
             /** Roles */
             roles: string[];
             /** Provider Roles */
@@ -2850,6 +2940,7 @@ export interface operations {
                 q?: string | null;
                 disabled?: boolean | null;
                 role?: string | null;
+                kind?: ("person" | "service") | null;
                 offset?: number;
                 limit?: number;
             };
@@ -2992,6 +3083,123 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RolesResponse"];
+                };
+            };
+        };
+    };
+    list_roles_api_admin_roles_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RoleListResponse"];
+                };
+            };
+        };
+    };
+    create_role_api_admin_roles_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RoleCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RoleSummary"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_role_api_admin_roles__name__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RoleUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RoleSummary"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_role_api_admin_roles__name__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
