@@ -1788,13 +1788,12 @@ export interface components {
             name: string;
             /** Description */
             description: string | null;
-            /**
-             * Source
-             * @enum {string}
-             */
-            source: "provider" | "app";
+            /** Sources */
+            sources: ("provider" | "app")[];
             /** Provider Seen At */
             provider_seen_at: string | null;
+            /** Provider Last Seen At */
+            provider_last_seen_at: string | null;
             /**
              * Created At
              * Format: date-time
