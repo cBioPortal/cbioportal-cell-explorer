@@ -110,6 +110,22 @@ describe('AdminRoles', () => {
     await waitFor(() => expect(deleteRole).toHaveBeenCalledWith('lab'))
     await waitFor(() => expect(screen.queryByText('Lab members')).toBeNull())
   })
+
+  it('clears an earlier error once a later change succeeds', async () => {
+    vi.mocked(deleteRole).mockRejectedValueOnce(new Error('Role is in use')).mockResolvedValueOnce(undefined)
+    renderPage()
+    await screen.findByText('lab')
+    const confirmDelete = async () => {
+      fireEvent.click(screen.getAllByRole('button', { name: 'Delete' })[0])
+      await screen.findByText('Delete role lab?')
+      fireEvent.click(document.querySelector('.ant-popover:not(.ant-popover-hidden) .ant-btn-primary') as HTMLElement)
+    }
+    await confirmDelete()
+    expect(await screen.findByText('Role is in use')).toBeTruthy()
+    await confirmDelete()
+    await waitFor(() => expect(deleteRole).toHaveBeenCalledTimes(2))
+    await waitFor(() => expect(screen.queryByText('Role is in use')).toBeNull())
+  })
 })
 
 describe('admin nav', () => {

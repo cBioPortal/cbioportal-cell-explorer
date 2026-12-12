@@ -27,7 +27,10 @@ export default function AdminRoles() {
     }
   }, [])
 
-  const replace = (r: RoleSummary) => setRows((prev) => prev.map((x) => (x.name === r.name ? r : x)))
+  const replace = (r: RoleSummary) => {
+    setRows((prev) => prev.map((x) => (x.name === r.name ? r : x)))
+    setError(null)
+  }
 
   const onCreate = async (v: { name: string; description?: string }) => {
     setSaving(true)
@@ -35,6 +38,7 @@ export default function AdminRoles() {
     try {
       const r = await createRole(v.name.trim(), v.description?.trim() || undefined)
       setRows((prev) => [...prev, r].sort((a, b) => a.name.localeCompare(b.name)))
+      setError(null)
       setCreating(false)
     } catch (e) {
       setCreateError((e as Error).message)
@@ -47,6 +51,7 @@ export default function AdminRoles() {
     try {
       await deleteRole(name)
       setRows((prev) => prev.filter((x) => x.name !== name))
+      setError(null)
     } catch (e) {
       setError((e as Error).message)
     }
