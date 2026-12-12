@@ -135,7 +135,7 @@ describe('AdminDataset', () => {
 
   it('shows storage with the full URL', () => {
     renderAt('/admin/datasets/alpha', [dataset({ metadata: metadata() })])
-    expect(screen.getByText('Src Name')).toBeTruthy()
+    expect(screen.getByRole('link', { name: 'Src Name' }).getAttribute('href')).toBe('/admin/datasources?open=src')
     expect(screen.getByText('https://cdn.example/root/a/b.zarr')).toBeTruthy()
     expect(screen.getByText('zarr v3 · float32 · dense')).toBeTruthy()
   })

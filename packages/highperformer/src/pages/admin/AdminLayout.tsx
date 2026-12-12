@@ -1,15 +1,9 @@
-import { DatabaseOutlined, SettingOutlined, TagsOutlined } from '@ant-design/icons'
 import { Outlet } from 'react-router-dom'
-import AppShell, { type AppShellItem } from '../../components/AppShell'
+import AppShell from '../../components/AppShell'
 import useAppStore, { selectIsAdmin } from '../../store/useAppStore'
 import AdminGate from './AdminGate'
+import { ADMIN_NAV } from './adminNav'
 import { AdminDataContext, useAdminData } from './useAdminData'
-
-const NAV: AppShellItem[] = [
-  { key: 'datasets', label: 'Datasets', icon: <DatabaseOutlined />, to: '/admin' },
-  { key: 'tags', label: 'Tags', icon: <TagsOutlined />, to: '/admin/tags' },
-  { key: 'settings', label: 'Settings', icon: <SettingOutlined />, to: '/admin/settings' },
-]
 
 export default function AdminLayout() {
   const authChecked = useAppStore((s) => s.authChecked)
@@ -18,7 +12,7 @@ export default function AdminLayout() {
   const data = useAdminData(authChecked && isAdmin)
 
   return (
-    <AppShell label="Admin" items={NAV}>
+    <AppShell label="Admin" items={ADMIN_NAV}>
       <AdminDataContext.Provider value={data}>
         <AdminGate>
           <Outlet />
