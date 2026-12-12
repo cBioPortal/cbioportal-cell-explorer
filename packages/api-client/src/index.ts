@@ -409,6 +409,9 @@ export interface paths {
         /**
          * Revoke User Grants
          * @description End all of a user's MCP connections; their tokens stop working at once.
+         *
+         *     Superseded by ``POST /admin/users/{id}/revoke-mcp``. A stored user's revocation
+         *     is audited; a subject with no users row has nothing to audit against.
          */
         delete: operations["revoke_user_grants_api_admin_oauth_grants__user_sub__delete"];
         options?: never;
@@ -1895,6 +1898,8 @@ export interface components {
             provider_sub: string;
             /** Roles */
             roles: string[];
+            /** Provider Roles */
+            provider_roles: string[];
             /** App Roles */
             app_roles: string[];
             /**
@@ -1904,8 +1909,8 @@ export interface components {
             last_seen_at: string;
             /** Disabled At */
             disabled_at: string | null;
-            /** Provider Roles */
-            provider_roles: string[];
+            /** Issuer */
+            issuer: string;
             /** Provider Roles Seen At */
             provider_roles_seen_at: string | null;
             /**
@@ -1935,6 +1940,8 @@ export interface components {
             provider_sub: string;
             /** Roles */
             roles: string[];
+            /** Provider Roles */
+            provider_roles: string[];
             /** App Roles */
             app_roles: string[];
             /**
