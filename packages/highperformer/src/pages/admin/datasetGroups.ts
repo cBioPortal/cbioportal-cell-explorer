@@ -99,3 +99,10 @@ export function groupDatasets(
     return a.name.localeCompare(b.name)
   })
 }
+
+/** A DatasetGroup shaped for CollectionGroupedTable: each dataset becomes an item `{ dataset }`. */
+export type DatasetItemGroup = DatasetGroup & { items: { dataset: AdminDataset }[] }
+
+export function asItemGroups(groups: DatasetGroup[]): DatasetItemGroup[] {
+  return groups.map((g) => ({ ...g, items: g.datasets.map((dataset) => ({ dataset })) }))
+}

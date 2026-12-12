@@ -2,9 +2,10 @@ import { Table, Tooltip, Typography } from 'antd'
 import type { ColumnsType } from 'antd/es/table'
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
-import { displayName, groupDatasets } from './datasetGroups'
+import CollectionGroupedTable, { type GroupedRow } from './CollectionGroupedTable'
+import { asItemGroups, displayName, groupDatasets, type DatasetItemGroup } from './datasetGroups'
 import { datasetsBySource } from './datasourceSummary'
-import { plural, rolesText } from './statusIcons'
+import { rolesText } from './statusIcons'
 import type { AdminCollection, AdminDataset, AdminDatasource } from './types'
 import { useAdminContext } from './useAdminData'
 
@@ -12,65 +13,34 @@ const { Text, Title } = Typography
 const DASH = '—'
 
 // A datasource's datasets: one foldable row per collection, its datasets nested under it.
-type DatasetRow =
-  | { key: string; kind: 'heading'; label: string; children: DatasetRow[] }
-  | { key: string; kind: 'dataset'; dataset: AdminDataset; collection: string | null }
+type DatasetRow = GroupedRow<DatasetItemGroup['items'][number], DatasetItemGroup>
 
 const datasetColumns: ColumnsType<DatasetRow> = [
   {
     title: 'Dataset',
     key: 'name',
+    // Heading rows show the default collection heading across both columns.
     onCell: (r) => (r.kind === 'heading' ? { colSpan: 2 } : {}),
     render: (_, r) =>
-      r.kind === 'heading' ? (
-        <Text strong data-testid="collection-heading">{r.label}</Text>
-      ) : (
-        <Link to={`/admin/datasets/${r.dataset.slug}`}>{displayName(r.dataset.name, r.collection)}</Link>
-      ),
+      r.kind === 'item' ? (
+        <Link to={`/admin/datasets/${r.item.dataset.slug}`}>{displayName(r.item.dataset.name, r.group.name)}</Link>
+      ) : null,
   },
   {
     title: 'Access',
     key: 'access',
     onCell: (r) => (r.kind === 'heading' ? { colSpan: 0 } : {}),
     render: (_, r) =>
-      r.kind === 'dataset' ? (r.dataset.is_public ? 'Public' : `Private · ${rolesText(r.dataset)}`) : null,
+      r.kind === 'item' ? (r.item.dataset.is_public ? 'Public' : `Private · ${rolesText(r.item.dataset)}`) : null,
   },
 ]
 
 function DatasetGroups({ datasets, collections }: { datasets: AdminDataset[]; collections: AdminCollection[] }) {
-  // Collections start open, as on the Datasets page; clicking a heading folds it.
-  const [collapsed, setCollapsed] = useState<Set<string>>(new Set())
-  const rows: DatasetRow[] = groupDatasets(datasets, collections, { query: '', problem: null }, []).map((g) => ({
-    key: `heading:${g.id ?? 'none'}`,
-    kind: 'heading',
-    label: `${g.name ?? 'No collection'} · ${plural(g.datasets.length, 'dataset')}`,
-    children: g.datasets.map((d) => ({ key: d.id, kind: 'dataset', dataset: d, collection: g.name })),
-  }))
-  const toggle = (key: string) =>
-    setCollapsed((prev) => {
-      const next = new Set(prev)
-      if (next.has(key)) next.delete(key)
-      else next.add(key)
-      return next
-    })
-
+  const groups = asItemGroups(groupDatasets(datasets, collections, { query: '', problem: null }, []))
   return (
-    <Table<DatasetRow>
-      rowKey="key"
-      size="small"
-      pagination={false}
-      columns={datasetColumns}
-      dataSource={rows}
-      indentSize={12}
-      expandable={{
-        expandedRowKeys: rows.map((r) => r.key).filter((k) => !collapsed.has(k)),
-        expandRowByClick: true,
-        onExpand: (_, r) => toggle(r.key),
-      }}
-      onRow={(r) => (r.kind === 'heading' ? { style: { background: '#fafafa', cursor: 'pointer' } } : {})}
-      locale={{ emptyText: 'No datasets' }}
-      style={{ marginTop: 8 }}
-    />
+    <div style={{ marginTop: 8 }}>
+      <CollectionGroupedTable groups={groups} columns={datasetColumns} emptyText="No datasets" />
+    </div>
   )
 }
 
