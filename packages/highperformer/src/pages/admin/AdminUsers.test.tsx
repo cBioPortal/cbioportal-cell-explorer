@@ -119,4 +119,18 @@ describe('AdminUsers', () => {
     const link = await screen.findByRole('link', { name: 'only-id' })
     expect(link.getAttribute('href')).toBe('/admin/users/only-id')
   })
+
+  it('changing the Kind filter resets to page 1', async () => {
+    vi.mocked(listUsers).mockResolvedValue({ users: [user({})], total: 120 } as never)
+    renderPage()
+    await screen.findByText('Ann Lee')
+    fireEvent.click(screen.getByTitle('2'))
+    await waitFor(() =>
+      expect(vi.mocked(listUsers)).toHaveBeenLastCalledWith(expect.objectContaining({ offset: 50 })),
+    )
+    fireEvent.click(screen.getByText('People'))
+    await waitFor(() =>
+      expect(vi.mocked(listUsers)).toHaveBeenLastCalledWith(expect.objectContaining({ kind: 'person', offset: 0 })),
+    )
+  })
 })

@@ -328,7 +328,7 @@ export default function AdminUser() {
         </div>
         {user.email && <div><Text type="secondary">{user.email}</Text></div>}
         {user.provider_sub && (
-          <Text type="secondary">
+          <Text type="secondary" data-testid="provider-line">
             Provider <Text code copyable>{user.issuer}</Text> · Subject <Text code copyable>{user.provider_sub}</Text>
           </Text>
         )}
