@@ -119,6 +119,15 @@ describe('AdminLogs', () => {
     expect(close).toHaveBeenCalled()
   })
 
+  it('skips a live record already loaded by the first fetch', async () => {
+    renderPage()
+    await screen.findByText('something broke')
+    act(() => onRecord({ ...app }))
+    act(() => onRecord({ t: '2026-12-12T10:00:09Z', lvl: 'INFO', kind: 'app', msg: 'fresh one' }))
+    expect(screen.getAllByText('something broke')).toHaveLength(1)
+    expect(screen.getByText('fresh one')).toBeTruthy()
+  })
+
   it('stops live mode with a notice when the stream errors', async () => {
     renderPage()
     await screen.findByText('Ann Lee')

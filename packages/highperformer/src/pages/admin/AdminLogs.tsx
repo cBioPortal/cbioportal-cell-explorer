@@ -95,7 +95,13 @@ export default function AdminLogs() {
     if (!live) return
     const close = openLogStream(
       filters,
-      (r) => setRows((prev) => [fresh(r), ...prev].slice(0, MAX_ROWS)),
+      // The first fetch and the stream start together, so a line written in
+      // between arrives from both; a byte-identical record is that same line.
+      (r) => setRows((prev) => {
+        const line = JSON.stringify(r)
+        if (prev.some((p) => p.t === r.t && JSON.stringify(p) === line)) return prev
+        return [fresh(r), ...prev].slice(0, MAX_ROWS)
+      }),
       () => {
         setLive(false)
         setNotice('Live stream stopped (connection lost or too many streams open). Turn Live back on to retry.')
