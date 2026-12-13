@@ -3,6 +3,7 @@ import { Card, Col, Collapse, Descriptions, Row, Typography } from 'antd'
 import { Link } from 'react-router-dom'
 import { AppConfigSchema } from '../../../config/schema'
 import { formatServerTime } from '../adminFormat'
+import RefreshMetadataButton from '../RefreshMetadataButton'
 import { AccessEditor, AddendumEditor, ConfigSwitch, DefaultViewEditor } from './ConfigControls'
 import type { AdminDataset, AdminDatasource } from '../types'
 
@@ -20,9 +21,9 @@ function summarise(v: unknown): string {
 // rows go in through `items`, never through a wrapper component.
 type Item = { key: string; label: string; children: ReactNode }
 
-function Section({ title, items }: { title: string; items: Item[] }) {
+function Section({ title, items, extra }: { title: string; items: Item[]; extra?: ReactNode }) {
   return (
-    <Card size="small" title={title} style={{ height: '100%' }}>
+    <Card size="small" title={title} extra={extra} style={{ height: '100%' }}>
       <Descriptions column={1} size="small" colon={false} items={items} styles={{ label: { width: 140, whiteSpace: 'nowrap' } }} />
     </Card>
   )
@@ -102,7 +103,7 @@ export default function OverviewTab({ dataset, datasource }: Props) {
         <Section title="Contents" items={contents} />
       </Col>
       <Col xs={24} lg={12}>
-        <Section title="Harvest" items={harvest} />
+        <Section title="Harvest" items={harvest} extra={<RefreshMetadataButton dataset={dataset} />} />
       </Col>
       <Col span={24}>
         <Card size="small" title="Default view">

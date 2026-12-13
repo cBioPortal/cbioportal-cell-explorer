@@ -1,9 +1,12 @@
-import { cleanup, render, screen, within } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
-import { afterEach, beforeAll, describe, expect, it } from 'vitest'
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import AdminDataset from './AdminDataset'
 import { AdminDataContext, type AdminData } from './useAdminData'
 import type { AdminDataset as DatasetT } from './types'
+import { refreshMetadata } from './saveDataset'
+
+vi.mock('./saveDataset', async (orig) => ({ ...(await orig<object>()), refreshMetadata: vi.fn() }))
 
 beforeAll(() => {
   window.matchMedia = ((query: string) => ({
@@ -42,10 +45,10 @@ function dataset(overrides: Partial<DatasetT>): DatasetT {
   }
 }
 
-function renderAt(url: string, datasets: DatasetT[]) {
+function renderAt(url: string, datasets: DatasetT[], replaceDataset: (d: DatasetT) => void = () => {}) {
   const value: AdminData = {
     status: 'ready',
-    replaceDataset: () => {},
+    replaceDataset,
     reload: async () => {},
     filters: [],
     saving: new Set<string>(),
@@ -138,6 +141,30 @@ describe('AdminDataset', () => {
     renderAt('/admin/datasets/alpha', [dataset({ metadata: metadata({ status: 'error', error: 'store unreachable' }) })])
     expect(screen.getByText('Harvest failed')).toBeTruthy()
     expect(screen.getByText('store unreachable')).toBeTruthy()
+  })
+
+  it('refreshes metadata from the Harvest card and shows the result', async () => {
+    const fresh = dataset({ metadata: metadata({ fetched_at: '2026-12-13T00:00:00' }) })
+    vi.mocked(refreshMetadata).mockResolvedValueOnce(fresh)
+    const replace = vi.fn()
+    renderAt('/admin/datasets/alpha', [dataset({ metadata: metadata() })], replace)
+    fireEvent.click(screen.getByRole('button', { name: /Refresh metadata/ }))
+    await waitFor(() => expect(replace).toHaveBeenCalledWith(fresh))
+    expect(refreshMetadata).toHaveBeenCalledWith('alpha')
+  })
+
+  it('shows the error when a metadata refresh fails', async () => {
+    vi.mocked(refreshMetadata).mockRejectedValueOnce(new Error('Refresh failed (500) (ref r-abc)'))
+    const replace = vi.fn()
+    renderAt('/admin/datasets/alpha', [dataset({ metadata: metadata() })], replace)
+    fireEvent.click(screen.getByRole('button', { name: /Refresh metadata/ }))
+    expect(await screen.findByText('Refresh failed (500) (ref r-abc)')).toBeTruthy()
+    expect(replace).not.toHaveBeenCalled()
+  })
+
+  it('offers a metadata refresh where the Strata tab says strata are unknown', () => {
+    renderAt('/admin/datasets/alpha?tab=strata', [dataset({ metadata: metadata({ strata: null }) })])
+    expect(screen.getByRole('button', { name: /Refresh metadata/ })).toBeTruthy()
   })
 
   it('shows storage with the full URL', () => {

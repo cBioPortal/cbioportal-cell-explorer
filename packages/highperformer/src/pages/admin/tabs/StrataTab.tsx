@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Alert, Button, Card, Space, Tag, Typography } from 'antd'
 import { openDatasetStores, type DatasetStores } from '../openDatasetStores'
+import RefreshMetadataButton from '../RefreshMetadataButton'
 import StrataExplorer, { type GeneSums } from './StrataExplorer'
 import StrataGuide from './StrataGuide'
 import { geneNames, loadRawSample } from '../rawSample'
@@ -128,7 +129,12 @@ export default function StrataTab({ dataset, datasource }: Props) {
   }
 
   if (strata == null) {
-    return <p>Unknown: not harvested yet, or the strata read failed. Run a metadata refresh, then check the server logs.</p>
+    return (
+      <>
+        <p>Unknown: not harvested yet, or the strata read failed. Run a metadata refresh, then check the server logs.</p>
+        <RefreshMetadataButton dataset={dataset} size="middle" />
+      </>
+    )
   }
   if (!atomic && strata.coarse.length === 0) return <StrataGuide dataset={dataset} />
 
