@@ -9,6 +9,7 @@ import { listUsers } from './usersApi'
 const { Text } = Typography
 
 const MAX_ROWS = 2000
+const MAX_EMPTY_PAGES = 5
 const LEVELS = ['DEBUG', 'INFO', 'WARNING', 'ERROR', 'CRITICAL']
 const KINDS = ['access', 'app', 'raw', 'source']
 const LEVEL_COLORS: Record<string, string> = { WARNING: 'orange', ERROR: 'red', CRITICAL: 'red' }
@@ -94,6 +95,8 @@ export default function AdminLogs() {
   const [sourceNote, setSourceNote] = useState<string | null>(null)
   const [nextCursor, setNextCursor] = useState<string | null>(null)
   const [oldest, setOldest] = useState<string | null>(null)
+  // Set after a run of empty pages: the time searched back to ('' if unknown).
+  const [askedTo, setAskedTo] = useState<string | null>(null)
   const [names, setNames] = useState<Map<string, UserLabel>>(new Map())
   const [selected, setSelected] = useState<LogRecord | null>(null)
   const loadSeq = useRef(0)
@@ -113,6 +116,7 @@ export default function AdminLogs() {
   useEffect(() => {
     const seq = ++loadSeq.current
     setLoading(true)
+    setAskedTo(null)
     recentLogs(filters)
       .then((r) => {
         if (seq !== loadSeq.current) return
@@ -151,20 +155,35 @@ export default function AdminLogs() {
     return close
   }, [filters, live])
 
-  const loadOlder = useCallback(() => {
+  const loadOlder = useCallback(async () => {
     if (!nextCursor) return
     const seq = loadSeq.current
     setLoading(true)
-    recentLogs(filters, nextCursor)
-      .then((r) => {
+    setAskedTo(null)
+    try {
+      let cursor: string = nextCursor
+      let searchedTo: string | null = null
+      // Empty pages (e.g. a narrow filter, or old plain-text logs) are skipped
+      // automatically, up to MAX_EMPTY_PAGES in a row.
+      for (let empty = 0; empty < MAX_EMPTY_PAGES; empty++) {
+        const r = await recentLogs(filters, cursor)
         if (seq !== loadSeq.current) return
-        setRows((prev) => [...prev, ...r.records.map(fresh)])
         setNextCursor(r.next_cursor)
-        setOldest(r.oldest)
-        setError(null)
-      })
-      .catch((e: Error) => seq === loadSeq.current && setError(e.message))
-      .finally(() => seq === loadSeq.current && setLoading(false))
+        if (r.records.length > 0 || !r.next_cursor) {
+          setRows((prev) => [...prev, ...r.records.map(fresh)])
+          setOldest(r.oldest)
+          setError(null)
+          return
+        }
+        cursor = r.next_cursor
+        searchedTo = r.searched_to
+      }
+      setAskedTo(searchedTo ?? '')
+    } catch (e) {
+      if (seq === loadSeq.current) setError((e as Error).message)
+    } finally {
+      if (seq === loadSeq.current) setLoading(false)
+    }
   }, [filters, nextCursor])
 
   const setFilter = (patch: Partial<LogFilters>) => setFilters((f) => ({ ...f, ...patch }))
@@ -274,7 +293,15 @@ export default function AdminLogs() {
         onRow={(r) => ({ onClick: () => setSelected(r), style: { cursor: 'pointer' } })}
       />
       <div style={{ marginTop: 12, display: 'flex', alignItems: 'center', gap: 12 }}>
-        {nextCursor && <Button onClick={loadOlder} loading={loading}>Load older</Button>}
+        {nextCursor && askedTo === null && <Button onClick={loadOlder} loading={loading}>Load older</Button>}
+        {nextCursor && askedTo !== null && (
+          <>
+            <Text>
+              {askedTo ? `No matches back to ${new Date(parseServerTime(askedTo)).toLocaleString()}.` : 'No matches in the pages searched.'}
+            </Text>
+            <Button onClick={loadOlder} loading={loading}>Keep searching</Button>
+          </>
+        )}
         {oldest && (
           <Text type="secondary">
             History starts at {new Date(parseServerTime(oldest)).toLocaleString()}

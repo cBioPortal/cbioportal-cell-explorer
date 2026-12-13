@@ -48,6 +48,7 @@ export async function recentLogs(filters: LogFilters, before?: string | null, li
     source_note: string | null
     next_cursor: string | null
     oldest: string | null
+    searched_to: string | null
   }
 }
 

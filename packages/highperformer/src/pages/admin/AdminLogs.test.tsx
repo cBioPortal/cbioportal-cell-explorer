@@ -296,4 +296,83 @@ describe('AdminLogs', () => {
     expect(spy.mock.calls.some((c) => String(c[0]).includes('same key'))).toBe(false)
     spy.mockRestore()
   })
+
+  describe('Load older chaining', () => {
+    const T = ['2026-12-10T10:00:00Z', '2026-12-09T10:00:00Z', '2026-12-08T10:00:00Z']
+    const page = (records: unknown[], next_cursor: string | null, searched_to: string | null) =>
+      ({ records, source: 'file', source_note: null, next_cursor, oldest: null, searched_to }) as never
+    const recCalls = () => vi.mocked(recentLogs).mock.calls
+
+    async function loaded() {
+      vi.mocked(recentLogs).mockReset() // drop unconsumed once-values from a previous test
+      vi.mocked(recentLogs).mockResolvedValueOnce({
+        records: [access], source: 'file', source_note: null, next_cursor: 'c0', oldest: null, searched_to: null,
+      } as never)
+      renderPage()
+      await screen.findByText('GET /api/datasets/{slug} 200 12 ms')
+    }
+
+    it('chains empty older pages until one has records', async () => {
+      await loaded()
+      vi.mocked(recentLogs)
+        .mockResolvedValueOnce(page([], 'c1', T[0]))
+        .mockResolvedValueOnce(page([], 'c2', T[1]))
+        .mockResolvedValueOnce(page([{ t: T[2], lvl: 'INFO', kind: 'app', msg: 'found it' }], null, T[2]))
+      fireEvent.click(screen.getByRole('button', { name: 'Load older' }))
+      expect(await screen.findByText('found it')).toBeTruthy()
+      expect(recCalls().slice(1).map((c) => c[1])).toEqual(['c0', 'c1', 'c2'])
+      expect(screen.queryByText(/No matches back to/)).toBeNull()
+    })
+
+    it('asks after five empty pages', async () => {
+      await loaded()
+      let n = 0
+      vi.mocked(recentLogs).mockImplementation((async () => page([], `cN${++n}`, T[0])) as never)
+      fireEvent.click(screen.getByRole('button', { name: 'Load older' }))
+      expect(await screen.findByText(/No matches back to/)).toBeTruthy()
+      expect(recCalls()).toHaveLength(6)
+      expect(screen.getByText(/No matches back to/).textContent).toContain(new Date(T[0]).toLocaleString())
+      expect(screen.getByRole('button', { name: 'Keep searching' })).toBeTruthy()
+      expect(screen.queryByRole('button', { name: 'Load older' })).toBeNull()
+    })
+
+    it('keep searching continues from the last cursor', async () => {
+      await loaded()
+      let n = 0
+      vi.mocked(recentLogs).mockImplementation((async () => page([], `cN${++n}`, T[0])) as never)
+      fireEvent.click(screen.getByRole('button', { name: 'Load older' }))
+      fireEvent.click(await screen.findByRole('button', { name: 'Keep searching' }))
+      await waitFor(() => expect(recCalls()).toHaveLength(11))
+      expect(recCalls()[6][1]).toBe('cN5')
+      await screen.findByRole('button', { name: 'Keep searching' })
+    })
+
+    it('drops a chain after a filter change', async () => {
+      await loaded()
+      let resolveOlder!: (v: unknown) => void
+      vi.mocked(recentLogs).mockImplementationOnce(() => new Promise((res) => { resolveOlder = res }) as never)
+      fireEvent.click(screen.getByRole('button', { name: 'Load older' }))
+      vi.mocked(recentLogs).mockResolvedValueOnce(page([{ t: T[0], lvl: 'ERROR', kind: 'app', msg: 'new filter row' }], 'cn', T[0]))
+      await pick('Level', 'ERROR')
+      await screen.findByText('new filter row')
+      const before = recCalls().length
+      await act(async () => {
+        resolveOlder(page([], 'c1', T[1]))
+      })
+      expect(recCalls()).toHaveLength(before)
+      expect(screen.queryByText(/No matches back to/)).toBeNull()
+    })
+
+    it('stops chaining when history ends', async () => {
+      await loaded()
+      vi.mocked(recentLogs)
+        .mockResolvedValueOnce(page([], 'c1', T[0]))
+        .mockResolvedValueOnce(page([], null, T[1]))
+      fireEvent.click(screen.getByRole('button', { name: 'Load older' }))
+      await waitFor(() => expect(recCalls()).toHaveLength(3))
+      await waitFor(() => expect(screen.queryByRole('button', { name: 'Load older' })).toBeNull())
+      expect(screen.queryByText(/No matches back to/)).toBeNull()
+      expect(screen.queryByRole('button', { name: 'Keep searching' })).toBeNull()
+    })
+  })
 })
