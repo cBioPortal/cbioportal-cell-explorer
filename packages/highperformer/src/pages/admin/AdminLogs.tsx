@@ -281,9 +281,9 @@ export default function AdminLogs() {
           <Text>Live</Text>
         </Space>
       </Space>
-      {sourceNote && <Alert type="info" showIcon message={sourceNote} style={{ marginBottom: 16 }} />}
-      {notice && <Alert type="warning" showIcon closable message={notice} onClose={() => setNotice(null)} style={{ marginBottom: 16 }} />}
-      {error && <Alert type="error" showIcon message={error} style={{ marginBottom: 16 }} />}
+      {sourceNote && <Alert type="info" showIcon title={sourceNote} style={{ marginBottom: 16 }} />}
+      {notice && <Alert type="warning" showIcon closable title={notice} onClose={() => setNotice(null)} style={{ marginBottom: 16 }} />}
+      {error && <Alert type="error" showIcon title={error} style={{ marginBottom: 16 }} />}
       <Table
         rowKey={(r) => rowIds.get(r) ?? 0}
         size="small"
@@ -309,9 +309,9 @@ export default function AdminLogs() {
           </Text>
         )}
       </div>
-      <Drawer open={!!selected} onClose={() => setSelected(null)} width={560} title="Log record" destroyOnClose>
+      <Drawer open={!!selected} onClose={() => setSelected(null)} size={560} title="Log record" destroyOnHidden>
         {selected && (
-          <Space direction="vertical" size={12} style={{ width: '100%' }}>
+          <Space orientation="vertical" size={12} style={{ width: '100%' }}>
             <Space wrap>
               {selected.req && (
                 <Button onClick={() => { filterToRequest(selected.req!); setSelected(null) }}>
