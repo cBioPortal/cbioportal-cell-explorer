@@ -143,6 +143,20 @@ describe('AdminDataset', () => {
     expect(screen.getByText('store unreachable')).toBeTruthy()
   })
 
+  it('says just "no strata" in the header for a dataset without strata', () => {
+    renderAt('/admin/datasets/alpha', [dataset({ metadata: metadata({ strata: { schema_version: null, atomic: null, coarse: [] } as never }) })])
+    const header = screen.getByTestId('dataset-header')
+    expect(within(header).getByText('no strata')).toBeTruthy()
+    expect(within(header).queryByText('none')).toBeNull()
+  })
+
+  it('renders without duplicate React keys', () => {
+    const spy = vi.spyOn(console, 'error').mockImplementation(() => {})
+    renderAt('/admin/datasets/alpha', [dataset({ metadata: metadata() })])
+    expect(spy.mock.calls.some((c) => String(c[0]).includes('same key'))).toBe(false)
+    spy.mockRestore()
+  })
+
   it('refreshes metadata from the Harvest card and shows the result', async () => {
     const fresh = dataset({ metadata: metadata({ fetched_at: '2026-12-13T00:00:00' }) })
     vi.mocked(refreshMetadata).mockResolvedValueOnce(fresh)
