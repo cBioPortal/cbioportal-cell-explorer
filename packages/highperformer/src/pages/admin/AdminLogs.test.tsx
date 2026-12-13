@@ -363,6 +363,29 @@ describe('AdminLogs', () => {
       expect(screen.queryByText(/No matches back to/)).toBeNull()
     })
 
+    it('keeps the last known search time when a later empty page has none', async () => {
+      await loaded()
+      let n = 0
+      vi.mocked(recentLogs).mockImplementation((async () => {
+        n += 1
+        return page([], `cN${n}`, n < 5 ? T[1] : null)
+      }) as never)
+      fireEvent.click(screen.getByRole('button', { name: 'Load older' }))
+      expect((await screen.findByText(/No matches back to/)).textContent).toContain(new Date(T[1]).toLocaleString())
+    })
+
+    it('clears an earlier Load older error when a new search runs', async () => {
+      await loaded()
+      vi.mocked(recentLogs).mockRejectedValueOnce(new Error('older failed'))
+      fireEvent.click(screen.getByRole('button', { name: 'Load older' }))
+      expect(await screen.findByText('older failed')).toBeTruthy()
+      let n = 0
+      vi.mocked(recentLogs).mockImplementation((async () => page([], `cN${++n}`, T[0])) as never)
+      fireEvent.click(screen.getByRole('button', { name: 'Load older' }))
+      await screen.findByText(/No matches back to/)
+      expect(screen.queryByText('older failed')).toBeNull()
+    })
+
     it('stops chaining when history ends', async () => {
       await loaded()
       vi.mocked(recentLogs)

@@ -160,6 +160,7 @@ export default function AdminLogs() {
     const seq = loadSeq.current
     setLoading(true)
     setAskedTo(null)
+    setError(null)
     try {
       let cursor: string = nextCursor
       let searchedTo: string | null = null
@@ -176,7 +177,7 @@ export default function AdminLogs() {
           return
         }
         cursor = r.next_cursor
-        searchedTo = r.searched_to
+        searchedTo = r.searched_to ?? searchedTo
       }
       setAskedTo(searchedTo ?? '')
     } catch (e) {
