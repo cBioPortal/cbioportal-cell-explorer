@@ -1717,6 +1717,8 @@ export interface components {
             next_cursor: string | null;
             /** Oldest */
             oldest: string | null;
+            /** Searched To */
+            searched_to: string | null;
         };
         /** McpGrant */
         McpGrant: {
