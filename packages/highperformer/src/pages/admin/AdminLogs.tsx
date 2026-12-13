@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Alert, Button, Drawer, Input, Select, Space, Switch, Table, Tag, Typography } from 'antd'
+import { Alert, Button, Drawer, Input, Select, Space, Switch, Table, Tag, Tooltip, Typography } from 'antd'
 import type { ColumnsType } from 'antd/es/table'
 import { parseServerTime } from './adminFormat'
 import { openLogStream, recentLogs, type LogFilters, type LogRecord } from './logsApi'
@@ -15,12 +15,16 @@ const LEVEL_COLORS: Record<string, string> = { WARNING: 'orange', ERROR: 'red', 
 
 const opts = (xs: string[]) => xs.map((x) => ({ value: x, label: x }))
 
-async function loadUserNames(): Promise<Map<string, string>> {
-  const names = new Map<string, string>()
+type UserLabel = { label: string; name: string | null }
+
+// Logs carry only user ids; the page shows each user's email (what people
+// sign in with), falling back to the display name, then a short id.
+async function loadUserLabels(): Promise<Map<string, UserLabel>> {
+  const names = new Map<string, UserLabel>()
   const limit = 200
   for (let offset = 0; offset < 10000; offset += limit) {
     const r = await listUsers({ offset, limit })
-    for (const u of r.users) names.set(u.id, u.name || u.id.slice(0, 8))
+    for (const u of r.users) names.set(u.id, { label: u.email || u.name || u.id.slice(0, 8), name: u.name ?? null })
     if (offset + limit >= r.total) break
   }
   return names
@@ -59,13 +63,13 @@ export default function AdminLogs() {
   const [sourceNote, setSourceNote] = useState<string | null>(null)
   const [nextCursor, setNextCursor] = useState<string | null>(null)
   const [oldest, setOldest] = useState<string | null>(null)
-  const [names, setNames] = useState<Map<string, string>>(new Map())
+  const [names, setNames] = useState<Map<string, UserLabel>>(new Map())
   const [selected, setSelected] = useState<LogRecord | null>(null)
   const loadSeq = useRef(0)
 
   useEffect(() => {
     let cancelled = false
-    loadUserNames().then((m) => !cancelled && setNames(m)).catch(() => {})
+    loadUserLabels().then((m) => !cancelled && setNames(m)).catch(() => {})
     return () => { cancelled = true }
   }, [])
 
@@ -127,10 +131,19 @@ export default function AdminLogs() {
   }, [filters, nextCursor])
 
   const setFilter = (patch: Partial<LogFilters>) => setFilters((f) => ({ ...f, ...patch }))
-  const nameOf = (id?: string) => (id ? names.get(id) ?? (id === 'ADMIN_API_KEY' ? id : id.slice(0, 8)) : '')
+  const nameOf = (id?: string) => (id ? names.get(id)?.label ?? (id === 'ADMIN_API_KEY' ? id : id.slice(0, 8)) : '')
+  const userCell = (id?: string) => {
+    if (!id) return ''
+    const hint = [names.get(id)?.name, id].filter(Boolean).join(' · ')
+    return (
+      <Tooltip title={hint}>
+        <Text ellipsis style={{ maxWidth: 180 }}>{nameOf(id)}</Text>
+      </Tooltip>
+    )
+  }
 
   const userOptions = useMemo(
-    () => [...names].map(([id, name]) => ({ value: id, label: name })).sort((a, b) => a.label.localeCompare(b.label)),
+    () => [...names].map(([id, u]) => ({ value: id, label: u.label })).sort((a, b) => a.label.localeCompare(b.label)),
     [names],
   )
 
@@ -146,7 +159,7 @@ export default function AdminLogs() {
     },
     { title: 'Kind', dataIndex: 'kind', key: 'kind', width: 80 },
     {
-      title: 'Request ID',
+      title: <span style={{ whiteSpace: 'nowrap' }}>Request ID</span>,
       key: 'req',
       width: 110,
       render: (_, r) =>
@@ -163,7 +176,7 @@ export default function AdminLogs() {
       width: 90,
       render: (_, r) => (r.pod ? <span title={r.pod}>{r.pod.split('-').pop()}</span> : null),
     },
-    { title: 'User', key: 'user', width: 140, render: (_, r) => nameOf(r.user_id) },
+    { title: 'User', key: 'user', width: 200, render: (_, r) => userCell(r.user_id) },
     { title: 'Dataset', dataIndex: 'ds', key: 'ds', width: 140 },
     {
       title: 'Message',

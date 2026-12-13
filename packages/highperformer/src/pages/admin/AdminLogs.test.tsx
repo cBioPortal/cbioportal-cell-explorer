@@ -38,7 +38,7 @@ let onError: () => void
 const close = vi.fn()
 
 beforeEach(() => {
-  vi.mocked(listUsers).mockResolvedValue({ users: [{ id: ANN, name: 'Ann Lee' }], total: 1 } as never)
+  vi.mocked(listUsers).mockResolvedValue({ users: [{ id: ANN, name: 'Ann Lee', email: 'ann@example.org' }], total: 1 } as never)
   vi.mocked(recentLogs).mockResolvedValue({
     records: [access, app], source: 'kubernetes', source_note: null, next_cursor: 'cur-1', oldest: '2026-12-12T08:00:00Z',
   } as never)
@@ -73,21 +73,33 @@ describe('AdminLogs', () => {
     expect(within(rows[1]).queryByText('GET /api/datasets/{slug} 200 12 ms')).toBeTruthy()
   })
 
-  it('resolves user names and shortens unknown ids', async () => {
+  it('shows the user email and shortens unknown ids', async () => {
+    renderPage()
+    expect(await screen.findByText('ann@example.org')).toBeTruthy()
+    expect(screen.getByText('99999999')).toBeTruthy()
+  })
+
+  it('falls back to the display name when a user has no email', async () => {
+    vi.mocked(listUsers).mockResolvedValue({ users: [{ id: ANN, name: 'Ann Lee', email: null }], total: 1 } as never)
     renderPage()
     expect(await screen.findByText('Ann Lee')).toBeTruthy()
-    expect(screen.getByText('99999999')).toBeTruthy()
+  })
+
+  it('shows the display name and full id on hover', async () => {
+    renderPage()
+    fireEvent.mouseEnter(await screen.findByText('ann@example.org'))
+    expect(await screen.findByText(`Ann Lee · ${ANN}`)).toBeTruthy()
   })
 
   it('filters call recentLogs with params and reopen the stream', async () => {
     renderPage()
-    await screen.findByText('Ann Lee')
+    await screen.findByText('ann@example.org')
     const opens = vi.mocked(openLogStream).mock.calls.length
     await pick('Level', 'ERROR')
     await waitFor(() =>
       expect(vi.mocked(recentLogs).mock.calls.at(-1)![0]).toMatchObject({ level: 'ERROR' }),
     )
-    await pick('User', 'Ann Lee')
+    await pick('User', 'ann@example.org')
     await waitFor(() =>
       expect(vi.mocked(recentLogs).mock.calls.at(-1)![0]).toMatchObject({ level: 'ERROR', user_id: ANN }),
     )
@@ -109,7 +121,7 @@ describe('AdminLogs', () => {
 
   it('live is on by default, prepends records, and closes when toggled off', async () => {
     renderPage()
-    await screen.findByText('Ann Lee')
+    await screen.findByText('ann@example.org')
     expect(openLogStream).toHaveBeenCalled()
     act(() => onRecord({ t: '2026-12-12T10:00:09Z', lvl: 'INFO', kind: 'app', msg: 'fresh one' }))
     const rows = screen.getAllByRole('row')
@@ -130,7 +142,7 @@ describe('AdminLogs', () => {
 
   it('stops live mode with a notice when the stream errors', async () => {
     renderPage()
-    await screen.findByText('Ann Lee')
+    await screen.findByText('ann@example.org')
     act(() => onError())
     expect(await screen.findByText(/Live stream stopped/)).toBeTruthy()
     expect(screen.getByRole('switch', { name: 'Live' }).getAttribute('aria-checked')).toBe('false')
@@ -191,7 +203,7 @@ describe('AdminLogs', () => {
     fireEvent.click(await screen.findByText('GET /api/datasets/{slug} 200 12 ms'))
     const dlg = await screen.findByRole('dialog')
     expect(within(dlg).getByText(/"route": "\/api\/datasets\/{slug}"/)).toBeTruthy()
-    expect(within(dlg).getByRole('link', { name: /Ann Lee/ }).getAttribute('href')).toBe(`/admin/users/${ANN}`)
+    expect(within(dlg).getByRole('link', { name: /ann@example.org/ }).getAttribute('href')).toBe(`/admin/users/${ANN}`)
     expect(within(dlg).getByRole('link', { name: /crc/ }).getAttribute('href')).toBe('/admin/datasets/crc')
     fireEvent.click(within(dlg).getByRole('button', { name: 'All lines for this request' }))
     await waitFor(() =>
@@ -217,7 +229,7 @@ describe('AdminLogs', () => {
 
   it('drops a stale Load older result after a filter change', async () => {
     renderPage()
-    await screen.findByText('Ann Lee')
+    await screen.findByText('ann@example.org')
     let resolveOlder!: (v: unknown) => void
     vi.mocked(recentLogs).mockImplementationOnce(() => new Promise((res) => { resolveOlder = res }) as never)
     fireEvent.click(screen.getByRole('button', { name: 'Load older' }))
