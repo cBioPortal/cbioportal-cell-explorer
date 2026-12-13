@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Alert, Button, Drawer, Input, Select, Space, Switch, Table, Tag, Tooltip, Typography } from 'antd'
+import { Alert, Button, Checkbox, Drawer, Input, Popover, Select, Space, Switch, Table, Tag, Tooltip, Typography } from 'antd'
 import type { ColumnsType } from 'antd/es/table'
 import { parseServerTime } from './adminFormat'
 import { openLogStream, recentLogs, type LogFilters, type LogRecord } from './logsApi'
@@ -12,6 +12,37 @@ const MAX_ROWS = 2000
 const LEVELS = ['DEBUG', 'INFO', 'WARNING', 'ERROR', 'CRITICAL']
 const KINDS = ['access', 'app', 'raw', 'source']
 const LEVEL_COLORS: Record<string, string> = { WARNING: 'orange', ERROR: 'red', CRITICAL: 'red' }
+
+// Time and Message always show; the rest can be hidden from the Columns menu.
+const OPTIONAL_COLUMNS = [
+  { key: 'lvl', label: 'Level' },
+  { key: 'kind', label: 'Kind' },
+  { key: 'req', label: 'Request ID' },
+  { key: 'pod', label: 'Pod' },
+  { key: 'user', label: 'User' },
+  { key: 'ds', label: 'Dataset' },
+]
+const HIDDEN_COLUMNS_KEY = 'cellExplorer.adminLogs.hiddenColumns'
+const DEFAULT_HIDDEN_COLUMNS = ['user', 'ds']
+
+function readHiddenColumns(): string[] {
+  try {
+    const raw = localStorage.getItem(HIDDEN_COLUMNS_KEY)
+    if (raw === null) return DEFAULT_HIDDEN_COLUMNS
+    const v = JSON.parse(raw)
+    return Array.isArray(v) ? v.filter((k) => typeof k === 'string') : DEFAULT_HIDDEN_COLUMNS
+  } catch {
+    return DEFAULT_HIDDEN_COLUMNS
+  }
+}
+
+function saveHiddenColumns(keys: string[]) {
+  try {
+    localStorage.setItem(HIDDEN_COLUMNS_KEY, JSON.stringify(keys))
+  } catch {
+    // storage unavailable; the choice lasts until reload
+  }
+}
 
 const opts = (xs: string[]) => xs.map((x) => ({ value: x, label: x }))
 
@@ -66,6 +97,12 @@ export default function AdminLogs() {
   const [names, setNames] = useState<Map<string, UserLabel>>(new Map())
   const [selected, setSelected] = useState<LogRecord | null>(null)
   const loadSeq = useRef(0)
+  const [hiddenColumns, setHiddenColumns] = useState<string[]>(readHiddenColumns)
+  const setShownColumns = (shown: string[]) => {
+    const hidden = OPTIONAL_COLUMNS.map((c) => c.key).filter((k) => !shown.includes(k))
+    setHiddenColumns(hidden)
+    saveHiddenColumns(hidden)
+  }
 
   useEffect(() => {
     let cancelled = false
@@ -205,6 +242,20 @@ export default function AdminLogs() {
         <Input placeholder="Search messages" allowClear style={{ width: 220 }} value={qDraft}
           onChange={(e) => { setQDraft(e.target.value); if (!e.target.value) setFilter({ q: undefined }) }}
           onPressEnter={() => setFilter({ q: qDraft.trim() || undefined })} />
+        <Popover
+          trigger="click"
+          placement="bottomRight"
+          content={
+            <Checkbox.Group
+              style={{ display: 'flex', flexDirection: 'column', gap: 6 }}
+              options={OPTIONAL_COLUMNS.map((c) => ({ value: c.key, label: c.label }))}
+              value={OPTIONAL_COLUMNS.map((c) => c.key).filter((k) => !hiddenColumns.includes(k))}
+              onChange={(v) => setShownColumns(v as string[])}
+            />
+          }
+        >
+          <Button>Columns</Button>
+        </Popover>
         <Space size={6}>
           <Switch aria-label="Live" checked={live} onChange={(v) => { setLive(v); if (v) setNotice(null) }} />
           <Text>Live</Text>
@@ -216,7 +267,7 @@ export default function AdminLogs() {
       <Table
         rowKey={(r) => rowIds.get(r) ?? 0}
         size="small"
-        columns={columns}
+        columns={columns.filter((c) => !hiddenColumns.includes(String(c.key)))}
         dataSource={rows}
         loading={loading}
         pagination={false}

@@ -38,6 +38,7 @@ let onError: () => void
 const close = vi.fn()
 
 beforeEach(() => {
+  localStorage.setItem('cellExplorer.adminLogs.hiddenColumns', '[]') // every column; the default hides User and Dataset
   vi.mocked(listUsers).mockResolvedValue({ users: [{ id: ANN, name: 'Ann Lee', email: 'ann@example.org' }], total: 1 } as never)
   vi.mocked(recentLogs).mockResolvedValue({
     records: [access, app], source: 'kubernetes', source_note: null, next_cursor: 'cur-1', oldest: '2026-12-12T08:00:00Z',
@@ -130,6 +131,39 @@ describe('AdminLogs', () => {
     fireEvent.click(screen.getByRole('switch', { name: 'Live' }))
     expect(close).toHaveBeenCalled()
   })
+
+  it('hides and shows columns from the Columns menu, and remembers the choice', async () => {
+    renderPage()
+    await screen.findByText('ann@example.org')
+    const headers = () => screen.getAllByRole('columnheader').map((h) => h.textContent)
+    expect(headers()).toEqual(expect.arrayContaining(['Pod', 'User']))
+    fireEvent.click(screen.getByRole('button', { name: /Columns/ }))
+    fireEvent.click(await screen.findByRole('checkbox', { name: 'Pod' }))
+    await waitFor(() => expect(headers()).not.toContain('Pod'))
+    expect(headers()).toEqual(expect.arrayContaining(['Time', 'User', 'Message']))
+    expect(screen.queryByRole('checkbox', { name: 'Time' })).toBeNull()
+    expect(screen.queryByRole('checkbox', { name: 'Message' })).toBeNull()
+    cleanup()
+    renderPage()
+    await screen.findByText('ann@example.org')
+    expect(headers()).not.toContain('Pod')
+    localStorage.clear()
+  })
+
+  it.each([['nothing saved', null], ['an unreadable saved choice', 'not json']])(
+    'hides the User and Dataset columns by default (%s)',
+    async (_, saved) => {
+      localStorage.clear()
+      if (saved !== null) localStorage.setItem('cellExplorer.adminLogs.hiddenColumns', saved)
+      renderPage()
+      await screen.findByText('something broke')
+      const headers = screen.getAllByRole('columnheader').map((h) => h.textContent)
+      expect(headers).not.toContain('User')
+      expect(headers).not.toContain('Dataset')
+      expect(headers).toEqual(expect.arrayContaining(['Time', 'Level', 'Kind', 'Request ID', 'Pod', 'Message']))
+      localStorage.clear()
+    },
+  )
 
   it('skips a live record already loaded by the first fetch', async () => {
     renderPage()
