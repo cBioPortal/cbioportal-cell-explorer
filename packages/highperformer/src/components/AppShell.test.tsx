@@ -102,3 +102,40 @@ describe('AppShell', () => {
     expect(screen.getByRole('link', { name: /Tags/ })).toBeTruthy()
   })
 })
+
+describe('AppShell groups', () => {
+  const GROUPED: AppShellItem[] = [
+    { key: 'datasets', label: 'Datasets', to: '/admin', group: 'Catalogue' },
+    { key: 'users', label: 'Users', to: '/admin/users', group: 'Access' },
+    { key: 'logs', label: 'Logs', to: '/admin/logs', group: 'System' },
+  ]
+  const renderGrouped = (path = '/admin') =>
+    render(
+      <MemoryRouter initialEntries={[path]}>
+        <AppShell label="Admin" items={GROUPED}>
+          <p>page body</p>
+        </AppShell>
+      </MemoryRouter>,
+    )
+
+  it('renders group headings in order, each before its items', () => {
+    renderGrouped()
+    const order = ['Catalogue', 'Datasets', 'Access', 'Users', 'System', 'Logs'].map((t) => screen.getByText(t))
+    for (let i = 1; i < order.length; i++) {
+      expect(order[i - 1].compareDocumentPosition(order[i]) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    }
+  })
+
+  it('collapsed rail hides group headings but keeps items', () => {
+    localStorage.setItem('cce.appShell.collapsed', '1')
+    renderGrouped()
+    expect(screen.queryByText('Catalogue')).toBeNull()
+    for (const to of ['/admin', '/admin/users', '/admin/logs']) {
+      expect(document.querySelector(`a[href="${to}"]`)).not.toBeNull()
+    }
+  })
+
+  it('selectedKey ignores groups', () => {
+    expect(selectedKey('/admin/datasets/x', GROUPED)).toBe('datasets')
+  })
+})
