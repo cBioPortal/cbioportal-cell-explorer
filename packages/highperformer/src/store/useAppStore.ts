@@ -75,6 +75,8 @@ export interface AppState {
   // Dataset
   datasetUrl: string | null
   datasetSlug: string | null
+  /** The dataset's name during an admin store preview (from the preview GET). */
+  previewDatasetName: string | null
   adata: AnnDataStore | null
   loading: boolean
 
@@ -411,6 +413,7 @@ const useAppStore = create<AppState>((set, get) => ({
   // Dataset
   datasetUrl: null,
   datasetSlug: null,
+  previewDatasetName: null,
   adata: null,
   loading: false,
 
@@ -642,7 +645,7 @@ const useAppStore = create<AppState>((set, get) => ({
     const store = opts?.store
     const storeQuery = store ? { query: { store } } : {}
     get().cancelAccessRefresh()
-    set({ loadingError: null })
+    set({ loadingError: null, previewDatasetName: null })
     // Read before any request: the api client's 401 middleware clears `user`
     // before we see the response, and a 401 for someone who was signed in
     // means their session ended rather than that they never signed in.
@@ -661,6 +664,7 @@ const useAppStore = create<AppState>((set, get) => ({
         })
         if (data) {
           dataset = data
+          if (store) set({ previewDatasetName: data.name })
         } else {
           set({ loadingError: classifyHttpFailure({ status: response?.status, body: error, slug, name: null, wasSignedIn }) })
           return

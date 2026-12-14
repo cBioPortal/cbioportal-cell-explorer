@@ -115,6 +115,10 @@ describe('openCatalogDataset with private datasets', () => {
       })
       // The previewed store's dataset is not written to the catalog cache.
       expect(useAppStore.getState().catalogDatasets).toEqual([PRIVATE])
+      // Its name is kept for the preview banner, and dropped by a normal open.
+      expect(useAppStore.getState().previewDatasetName).toBe('Private')
+      await useAppStore.getState().openCatalogDataset('priv')
+      expect(useAppStore.getState().previewDatasetName).toBeNull()
     })
 
     it('renews signed cookies for the same store', async () => {

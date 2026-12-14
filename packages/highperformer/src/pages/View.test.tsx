@@ -117,6 +117,41 @@ describe('View waits for the auth check before opening a slug', () => {
     expect(screen.getByText(/Admin preview of an inactive store/)).toBeTruthy()
   })
 
+  it('names the previewed store and dataset in the preview alert', async () => {
+    useAppStore.setState({
+      backendInfo: null,
+      openCatalogDataset: vi.fn(async () =>
+        useAppStore.setState({
+          datasetUrl: 'https://cdn/atlases/lung/lung_v2.zarr',
+          datasetSlug: 'lung-atlas',
+          previewDatasetName: 'Lung Atlas',
+        }),
+      ),
+    })
+    renderView('dataset=lung-atlas&store=st2')
+    expect(
+      await screen.findByText(
+        'Admin preview of store lung_v2.zarr of Lung Atlas — chat is off; visitors still see the active store.',
+      ),
+    ).toBeTruthy()
+  })
+
+  it('turns chat off during a store preview', async () => {
+    const opened = {
+      backendInfo: { chat_enabled: true } as never,
+      datasetUrl: 'https://cdn/lung.zarr',
+      datasetSlug: 'lung-atlas',
+      catalogDatasets: [{ slug: 'lung-atlas', name: 'Lung Atlas', chat_enabled: true }] as never,
+    }
+    useAppStore.setState({ ...opened, openCatalogDataset: vi.fn(async () => useAppStore.setState(opened)) })
+    renderView('dataset=lung-atlas')
+    expect(await screen.findByRole('tab', { name: 'Chat' })).toBeTruthy()
+    cleanup()
+    renderView('dataset=lung-atlas&store=st2')
+    await screen.findByText(/chat is off/)
+    expect(screen.queryByRole('tab', { name: 'Chat' })).toBeNull()
+  })
+
   it('shows no preview alert without ?store=', async () => {
     useAppStore.setState({ backendInfo: null })
     renderView('dataset=lung-atlas')

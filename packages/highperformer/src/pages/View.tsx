@@ -701,6 +701,9 @@ function View() {
   )
   const backendInfo = useAppStore((s) => s.backendInfo)
   const datasetUrl = useAppStore((s) => s.datasetUrl)
+  const previewDatasetName = useAppStore((s) => s.previewDatasetName)
+  // The previewed store, named by its path's last segment once it has opened.
+  const previewStore = storeParam && datasetSlug === datasetParam && datasetUrl ? urlLabel(datasetUrl) : null
   const narrow = useNarrowLayout()
   // The open chat thread, so the other layout's chat can reopen it when the
   // page crosses the narrow/wide threshold (a tablet rotating, a window resized).
@@ -805,7 +808,8 @@ function View() {
     )
   }
 
-  const chatAvailable = !!(datasetSlug && backendInfo?.chat_enabled && dataset?.chat_enabled)
+  // Chat always answers about the active store, so it is off while previewing another.
+  const chatAvailable = !!(datasetSlug && backendInfo?.chat_enabled && dataset?.chat_enabled && !storeParam)
 
   if (narrow) {
     return (
@@ -832,7 +836,9 @@ function View() {
         <Alert
           type="info"
           banner
-          message="Admin preview of an inactive store — visitors still see the active one."
+          message={`Admin preview of ${previewStore ? `store ${previewStore}` : 'an inactive store'} of ${
+            previewDatasetName ?? datasetParam
+          } — chat is off; visitors still see the active store.`}
         />
       )}
       <Layout style={{ flex: 1, overflow: 'hidden', paddingBottom: profilerVisible ? PROFILE_BAR_HEIGHT : 0 }}>
