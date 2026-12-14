@@ -214,8 +214,22 @@ describe('FieldsTab', () => {
     expect(screen.getByText('Not harvested yet')).toBeTruthy()
   })
 
-  it('says when metadata is missing', () => {
-    renderTab(ds(null))
-    expect(screen.getByText('Not harvested yet')).toBeTruthy()
+  it('still lists fields when metadata is missing, so a constant can be set', async () => {
+    renderTab(ds(null, [{ field: 'tissue' }, { field: 'organism' }]))
+    expect(screen.getAllByTestId(/^field-/)).toHaveLength(2)
+    expect(within(screen.getByTestId('other-columns')).getByText('Not harvested yet')).toBeTruthy()
+    fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Organism source' }))
+    fireEvent.click(await screen.findByText('Constant…'))
+    const input = await screen.findByRole('textbox', { name: 'Organism constant' })
+    fireEvent.change(input, { target: { value: 'Homo sapiens' } })
+    fireEvent.keyDown(input, { key: 'Enter', code: 'Enter' })
+    await waitFor(() => expect(setBinding).toHaveBeenCalledWith('alpha', 'organism', { state: 'constant', constant: 'Homo sapiens' }))
+  })
+
+  it('shows a constant already set on an unharvested dataset', () => {
+    renderTab(ds(null, [{ field: 'organism', state: 'constant', constant: 'Homo sapiens', values: ['Homo sapiens'] }]))
+    const tag = within(row('organism')).getByText('constant', { selector: '.ant-tag' })
+    expect(tag.className).toContain('gold')
+    expect(within(row('organism')).getByText('Homo sapiens', { selector: '.ant-tag' })).toBeTruthy()
   })
 })

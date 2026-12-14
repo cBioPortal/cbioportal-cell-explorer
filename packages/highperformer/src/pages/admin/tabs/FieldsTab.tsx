@@ -132,7 +132,9 @@ export default function FieldsTab({ dataset }: { dataset: AdminDataset }) {
   }, [dataset, fields])
   const others = useMemo(() => otherColumns(dataset), [dataset])
 
-  if (!isHarvested(dataset) || dataset.metadata?.obs_columns == null) return <p>Not harvested yet</p>
+  // Constants need no column facts, so the fields stay editable before a harvest; only the columns wait for one.
+  const harvested = isHarvested(dataset) && dataset.metadata?.obs_columns != null
+  if (!harvested && rows.length === 0) return <p>Not harvested yet</p>
 
   const q = query.trim().toLowerCase()
   const shownOthers = others.filter(
@@ -189,29 +191,33 @@ export default function FieldsTab({ dataset }: { dataset: AdminDataset }) {
 
       <Card
         size="small"
-        title={`Other columns · ${shownOthers.length} of ${others.length}`}
-        extra={
+        title={harvested ? `Other columns · ${shownOthers.length} of ${others.length}` : 'Other columns'}
+        extra={harvested && (
           <Space wrap>
             <Checkbox checked={categoricalOnly} onChange={(e) => setCategoricalOnly(e.target.checked)} aria-label="Categorical only">
               Categorical only
             </Checkbox>
             <Input.Search placeholder="Search columns" allowClear size="small" value={query} onChange={(e) => setQuery(e.target.value)} style={{ width: 200 }} />
           </Space>
-        }
+        )}
         styles={{ body: { padding: 0 } }}
       >
         <div data-testid="other-columns">
-          <Table<ObsColumn>
-            size="small"
-            rowKey="name"
-            dataSource={shownOthers}
-            pagination={{ pageSize: 50, hideOnSinglePage: true, showSizeChanger: false }}
-            columns={[
-              { title: 'Column', key: 'name', width: 220, render: (_, c) => <Text code>{c.name}</Text> },
-              { title: 'Type', key: 'dtype', width: 110, render: (_, c) => <Text type="secondary">{c.dtype}</Text> },
-              { title: 'Values', key: 'values', render: (_, c) => <Values values={c.values} /> },
-            ]}
-          />
+          {harvested ? (
+            <Table<ObsColumn>
+              size="small"
+              rowKey="name"
+              dataSource={shownOthers}
+              pagination={{ pageSize: 50, hideOnSinglePage: true, showSizeChanger: false }}
+              columns={[
+                { title: 'Column', key: 'name', width: 220, render: (_, c) => <Text code>{c.name}</Text> },
+                { title: 'Type', key: 'dtype', width: 110, render: (_, c) => <Text type="secondary">{c.dtype}</Text> },
+                { title: 'Values', key: 'values', render: (_, c) => <Values values={c.values} /> },
+              ]}
+            />
+          ) : (
+            <p style={{ margin: 12 }}>Not harvested yet</p>
+          )}
         </div>
       </Card>
     </Space>
