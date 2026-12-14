@@ -1297,37 +1297,37 @@ describe('useAppStore', () => {
       )
     })
 
-    it('fetchCatalog derives facet values and definitions from obs columns', async () => {
-      mockGET.mockResolvedValueOnce({
-        data: {
-          datasets: [
-            {
-              slug: 'annotated', name: 'Annotated', description: null,
-              is_public: true, url: 'https://cdn/a.zarr', chat_enabled: false,
-              metadata: {
-                n_obs: 10, n_vars: 5,
-                obs_columns: [
-                  { name: 'tissue', dtype: 'categorical', cardinality: 2, values: ['lung', 'breast'], facet: 'tissue' },
-                  { name: 'percent.mt', dtype: 'numeric', cardinality: null, values: null, facet: null },
-                ],
+    it('takes filter values from the API', async () => {
+      mockGET.mockImplementation(async (path: string) => {
+        if (path === '/api/filters') {
+          return { data: { filters: [{ key: 'organism', label: 'Organism', order: 1 }] } }
+        }
+        return {
+          data: {
+            datasets: [
+              {
+                slug: 'const', name: 'Const', description: null,
+                is_public: true, url: 'https://cdn/a.zarr', chat_enabled: false,
+                metadata: { n_obs: 3, n_vars: 2, obs_columns: [] },
+                filter_values: { organism: ['Homo sapiens'] },
               },
-            },
-            {
-              slug: 'bare', name: 'Bare', description: null,
-              is_public: true, url: 'https://cdn/b.zarr', chat_enabled: false,
-              metadata: { n_obs: 3, n_vars: 2, obs_columns: [] },
-            },
-          ],
-        },
+              {
+                slug: 'bare', name: 'Bare', description: null,
+                is_public: true, url: 'https://cdn/b.zarr', chat_enabled: false,
+                metadata: { n_obs: 3, n_vars: 2, obs_columns: [] },
+                filter_values: {},
+              },
+            ],
+          },
+        }
       })
 
       await useAppStore.getState().fetchCatalog()
-      const [annotated, bare] = useAppStore.getState().catalogDatasets
-      expect(annotated.facets).toEqual({ tissue: ['lung', 'breast'] })
-      // Harvested but nothing filterable: {} , not null.
+      const [constant, bare] = useAppStore.getState().catalogDatasets
+      expect(constant.facets).toEqual({ organism: ['Homo sapiens'] })
       expect(bare.facets).toEqual({})
       expect(useAppStore.getState().facetDefs).toEqual([
-        { key: 'tissue', label: 'Tissue', order: 0 },
+        { key: 'organism', label: 'Organism', order: 1 },
       ])
     })
 
@@ -1338,13 +1338,7 @@ describe('useAppStore', () => {
           data: {
             datasets: [{
               slug: 'a', name: 'A', description: null, is_public: true, url: 'https://cdn/a.zarr', chat_enabled: false,
-              metadata: {
-                n_obs: 1, n_vars: 1,
-                obs_columns: [
-                  { name: 'tissue', dtype: 'categorical', cardinality: 1, values: ['lung'], facet: 'tissue' },
-                  { name: 'tumor_grade', dtype: 'categorical', cardinality: 1, values: ['G1'], facet: 'tumor_grade' },
-                ],
-              },
+              filter_values: { tissue: ['lung'], tumor_grade: ['G1'] },
             }],
           },
         }

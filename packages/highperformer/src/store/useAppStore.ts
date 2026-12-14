@@ -7,7 +7,7 @@ import UniversalWorker from '../workers/universal.worker.ts?worker'
 import type { ColorBufferResponse } from '../workers/colorBuffer.schemas'
 import type { RGB } from '../utils/colors'
 import type { FacetDef } from '../utils/facets'
-import { facetValuesFor, facetDefsFrom, type ObsColumn } from '../utils/facetsFromMetadata'
+import { facetDefsFrom, type ObsColumn } from '../utils/facetsFromMetadata'
 import { OBS_CONTINUOUS_SCALE_NAME } from '../utils/colors'
 import { encodeCategories, MAX_CATEGORIES, classifyCardinality, CATEGORY_LEGEND_LIST_CAP } from '../utils/categoryEncoding'
 
@@ -610,12 +610,11 @@ const useAppStore = create<AppState>((set, get) => ({
       ])
       if (!data?.datasets) return
 
-      // Facet values ride along with the harvested metadata. `facets` is
-      // three-state and the states are not interchangeable: null means the
-      // harvest has not run, {} means it ran and found nothing filterable.
+      // The API computes each dataset's filter values from its field bindings
+      // (columns or constants). null means none were sent; {} means none apply.
       const datasets = data.datasets.map((d) => ({
         ...d,
-        facets: d.metadata ? facetValuesFor(d.metadata.obs_columns ?? []) : null,
+        facets: d.filter_values ?? null,
       }))
 
       set({
