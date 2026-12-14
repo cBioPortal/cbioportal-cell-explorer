@@ -48,12 +48,12 @@ function ReferenceInput({ value, disabled, onSave }: { value: string; disabled: 
 }
 
 export default function DescriptorsCard({ slug, store, onChanged }: Props) {
-  const [busy, setBusy] = useState<string | null>(null)
+  const [busy, setBusy] = useState(false)
   const d = store.descriptors
 
   /** True when the change went through; a refusal shows the backend's reason and keeps the stored value. */
   const run = async (name: DescriptorName, action: () => Promise<AdminStore>): Promise<boolean> => {
-    setBusy(name)
+    setBusy(true)
     try {
       onChanged(await action())
       return true
@@ -61,7 +61,7 @@ export default function DescriptorsCard({ slug, store, onChanged }: Props) {
       message.error((e as Error).message)
       return false
     } finally {
-      setBusy(null)
+      setBusy(false)
     }
   }
   const save = (name: DescriptorName, value: unknown) => run(name, () => setDescriptor(slug, store.id, name, value))
@@ -116,10 +116,10 @@ export default function DescriptorsCard({ slug, store, onChanged }: Props) {
               </th>
               <td style={{ padding: '4px 8px' }}>
                 <Space wrap>
-                  {control(r.name, busy === r.name)}
+                  {control(r.name, busy)}
                   {r.overridden && <Tag color="blue">Overridden</Tag>}
                   {r.overridden && (
-                    <Button size="small" type="link" disabled={busy === r.name} onClick={() => run(r.name, () => clearDescriptor(slug, store.id, r.name))}>
+                    <Button size="small" type="link" disabled={busy} onClick={() => run(r.name, () => clearDescriptor(slug, store.id, r.name))}>
                       Reset
                     </Button>
                   )}

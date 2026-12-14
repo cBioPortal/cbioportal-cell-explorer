@@ -98,4 +98,20 @@ describe('DescriptorsCard', () => {
     expect(onChanged).not.toHaveBeenCalled()
     expect((within(row('Gene reference')).getByRole('textbox') as HTMLInputElement).value).toBe('cellxgene:5.0.0')
   })
+
+  it('disables every row while a save is in flight, then re-enables', async () => {
+    let resolve!: (s: AdminStore) => void
+    m.setDescriptor.mockReturnValue(new Promise<AdminStore>((r) => (resolve = r)))
+    const store = mk({ detected: d(), overrides: { gene_id_type: 'other' }, effective: d({ gene_id_type: 'other' }) })
+    render(<DescriptorsCard slug="alpha" store={store} onChanged={vi.fn()} />)
+    const ref = () => within(row('Gene reference')).getByRole('textbox') as HTMLInputElement
+    fireEvent.change(ref(), { target: { value: 'cellxgene:6.0.0' } })
+    fireEvent.keyDown(ref(), { key: 'Enter', keyCode: 13 })
+    await waitFor(() => expect(ref().disabled).toBe(true))
+    expect(within(row('Value type')).getByRole('combobox').hasAttribute('disabled')).toBe(true)
+    expect((within(row('Gene ID type')).getByRole('button', { name: 'Reset' }) as HTMLButtonElement).disabled).toBe(true)
+    resolve(store)
+    await waitFor(() => expect(ref().disabled).toBe(false))
+    expect(within(row('Value type')).getByRole('combobox').hasAttribute('disabled')).toBe(false)
+  })
 })
