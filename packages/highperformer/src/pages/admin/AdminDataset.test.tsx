@@ -302,6 +302,29 @@ describe('AdminDataset', () => {
       expect(screen.queryByText('Preview')).toBeNull()
     })
 
+    it('header summary and harvest alert follow the selected store', async () => {
+      const failed = metadata({ n_obs: 52000, n_vars: 9000, status: 'error', error: 'store unreachable', strata: null as never })
+      vi.mocked(listStores).mockResolvedValue({ data: [activeStore, { ...newStore, metadata: failed }] })
+      renderAt('/admin/datasets/alpha?store=b', [dataset({ is_public: false, required_roles: ['lab'], metadata: metadata() })])
+      await screen.findByText('Preview')
+      const header = screen.getByTestId('dataset-header')
+      expect(within(header).getByText(/52K cells/)).toBeTruthy()
+      expect(within(header).getByText(/9K genes/)).toBeTruthy()
+      expect(within(header).queryByText(/373K cells/)).toBeNull()
+      expect(screen.getByText('Harvest failed')).toBeTruthy()
+      expect(screen.getByText('store unreachable')).toBeTruthy()
+      // Access stays the dataset's.
+      expect(within(header).getByText('Private · lab')).toBeTruthy()
+    })
+
+    it('header describes the active store while it is selected', async () => {
+      twoStores()
+      renderAt('/admin/datasets/alpha', [dataset({ metadata: metadata() })])
+      await screen.findByText('v1 (active)')
+      expect(within(screen.getByTestId('dataset-header')).getByText(/373K cells/)).toBeTruthy()
+      expect(screen.queryByText('Harvest failed')).toBeNull()
+    })
+
     it('keeps the selected store when changing tabs', async () => {
       twoStores()
       renderAt('/admin/datasets/alpha?store=b', [dataset({ metadata: metadata() })])

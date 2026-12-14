@@ -114,14 +114,17 @@ function InactiveStoreActions({ slug, store, onActivated }: { slug: string; stor
 
 function Header({
   dataset,
+  shown,
   collection,
   storeBar,
 }: {
   dataset: Dataset
+  /** The dataset as the selected store describes it: counts, harvest and strata. */
+  shown: Dataset
   collection: string | null
   storeBar?: ReactNode
 }) {
-  const md = dataset.metadata
+  const md = shown.metadata
   const harvested = harvestState(md).kind === 'ok'
   return (
     <div data-testid="dataset-header" style={{ marginBottom: 8 }}>
@@ -166,16 +169,16 @@ function Header({
         )}
         {md && SEP}
         <Space size={4}>
-          <Harvest d={dataset} />
-          <HarvestText d={dataset} />
+          <Harvest d={shown} />
+          <HarvestText d={shown} />
         </Space>
         {harvested && (
           <>
             {SEP}
             <Space size={4}>
               {/* The list's strata indicator reads "none" when there are none; the text below already says so. */}
-              {strataState(md) !== 'none' && <Strata d={dataset} />}
-              <StrataText d={dataset} />
+              {strataState(md) !== 'none' && <Strata d={shown} />}
+              <StrataText d={shown} />
             </Space>
           </>
         )}
@@ -263,7 +266,10 @@ export default function AdminDataset() {
 
   const datasource = datasources.find((d) => d.id === selected.datasource_id)
   const collection = collectionName(dataset.collection_id, collections)
-  const harvest = harvestState(dataset.metadata)
+  // The header summary describes the selected store. The active store's
+  // metadata comes from the dataset, which a metadata refresh updates.
+  const shown = selected.is_active ? dataset : { ...dataset, metadata: selected.metadata }
+  const harvest = harvestState(shown.metadata)
 
   // The tabs that open the store afresh when the selection changes.
   const openedKey = `${selected.datasource_id}/${selected.path}`
@@ -311,7 +317,7 @@ export default function AdminDataset() {
 
   return (
     <div>
-      <Header key={`header-${dataset.slug}`} dataset={dataset} collection={collection} storeBar={storeBar} />
+      <Header key={`header-${dataset.slug}`} dataset={dataset} shown={shown} collection={collection} storeBar={storeBar} />
       {harvest.kind === 'error' && (
         <Alert type="error" showIcon title="Harvest failed" description={harvest.error} style={{ margin: '12px 0' }} />
       )}
