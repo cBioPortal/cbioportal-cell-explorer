@@ -110,6 +110,20 @@ describe('View waits for the auth check before opening a slug', () => {
     expect(openCatalogDataset).toHaveBeenCalledWith('private-study')
   })
 
+  it('opens ?dataset=&store= as a preview and shows the preview alert', async () => {
+    useAppStore.setState({ backendInfo: null })
+    renderView('dataset=lung-atlas&store=st2')
+    await vi.waitFor(() => expect(openCatalogDataset).toHaveBeenCalledWith('lung-atlas', { store: 'st2' }))
+    expect(screen.getByText(/Admin preview of an inactive store/)).toBeTruthy()
+  })
+
+  it('shows no preview alert without ?store=', async () => {
+    useAppStore.setState({ backendInfo: null })
+    renderView('dataset=lung-atlas')
+    await vi.waitFor(() => expect(openCatalogDataset).toHaveBeenCalledWith('lung-atlas'))
+    expect(screen.queryByText(/Admin preview of an inactive store/)).toBeNull()
+  })
+
   it('opens ?dataset= immediately when the probe found no backend', async () => {
     useAppStore.setState({ backendInfo: null })
     renderView('dataset=lung-atlas')

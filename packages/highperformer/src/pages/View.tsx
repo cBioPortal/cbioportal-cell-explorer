@@ -1,6 +1,6 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams, Link } from 'react-router-dom'
-import { Layout, Tabs, Typography, Spin, message, notification } from 'antd'
+import { Alert, Layout, Tabs, Typography, Spin, message, notification } from 'antd'
 import { BgColorsOutlined, DatabaseOutlined, DotChartOutlined, HolderOutlined, LeftOutlined, RightOutlined, SettingOutlined } from '@ant-design/icons'
 import { DeckGL } from '@deck.gl/react'
 import { OrthographicView } from '@deck.gl/core'
@@ -681,6 +681,8 @@ function View() {
   const configParam = searchParams.get('config')
   const urlParam = searchParams.get('url')
   const datasetParam = searchParams.get('dataset')
+  // Admin preview of a non-active store (?dataset=<slug>&store=<id>).
+  const storeParam = searchParams.get('store')
   // Profile bar visibility — session-only, resets on reload. The bar reserves
   // bottom padding for content; when hidden we remove that padding so layout
   // reflows into the freed area.
@@ -769,8 +771,9 @@ function View() {
   // Skipped when ?config= was used (applyConfig handles dataset loading)
   useEffect(() => {
     if (configParam || !datasetParam || !readyForCatalog) return
-    openCatalogDataset(datasetParam)
-  }, [datasetParam, configParam, readyForCatalog, openCatalogDataset])
+    if (storeParam) openCatalogDataset(datasetParam, { store: storeParam })
+    else openCatalogDataset(datasetParam)
+  }, [datasetParam, storeParam, configParam, readyForCatalog, openCatalogDataset])
 
   // Handle ?url= param. A direct URL has no access rules, so it does not wait
   // for the auth check.
@@ -794,6 +797,7 @@ function View() {
           // `/access` grants alongside it.
           const config = configParam ? parseConfig(configParam) : null
           if (config) applyLinkConfig(config)
+          else if (datasetParam && storeParam) openCatalogDataset(datasetParam, { store: storeParam })
           else if (datasetParam) openCatalogDataset(datasetParam)
           else if (urlParam) openDataset(urlParam)
         }}
@@ -824,6 +828,13 @@ function View() {
 
   return (
     <Layout style={{ height: '100vh', background: '#fff' }}>
+      {storeParam && (
+        <Alert
+          type="info"
+          banner
+          message="Admin preview of an inactive store — visitors still see the active one."
+        />
+      )}
       <Layout style={{ flex: 1, overflow: 'hidden', paddingBottom: profilerVisible ? PROFILE_BAR_HEIGHT : 0 }}>
         <Sider
           width={LEFT_SIDEBAR_WIDTH}
