@@ -1,7 +1,7 @@
 import { Space, Tag } from 'antd'
 import { CheckCircleFilled, ExclamationCircleFilled, MinusCircleOutlined } from '@ant-design/icons'
 import type { ReadinessItem, ReadinessStatus } from './readiness'
-import type { InspectSection } from './tabs/InspectTab'
+import type { DiagnosticSection } from './tabs/DiagnosticsTab'
 
 const LOOK: Record<ReadinessStatus, { color?: string; icon?: React.ReactNode }> = {
   ok: { color: 'success', icon: <CheckCircleFilled /> },
@@ -11,7 +11,7 @@ const LOOK: Record<ReadinessStatus, { color?: string; icon?: React.ReactNode }> 
 }
 
 /** One line of what is done and what is left; each item opens the tab where it is changed. */
-export default function ReadinessStrip({ items, onOpen }: { items: ReadinessItem[]; onOpen: (tab: string, section?: InspectSection) => void }) {
+export default function ReadinessStrip({ items, onOpen }: { items: ReadinessItem[]; onOpen: (tab: string, section?: DiagnosticSection) => void }) {
   return (
     <Space size={[4, 4]} wrap data-testid="readiness-strip" style={{ marginBottom: 16 }}>
       {items.map((item) => (

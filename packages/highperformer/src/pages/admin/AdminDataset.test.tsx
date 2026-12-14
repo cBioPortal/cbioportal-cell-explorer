@@ -204,7 +204,7 @@ describe('AdminDataset', () => {
     expect(replace).not.toHaveBeenCalled()
   })
 
-  it('has one Refresh metadata button, in the header, on Overview and on Inspect → Strata', () => {
+  it('has one Refresh metadata button, in the header, on Overview and on Strata', () => {
     renderAt('/admin/datasets/alpha', [dataset({ metadata: metadata() })])
     expect(screen.getAllByRole('button', { name: /Refresh metadata/ })).toHaveLength(1)
     expect(within(screen.getByTestId('dataset-header')).getByRole('button', { name: /Refresh metadata/ })).toBeTruthy()
@@ -275,19 +275,24 @@ describe('AdminDataset', () => {
   })
 
   it('resolveTab maps old keys', () => {
-    expect(resolveTab('config', null)).toEqual({ tab: 'config', section: 'strata' })
+    expect(resolveTab('config', null)).toEqual({ tab: 'config', section: 'storage' })
     expect(resolveTab('info', null).tab).toBe('overview')
     expect(resolveTab('tags', null).tab).toBe('fields')
-    expect(resolveTab('performance', null)).toEqual({ tab: 'inspect', section: 'performance' })
-    expect(resolveTab('inspect', 'storage')).toEqual({ tab: 'inspect', section: 'storage' })
-    expect(resolveTab('inspect', 'bogus').section).toBe('strata')
+    expect(resolveTab('performance', null)).toEqual({ tab: 'diagnostics', section: 'performance' })
+    expect(resolveTab('storage', null)).toEqual({ tab: 'diagnostics', section: 'storage' })
+    expect(resolveTab('strata', null).tab).toBe('strata')
+    expect(resolveTab('diagnostics', 'bogus').section).toBe('storage')
+    // Inspect only ever existed on the unreleased admin-frame branch; its links still land.
+    expect(resolveTab('inspect', null).tab).toBe('strata')
+    expect(resolveTab('inspect', 'strata').tab).toBe('strata')
+    expect(resolveTab('inspect', 'performance')).toEqual({ tab: 'diagnostics', section: 'performance' })
     expect(resolveTab('nope', null).tab).toBe('overview')
     expect(resolveTab(null, null).tab).toBe('overview')
   })
 
-  it('tabs read Overview, Fields, Config, Stores, Inspect', () => {
+  it('tabs read Overview, Fields, Config, Stores, Strata, Diagnostics', () => {
     renderAt('/admin/datasets/alpha', [dataset({})])
-    expect(screen.getAllByRole('tab').map((t) => t.textContent)).toEqual(['Overview', 'Fields', 'Config', 'Stores', 'Inspect'])
+    expect(screen.getAllByRole('tab').map((t) => t.textContent)).toEqual(['Overview', 'Fields', 'Config', 'Stores', 'Strata', 'Diagnostics'])
   })
 
   it('access controls live on Config, not Overview', () => {
@@ -300,9 +305,9 @@ describe('AdminDataset', () => {
     expect(screen.getByText('Default view')).toBeTruthy()
   })
 
-  it('old performance link opens Inspect on Performance', () => {
+  it('old performance link opens Diagnostics on Performance', () => {
     renderAt('/admin/datasets/alpha?tab=performance', [dataset({ metadata: metadata() })])
-    expect(screen.getByRole('tab', { name: 'Inspect', selected: true })).toBeTruthy()
+    expect(screen.getByRole('tab', { name: 'Diagnostics', selected: true })).toBeTruthy()
     expect(screen.getByText(/Sessions recorded in this browser/)).toBeTruthy()
   })
 

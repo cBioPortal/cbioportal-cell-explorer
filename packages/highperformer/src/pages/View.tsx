@@ -662,7 +662,7 @@ function ProfileBarWrapper({ onHide }: { onHide: () => void }) {
   const datasetSlug = useAppStore((s) => s.datasetSlug)
   // Saved sessions live on /profile when that page is built in; otherwise on
   // the dataset's admin Performance tab.
-  const savedAt = ENABLE_PROFILER || !datasetSlug ? '/profile' : `/admin/datasets/${encodeURIComponent(datasetSlug)}?tab=inspect&section=performance`
+  const savedAt = ENABLE_PROFILER || !datasetSlug ? '/profile' : `/admin/datasets/${encodeURIComponent(datasetSlug)}?tab=diagnostics&section=performance`
 
   return (
     <ProfileBar

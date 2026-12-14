@@ -15,7 +15,8 @@ import { DescriptionEditor, NameEditor } from './tabs/ConfigControls'
 import OverviewTab from './tabs/OverviewTab'
 import StoresTab from './tabs/StoresTab'
 import FieldsTab from './tabs/FieldsTab'
-import InspectTab, { INSPECT_SECTIONS, type InspectSection } from './tabs/InspectTab'
+import StrataTab from './tabs/StrataTab'
+import DiagnosticsTab, { DIAGNOSTIC_SECTIONS, type DiagnosticSection } from './tabs/DiagnosticsTab'
 import ConfigTab from './tabs/ConfigTab'
 import { readiness } from './readiness'
 import type { AdminDataset as Dataset } from './types'
@@ -23,17 +24,19 @@ import { useAdminContext } from './useAdminData'
 
 const { Text, Title } = Typography
 
-const TAB_KEYS = ['overview', 'fields', 'config', 'stores', 'inspect']
+const TAB_KEYS = ['overview', 'fields', 'config', 'stores', 'strata', 'diagnostics']
 // Links from before Info merged into Overview and before Tags became Fields.
 const OLD_TABS: Record<string, string> = { info: 'overview', tags: 'fields' }
-const isSection = (s: string | null): s is InspectSection => INSPECT_SECTIONS.includes(s as InspectSection)
+const isSection = (s: string | null): s is DiagnosticSection => DIAGNOSTIC_SECTIONS.includes(s as DiagnosticSection)
 
-/** The tab and Inspect section a `?tab=`/`?section=` pair opens; old Strata, Storage and Performance links open Inspect. */
-export function resolveTab(tab: string | null, section: string | null): { tab: string; section: InspectSection } {
+/** The tab and Diagnostics section a `?tab=`/`?section=` pair opens; old Storage and Performance tabs open Diagnostics. */
+export function resolveTab(tab: string | null, section: string | null): { tab: string; section: DiagnosticSection } {
   const requested = tab ?? 'overview'
-  if (isSection(requested)) return { tab: 'inspect', section: requested }
+  if (isSection(requested)) return { tab: 'diagnostics', section: requested }
+  // Inspect (Strata, Storage and Performance in one tab) never shipped; its links still land.
+  if (requested === 'inspect') return isSection(section) ? { tab: 'diagnostics', section } : { tab: 'strata', section: 'storage' }
   const mapped = OLD_TABS[requested] ?? requested
-  return { tab: TAB_KEYS.includes(mapped) ? mapped : 'overview', section: isSection(section) ? section : 'strata' }
+  return { tab: TAB_KEYS.includes(mapped) ? mapped : 'overview', section: isSection(section) ? section : 'storage' }
 }
 
 const SEP = <Text type="secondary">·</Text>
@@ -255,18 +258,18 @@ export default function AdminDataset() {
   }
 
   const { tab: active, section } = resolveTab(params.get('tab'), params.get('section'))
-  const openTab = (tab: string, next?: InspectSection) =>
+  const openTab = (tab: string, next?: DiagnosticSection) =>
     setParams(
       (prev) => {
         const p = new URLSearchParams(prev)
         p.set('tab', tab)
-        if (tab === 'inspect' && next) p.set('section', next)
+        if (tab === 'diagnostics' && next) p.set('section', next)
         else p.delete('section')
         return p
       },
       { replace: true },
     )
-  const setSection = (next: InspectSection) => openTab('inspect', next)
+  const setSection = (next: DiagnosticSection) => openTab('diagnostics', next)
 
   // `?store=<id>`; absent or unknown means the active store.
   const wanted = params.get('store')
@@ -323,9 +326,19 @@ export default function AdminDataset() {
       ) : null,
     },
     {
-      key: 'inspect',
-      label: 'Inspect',
-      children: <InspectTab dataset={dataset} datasource={datasource} store={selected} section={section} onSection={setSection} />,
+      key: 'strata',
+      label: 'Strata',
+      children: datasource ? (
+        // Opens the store afresh when the selection changes.
+        <StrataTab key={`${selected.datasource_id}/${selected.path}`} dataset={dataset} datasource={datasource} store={selected} />
+      ) : (
+        <p>Datasource not found</p>
+      ),
+    },
+    {
+      key: 'diagnostics',
+      label: 'Diagnostics',
+      children: <DiagnosticsTab dataset={dataset} datasource={datasource} store={selected} section={section} onSection={setSection} />,
     },
   ]
 
@@ -357,7 +370,7 @@ export default function AdminDataset() {
             (prev) => {
               const next = new URLSearchParams(prev)
               next.set('tab', key)
-              if (key !== 'inspect') next.delete('section')
+              if (key !== 'diagnostics') next.delete('section')
               return next
             },
             { replace: true },
