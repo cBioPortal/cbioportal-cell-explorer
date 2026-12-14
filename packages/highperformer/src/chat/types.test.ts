@@ -62,4 +62,14 @@ describe('chatErrorMessage', () => {
     expect(chatErrorMessage(new HttpError(500, 'boom'))).toBe('HTTP 500: boom')
     expect(chatErrorMessage(new Error('offline'))).toBe('offline')
   })
+
+  it('ends with the request ref when the server sent one', () => {
+    expect(chatErrorMessage(new HttpError(500, 'boom', 'r-abc123def456'))).toBe('HTTP 500: boom (ref r-abc123def456)')
+    expect(chatErrorMessage(new HttpError(429, JSON.stringify({ detail: 'plain words' }), 'r-abc123def456'))).toBe(
+      'plain words (ref r-abc123def456)',
+    )
+    expect(chatErrorMessage(new HttpError(413, JSON.stringify({ detail: 'plain words' }), 'r-abc123def456'))).toBe(
+      'plain words (ref r-abc123def456)',
+    )
+  })
 })

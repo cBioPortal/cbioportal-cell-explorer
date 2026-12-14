@@ -4,15 +4,17 @@ import type { AdminFilter } from './types'
 type NewFilter = { key: string; label: string; canonical: string; suggested: string[] }
 type FilterPatch = { label?: string; canonical?: string; suggested?: string[]; enabled?: boolean }
 
-function fail(error: unknown, status: number | undefined): never {
+function fail(error: unknown, response: Response | undefined): never {
+  const ref = response?.headers?.get('x-request-id')
   const detail = (error as { detail?: unknown } | undefined)?.detail
-  throw new Error(typeof detail === 'string' ? detail : `Save failed (${status ?? 'network'})`)
+  const message = typeof detail === 'string' ? detail : `Save failed (${response?.status ?? 'network'})`
+  throw new Error(ref ? `${message} (ref ${ref})` : message)
 }
 
 /** Create a filter; resolves with the new filter. */
 export async function addFilter(body: NewFilter): Promise<AdminFilter> {
   const { data, error, response } = await api.POST('/api/admin/filters', { body })
-  if (!response?.ok || !data) fail(error, response?.status)
+  if (!response?.ok || !data) fail(error, response)
   return data
 }
 
@@ -22,13 +24,13 @@ export async function updateFilter(key: string, body: FilterPatch): Promise<Admi
     params: { path: { key } },
     body,
   })
-  if (!response?.ok || !data) fail(error, response?.status)
+  if (!response?.ok || !data) fail(error, response)
   return data
 }
 
 /** Set the filter order; resolves with the reordered filters. */
 export async function reorderFilters(keys: string[]): Promise<AdminFilter[]> {
   const { data, error, response } = await api.PUT('/api/admin/filters/order', { body: { keys } })
-  if (!response?.ok || !data) fail(error, response?.status)
+  if (!response?.ok || !data) fail(error, response)
   return data.filters
 }

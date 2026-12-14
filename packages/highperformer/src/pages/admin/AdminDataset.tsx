@@ -91,7 +91,8 @@ function Header({ dataset, collection }: { dataset: Dataset; collection: string 
           <>
             {SEP}
             <Space size={4}>
-              <Strata d={dataset} />
+              {/* The list's strata indicator reads "none" when there are none; the text below already says so. */}
+              {strataState(md) !== 'none' && <Strata d={dataset} />}
               <StrataText d={dataset} />
             </Space>
           </>
@@ -154,12 +155,12 @@ export default function AdminDataset() {
 
   return (
     <div>
-      <Header key={dataset.slug} dataset={dataset} collection={collection} />
+      <Header key={`header-${dataset.slug}`} dataset={dataset} collection={collection} />
       {harvest.kind === 'error' && (
         <Alert type="error" showIcon title="Harvest failed" description={harvest.error} style={{ margin: '12px 0' }} />
       )}
       <Tabs
-        key={dataset.slug}
+        key={`tabs-${dataset.slug}`}
         activeKey={active}
         onChange={(key) => setParams({ tab: key }, { replace: true })}
         items={items}

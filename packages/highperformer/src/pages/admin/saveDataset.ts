@@ -11,8 +11,24 @@ export async function updateDataset(slug: string, patch: DatasetPatch): Promise<
     body: patch,
   })
   if (!response?.ok || !data) {
+    const ref = response?.headers?.get('x-request-id')
     const detail = (error as { detail?: unknown } | undefined)?.detail
-    throw new Error(typeof detail === 'string' ? detail : `Save failed (${response?.status ?? 'network'})`)
+    const message = typeof detail === 'string' ? detail : `Save failed (${response?.status ?? 'network'})`
+    throw new Error(ref ? `${message} (ref ${ref})` : message)
+  }
+  return data
+}
+
+/** Re-read a dataset's metadata from its store; resolves with the updated dataset or throws the server's message. */
+export async function refreshMetadata(slug: string): Promise<AdminDataset> {
+  const { data, error, response } = await api.POST('/api/admin/datasets/{slug}/metadata/refresh', {
+    params: { path: { slug } },
+  })
+  if (!response?.ok || !data) {
+    const ref = response?.headers?.get('x-request-id')
+    const detail = (error as { detail?: unknown } | undefined)?.detail
+    const message = typeof detail === 'string' ? detail : `Refresh failed (${response?.status ?? 'network'})`
+    throw new Error(ref ? `${message} (ref ${ref})` : message)
   }
   return data
 }

@@ -7,6 +7,7 @@ import AdminTags from './AdminTags'
 import AdminUsers from './AdminUsers'
 import AdminUser from './AdminUser'
 import AdminRoles from './AdminRoles'
+import AdminLogs from './AdminLogs'
 import AdminSettings from './AdminSettings'
 
 export default function AdminRoutes() {
@@ -20,6 +21,7 @@ export default function AdminRoutes() {
         <Route path="users" element={<AdminUsers />} />
         <Route path="users/:id" element={<AdminUser />} />
         <Route path="roles" element={<AdminRoles />} />
+        <Route path="logs" element={<AdminLogs />} />
         <Route path="settings" element={<AdminSettings />} />
       </Route>
     </Routes>

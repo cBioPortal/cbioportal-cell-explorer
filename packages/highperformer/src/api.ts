@@ -39,7 +39,7 @@ export const chat = {
       credentials: "include",
       signal,
     });
-    if (!res.ok) throw new HttpError(res.status, await res.text());
+    if (!res.ok) throw new HttpError(res.status, await res.text(), res.headers.get('x-request-id') ?? undefined);
     return (await res.json()) as ContextResponse;
   },
 
@@ -57,7 +57,7 @@ export const chat = {
       body: JSON.stringify({ messages, view_state: viewState, thread_id: threadId }),
       signal,
     });
-    if (!res.ok) throw new HttpError(res.status, await res.text());
+    if (!res.ok) throw new HttpError(res.status, await res.text(), res.headers.get('x-request-id') ?? undefined);
     if (!res.body) throw new Error("empty response body");
     yield* parseNdjson<ChatEvent>(res.body);
   },
@@ -67,7 +67,7 @@ export const chat = {
       credentials: "include",
       signal,
     });
-    if (!res.ok) throw new HttpError(res.status, await res.text());
+    if (!res.ok) throw new HttpError(res.status, await res.text(), res.headers.get('x-request-id') ?? undefined);
     return (await res.json()) as ThreadListResponse;
   },
 
@@ -80,7 +80,7 @@ export const chat = {
       `/api/chat/${encodeURIComponent(slug)}/threads/${encodeURIComponent(threadId)}`,
       { credentials: "include", signal },
     );
-    if (!res.ok) throw new HttpError(res.status, await res.text());
+    if (!res.ok) throw new HttpError(res.status, await res.text(), res.headers.get('x-request-id') ?? undefined);
     return (await res.json()) as ThreadDetailResponse;
   },
 
@@ -93,7 +93,7 @@ export const chat = {
       `/api/chat/${encodeURIComponent(slug)}/threads/${encodeURIComponent(threadId)}`,
       { method: "DELETE", credentials: "include", signal },
     );
-    if (!res.ok) throw new HttpError(res.status, await res.text());
+    if (!res.ok) throw new HttpError(res.status, await res.text(), res.headers.get('x-request-id') ?? undefined);
   },
 
   async putFeedback(
@@ -112,7 +112,7 @@ export const chat = {
         signal,
       },
     );
-    if (!res.ok) throw new HttpError(res.status, await res.text());
+    if (!res.ok) throw new HttpError(res.status, await res.text(), res.headers.get('x-request-id') ?? undefined);
     return (await res.json()) as MessageFeedback;
   },
 
@@ -125,6 +125,6 @@ export const chat = {
       `/api/chat/${encodeURIComponent(slug)}/messages/${encodeURIComponent(messageId)}/feedback`,
       { method: "DELETE", credentials: "include", signal },
     );
-    if (!res.ok) throw new HttpError(res.status, await res.text());
+    if (!res.ok) throw new HttpError(res.status, await res.text(), res.headers.get('x-request-id') ?? undefined);
   },
 };
