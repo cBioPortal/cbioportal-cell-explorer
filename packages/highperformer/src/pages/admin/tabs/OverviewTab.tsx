@@ -3,7 +3,6 @@ import { Card, Col, Descriptions, Row, Typography } from 'antd'
 import { Link } from 'react-router-dom'
 import { formatServerTime } from '../adminFormat'
 import { useExpressionDataRows } from '../ExpressionDataRows'
-import RefreshMetadataButton from '../RefreshMetadataButton'
 import ReadinessStrip from '../ReadinessStrip'
 import type { ReadinessItem } from '../readiness'
 import type { InspectSection } from './InspectTab'
@@ -34,14 +33,12 @@ interface Props {
   store: AdminStore
   /** Called with the updated store after an expression-data change. */
   onStoreChanged?: (store: AdminStore) => void
-  /** Called after a metadata refresh, so the page reloads its stores. */
-  onRefreshed?: () => void
   /** What is done and what is left, shown above the cards. */
   readiness?: ReadinessItem[]
   onOpen?: (tab: string, section?: InspectSection) => void
 }
 
-export default function OverviewTab({ dataset, datasource, store, onStoreChanged, onRefreshed, readiness, onOpen }: Props) {
+export default function OverviewTab({ dataset, datasource, store, onStoreChanged, readiness, onOpen }: Props) {
   const md = store.metadata
   const format = [md?.zarr_version != null ? `zarr v${md.zarr_version}` : null, md?.x_dtype, md?.x_encoding]
     .filter(Boolean)
@@ -97,7 +94,7 @@ export default function OverviewTab({ dataset, datasource, store, onStoreChanged
         <Section title="Contents" items={contents} extra={expression.editButton} labelWidth={170} />
       </Col>
       <Col xs={24} lg={12}>
-        <Section title="Harvest" items={harvest} extra={store.is_active ? <RefreshMetadataButton dataset={dataset} onRefreshed={onRefreshed} /> : undefined} />
+        <Section title="Harvest" items={harvest} />
       </Col>
     </Row>
     </>

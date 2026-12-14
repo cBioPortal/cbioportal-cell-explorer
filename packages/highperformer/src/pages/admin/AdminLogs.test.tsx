@@ -66,6 +66,15 @@ async function pick(label: string, option: string) {
 }
 
 describe('AdminLogs', () => {
+  it('a ?dataset= link filters the loaded pages and the live stream by that dataset', async () => {
+    render(<MemoryRouter initialEntries={['/admin/logs?dataset=abc']}><AdminLogs /></MemoryRouter>)
+    await waitFor(() => expect(recentLogs).toHaveBeenCalled())
+    expect(vi.mocked(recentLogs).mock.calls[0][0]).toMatchObject({ ds: 'abc' })
+    await waitFor(() => expect(openLogStream).toHaveBeenCalled())
+    expect(vi.mocked(openLogStream).mock.calls[0][0]).toMatchObject({ ds: 'abc' })
+    expect((screen.getByPlaceholderText('Dataset') as HTMLInputElement).value).toBe('abc')
+  })
+
   it('renders records newest first with access and app formats', async () => {
     renderPage()
     expect(await screen.findByText('GET /api/datasets/{slug} 200 12 ms')).toBeTruthy()

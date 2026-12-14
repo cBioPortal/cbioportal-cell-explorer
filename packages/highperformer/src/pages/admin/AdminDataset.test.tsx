@@ -5,9 +5,9 @@ import AdminDataset, { resolveTab } from './AdminDataset'
 import { AdminDataContext, type AdminData } from './useAdminData'
 import type { AdminDataset as DatasetT } from './types'
 import { refreshMetadata } from './saveDataset'
-import { activateStore, listStores, preflightStore, type AdminStore } from './storesApi'
+import { activateStore, listStores, preflightStore, refreshStore, type AdminStore } from './storesApi'
 
-vi.mock('./storesApi', () => ({ listStores: vi.fn(), preflightStore: vi.fn(), activateStore: vi.fn() }))
+vi.mock('./storesApi', () => ({ listStores: vi.fn(), preflightStore: vi.fn(), activateStore: vi.fn(), refreshStore: vi.fn() }))
 vi.mock('./saveDataset', async (orig) => ({ ...(await orig<object>()), refreshMetadata: vi.fn() }))
 
 beforeAll(() => {
@@ -176,7 +176,7 @@ describe('AdminDataset', () => {
     spy.mockRestore()
   })
 
-  it('refreshes metadata from the Harvest card and shows the result', async () => {
+  it('refreshes metadata from the header and shows the result', async () => {
     const fresh = dataset({ metadata: metadata({ fetched_at: '2026-12-13T00:00:00' }) })
     vi.mocked(refreshMetadata).mockResolvedValueOnce(fresh)
     const replace = vi.fn()
@@ -203,9 +203,29 @@ describe('AdminDataset', () => {
     expect(replace).not.toHaveBeenCalled()
   })
 
-  it('offers a metadata refresh where the Strata tab says strata are unknown', () => {
+  it('has one Refresh metadata button, in the header, on Overview and on Inspect → Strata', () => {
+    renderAt('/admin/datasets/alpha', [dataset({ metadata: metadata() })])
+    expect(screen.getAllByRole('button', { name: /Refresh metadata/ })).toHaveLength(1)
+    expect(within(screen.getByTestId('dataset-header')).getByRole('button', { name: /Refresh metadata/ })).toBeTruthy()
+    cleanup()
     renderAt('/admin/datasets/alpha?tab=strata', [dataset({ metadata: metadata({ strata: null }) })])
-    expect(screen.getByRole('button', { name: /Refresh metadata/ })).toBeTruthy()
+    expect(screen.getAllByRole('button', { name: /Refresh metadata/ })).toHaveLength(1)
+  })
+
+  it('header Refresh on an inactive store refreshes that store, not the active one', async () => {
+    vi.mocked(listStores).mockResolvedValue({ data: [activeStore, newStore] })
+    vi.mocked(refreshStore).mockResolvedValue({ data: newStore })
+    vi.mocked(refreshMetadata).mockReset()
+    renderAt('/admin/datasets/alpha?store=b', [dataset({ metadata: metadata() })])
+    await screen.findByRole('button', { name: 'Activate' })
+    fireEvent.click(screen.getByRole('button', { name: /Refresh metadata/ }))
+    await waitFor(() => expect(refreshStore).toHaveBeenCalledWith('alpha', 'b'))
+    expect(refreshMetadata).not.toHaveBeenCalled()
+  })
+
+  it('the failed-harvest banner links to this dataset\'s logs', () => {
+    renderAt('/admin/datasets/alpha', [dataset({ metadata: metadata({ status: 'error', error: 'boom' }) })])
+    expect(within(screen.getByRole('alert')).getByRole('link', { name: 'See logs' }).getAttribute('href')).toBe('/admin/logs?dataset=alpha')
   })
 
   it('shows storage with the full URL', () => {

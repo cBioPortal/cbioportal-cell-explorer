@@ -7,6 +7,7 @@ import BackLink from './BackLink'
 import { collectionName, harvestState, relativeTime, strataState } from './adminFormat'
 import { displayName } from './datasetGroups'
 import StoreSelector from './StoreSelector'
+import StoreRefreshButton from './StoreRefreshButton'
 import { activateStore, listStores, preflightStore, type AdminStore, type Preflight } from './storesApi'
 import { Features, Harvest, PrivateIcon, Strata, plural, rolesText } from './statusIcons'
 import { DescriptionEditor, NameEditor } from './tabs/ConfigControls'
@@ -128,12 +129,15 @@ function Header({
   shown,
   collection,
   storeBar,
+  actions,
 }: {
   dataset: Dataset
   /** The dataset as the selected store describes it: counts, harvest and strata. */
   shown: Dataset
   collection: string | null
   storeBar?: ReactNode
+  /** Buttons beside the viewer link, e.g. the store refresh. */
+  actions?: ReactNode
 }) {
   const md = shown.metadata
   const harvested = harvestState(md).kind === 'ok'
@@ -151,9 +155,12 @@ function Header({
             )}
           </Title>
         </NameEditor>
-        <Link to={`/view?dataset=${encodeURIComponent(dataset.slug)}`}>
-          <span>Open in viewer</span> <ExportOutlined />
-        </Link>
+        <Space size={12}>
+          {actions}
+          <Link to={`/view?dataset=${encodeURIComponent(dataset.slug)}`}>
+            <span>Open in viewer</span> <ExportOutlined />
+          </Link>
+        </Space>
       </div>
       <Space size={8} wrap style={{ marginTop: 4, display: 'flex' }}>
         {collection ? (
@@ -307,7 +314,7 @@ export default function AdminDataset() {
   )
 
   const items = [
-    { key: 'overview', label: 'Overview', children: <OverviewTab dataset={dataset} datasource={datasource} store={selected} onStoreChanged={storeChanged} onRefreshed={() => void loadStores()} readiness={readiness(shown, selected, fields)} onOpen={openTab} /> },
+    { key: 'overview', label: 'Overview', children: <OverviewTab dataset={dataset} datasource={datasource} store={selected} onStoreChanged={storeChanged} readiness={readiness(shown, selected, fields)} onOpen={openTab} /> },
     { key: 'fields', label: 'Fields', children: <FieldsTab dataset={dataset} /> },
     { key: 'visitors', label: 'Visitors', children: <VisitorsTab dataset={dataset} /> },
     {
@@ -328,9 +335,23 @@ export default function AdminDataset() {
 
   return (
     <div>
-      <Header key={`header-${dataset.slug}`} dataset={dataset} shown={shown} collection={collection} storeBar={storeBar} />
+      <Header
+        key={`header-${dataset.slug}`}
+        dataset={dataset}
+        shown={shown}
+        collection={collection}
+        storeBar={storeBar}
+        actions={<StoreRefreshButton dataset={dataset} store={selected} onRefreshed={() => void loadStores()} />}
+      />
       {harvest.kind === 'error' && (
-        <Alert type="error" showIcon title="Harvest failed" description={harvest.error} style={{ margin: '12px 0' }} />
+        <Alert
+          type="error"
+          showIcon
+          title="Harvest failed"
+          description={harvest.error}
+          action={<Link to={`/admin/logs?dataset=${encodeURIComponent(dataset.slug)}`}>See logs</Link>}
+          style={{ margin: '12px 0' }}
+        />
       )}
       <Tabs
         key={`tabs-${dataset.slug}`}
