@@ -1,7 +1,7 @@
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeAll, describe, expect, it } from 'vitest'
-import AdminTags from './AdminTags'
+import AdminFields from './AdminFields'
 import { AdminDataContext, type AdminData } from './useAdminData'
 import type { AdminDataset, FacetDefinition, ObsColumn } from './types'
 
@@ -53,7 +53,7 @@ const datasets = [
   dataset('never', 'Never', null, null),
 ]
 
-function renderPage(url = '/admin/tags') {
+function renderPage(url = '/admin/fields?tab=mapping') {
   const value = {
     status: 'ready',
     datasets,
@@ -69,7 +69,7 @@ function renderPage(url = '/admin/tags') {
   render(
     <MemoryRouter initialEntries={[url]}>
       <AdminDataContext.Provider value={value}>
-        <AdminTags />
+        <AdminFields />
       </AdminDataContext.Provider>
     </MemoryRouter>,
   )
@@ -77,7 +77,19 @@ function renderPage(url = '/admin/tags') {
 
 const rowOf = (text: string) => screen.getByText(text).closest('tr')!
 
-describe('AdminTags mapping', () => {
+describe('AdminFields tabs', () => {
+  afterEach(cleanup)
+
+  it('opens on Filters, with the main filter list, ahead of Mapping and Columns', () => {
+    renderPage('/admin/fields')
+    expect(screen.getByRole('heading', { name: 'Fields' })).toBeTruthy()
+    expect(screen.getAllByRole('tab').map((t) => t.textContent)).toEqual(['Filters', 'Mapping', 'Columns'])
+    expect(screen.getByRole('tab', { name: 'Filters', selected: true })).toBeTruthy()
+    expect(screen.getByText('Main filters')).toBeTruthy()
+  })
+})
+
+describe('AdminFields mapping', () => {
   it('has no column for a filter that is turned off', () => {
     renderPage()
     expect(screen.queryByRole('columnheader', { name: /^Assay/ })).toBeNull()
@@ -134,7 +146,7 @@ describe('AdminTags mapping', () => {
     fireEvent.click(within(rowOf('Alpha')).getByText('author_cell_type'))
     expect(await screen.findByLabelText('Cell type column')).toBeTruthy()
     expect(screen.getByText('AE1')).toBeTruthy()
-    expect(screen.getByRole('link', { name: 'Open dataset →' }).getAttribute('href')).toBe('/admin/datasets/alpha?tab=tags')
+    expect(screen.getByRole('link', { name: 'Open dataset →' }).getAttribute('href')).toBe('/admin/datasets/alpha?tab=fields')
   })
 
   it('narrows to datasets that need attention', () => {
@@ -153,15 +165,15 @@ describe('AdminTags mapping', () => {
     expect(screen.queryByText('Alpha')).toBeNull()
   })
 
-  it('links datasets to their tags tab', () => {
+  it('links datasets to their fields tab', () => {
     renderPage()
-    expect(screen.getByText('Alpha').closest('a')!.getAttribute('href')).toBe('/admin/datasets/alpha?tab=tags')
+    expect(screen.getByText('Alpha').closest('a')!.getAttribute('href')).toBe('/admin/datasets/alpha?tab=fields')
   })
 })
 
-describe('AdminTags columns', () => {
+describe('AdminFields columns', () => {
   it('lists suggested columns with the filter they could feed', () => {
-    renderPage('/admin/tags?tab=columns')
+    renderPage('/admin/fields?tab=columns')
     expect(screen.getByText('Suggested columns')).toBeTruthy()
     expect(screen.queryByText(/case or separators/)).toBeNull()
     const row = rowOf('author_cell_type')
@@ -170,7 +182,7 @@ describe('AdminTags columns', () => {
   })
 
   it('lists unused categorical columns, numeric ones on request', () => {
-    renderPage('/admin/tags?tab=columns')
+    renderPage('/admin/fields?tab=columns')
     expect(screen.getByText('leiden')).toBeTruthy()
     expect(screen.queryByText('total_counts')).toBeNull()
     fireEvent.click(screen.getByLabelText('Categorical only'))
@@ -178,8 +190,8 @@ describe('AdminTags columns', () => {
   })
 
   it('expands an unused column to dataset links', () => {
-    renderPage('/admin/tags?tab=columns')
+    renderPage('/admin/fields?tab=columns')
     fireEvent.click(screen.getByText('leiden'))
-    expect(screen.getByRole('link', { name: 'Alpha' }).getAttribute('href')).toBe('/admin/datasets/alpha?tab=tags')
+    expect(screen.getByRole('link', { name: 'Alpha' }).getAttribute('href')).toBe('/admin/datasets/alpha?tab=fields')
   })
 })

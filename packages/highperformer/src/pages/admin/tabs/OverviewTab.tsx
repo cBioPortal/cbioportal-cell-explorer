@@ -84,7 +84,7 @@ export default function OverviewTab({ dataset, datasource, store }: Props) {
     {
       key: 'obs',
       label: 'Cell metadata',
-      children: md ? `${md.obs_columns.length} columns (see Tags)` : DASH,
+      children: md ? `${md.obs_columns.length} columns (see Fields)` : DASH,
     },
   ]
 

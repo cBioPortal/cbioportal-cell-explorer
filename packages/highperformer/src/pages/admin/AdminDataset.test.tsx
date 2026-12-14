@@ -240,6 +240,11 @@ describe('AdminDataset', () => {
     expect(screen.getByRole('tab', { name: 'Overview', selected: true })).toBeTruthy()
   })
 
+  it('opens the Fields tab for old tags tab links', () => {
+    renderAt('/admin/datasets/alpha?tab=tags', [dataset({})])
+    expect(screen.getByRole('tab', { name: 'Fields', selected: true })).toBeTruthy()
+  })
+
   it('shows default view JSON when set', () => {
     renderAt('/admin/datasets/alpha', [dataset({ default_view: { embedding: 'X_umap', pointSize: 3 } })])
     expect(screen.getByText(/"embedding": "X_umap"/)).toBeTruthy()
@@ -329,7 +334,7 @@ describe('AdminDataset', () => {
       twoStores()
       renderAt('/admin/datasets/alpha?store=b', [dataset({ metadata: metadata() })])
       await screen.findByText('Preview')
-      fireEvent.click(screen.getByRole('tab', { name: 'Tags' }))
+      fireEvent.click(screen.getByRole('tab', { name: 'Fields' }))
       expect(await screen.findByText('v2 (inactive)')).toBeTruthy()
     })
   })

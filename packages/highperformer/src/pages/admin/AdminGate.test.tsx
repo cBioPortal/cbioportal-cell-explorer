@@ -50,7 +50,7 @@ describe('AdminGate', () => {
     renderAdmin()
     expect(screen.getByText('Admin')).toBeTruthy()
     expect(screen.getByRole('link', { name: /Datasets/ }).getAttribute('href')).toBe('/admin')
-    expect(screen.getByRole('link', { name: /Tags/ }).getAttribute('href')).toBe('/admin/tags')
+    expect(screen.getByRole('link', { name: /Fields/ }).getAttribute('href')).toBe('/admin/fields')
     expect(screen.getByRole('link', { name: /Back to Cell Explorer/ }).getAttribute('href')).toBe('/')
   })
 
