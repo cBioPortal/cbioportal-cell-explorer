@@ -89,8 +89,8 @@ export default function FiltersSettings() {
       body: (
         <>
           <p>
-            {f.label} disappears from the homepage and Fields pages. Datasets keep their mappings; turning it back on
-            restores them.
+            {f.label} disappears from the homepage and the Mapping grid. Datasets keep their columns and constants;
+            turning it back on restores them.
           </p>
           {n > 0 && <p>{plural(n, 'dataset')} would have no main filter and move to Unannotated on the homepage.</p>}
         </>
