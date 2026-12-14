@@ -271,7 +271,7 @@ export interface paths {
         put?: never;
         /**
          * Refresh All Dataset Metadata
-         * @description Re-harvest metadata for every dataset, or only the stale ones.
+         * @description Re-harvest the active store of every dataset, or only the stale ones.
          *
          *     Sequential by design: catalogs hold dozens of datasets, and serial
          *     execution keeps the report ordered and datasource load predictable. This is
@@ -295,7 +295,7 @@ export interface paths {
         put?: never;
         /**
          * Refresh Dataset Metadata
-         * @description Re-harvest metadata for one dataset.
+         * @description Re-harvest the active store of one dataset.
          */
         post: operations["refresh_dataset_metadata_api_admin_datasets__slug__metadata_refresh_post"];
         delete?: never;
@@ -704,6 +704,92 @@ export interface paths {
         put?: never;
         post?: never;
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/datasets/{slug}/stores": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Stores */
+        get: operations["list_stores_api_admin_datasets__slug__stores_get"];
+        put?: never;
+        /** Create Store */
+        post: operations["create_store_api_admin_datasets__slug__stores_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/datasets/{slug}/stores/{store_id}/refresh": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Refresh Store */
+        post: operations["refresh_store_api_admin_datasets__slug__stores__store_id__refresh_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/datasets/{slug}/stores/{store_id}/preflight": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Preflight Store */
+        get: operations["preflight_store_api_admin_datasets__slug__stores__store_id__preflight_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/datasets/{slug}/stores/{store_id}/activate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Activate */
+        post: operations["activate_api_admin_datasets__slug__stores__store_id__activate_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/datasets/{slug}/stores/{store_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete Store */
+        delete: operations["delete_store_api_admin_datasets__slug__stores__store_id__delete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -1813,6 +1899,13 @@ export interface components {
             /** Facet */
             facet?: string | null;
         };
+        /** PreflightResponse */
+        PreflightResponse: {
+            /** Explorable Problems */
+            explorable_problems: string[];
+            /** Warnings */
+            warnings: string[];
+        };
         /** RefreshResult */
         RefreshResult: {
             /** Slug */
@@ -1879,6 +1972,44 @@ export interface components {
         RolesResponse: {
             /** Roles */
             roles: string[];
+        };
+        /** StoreCreate */
+        StoreCreate: {
+            /**
+             * Datasource Id
+             * Format: uuid
+             */
+            datasource_id: string;
+            /** Path */
+            path: string;
+            /** Label */
+            label?: string | null;
+        };
+        /** StoreListResponse */
+        StoreListResponse: {
+            /** Stores */
+            stores: components["schemas"]["StoreResponse"][];
+        };
+        /** StoreResponse */
+        StoreResponse: {
+            /** Id */
+            id: string;
+            /** Datasource Id */
+            datasource_id: string;
+            /** Path */
+            path: string;
+            /** Label */
+            label: string | null;
+            /** Is Active */
+            is_active: boolean;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            metadata: components["schemas"]["DatasetMetadataAdminResponse"] | null;
+            /** Explorable Problems */
+            explorable_problems: string[];
         };
         /** StrataSummary */
         StrataSummary: {
@@ -3464,6 +3595,198 @@ export interface operations {
             };
         };
     };
+    list_stores_api_admin_datasets__slug__stores_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StoreListResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_store_api_admin_datasets__slug__stores_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StoreCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StoreResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    refresh_store_api_admin_datasets__slug__stores__store_id__refresh_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: string;
+                store_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StoreResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    preflight_store_api_admin_datasets__slug__stores__store_id__preflight_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: string;
+                store_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PreflightResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    activate_api_admin_datasets__slug__stores__store_id__activate_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: string;
+                store_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DatasetAdminResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_store_api_admin_datasets__slug__stores__store_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: string;
+                store_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     health_api_health_get: {
         parameters: {
             query?: never;
@@ -3526,7 +3849,9 @@ export interface operations {
     };
     get_dataset_api_datasets__slug__get: {
         parameters: {
-            query?: never;
+            query?: {
+                store?: string | null;
+            };
             header?: never;
             path: {
                 slug: string;
@@ -3575,7 +3900,9 @@ export interface operations {
     };
     access_dataset_api_datasets__slug__access_post: {
         parameters: {
-            query?: never;
+            query?: {
+                store?: string | null;
+            };
             header?: never;
             path: {
                 slug: string;
