@@ -1,4 +1,5 @@
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { AccessEditor, AddendumEditor, ConfigSwitch, DefaultViewEditor, DescriptionEditor, NameEditor } from './tabs/ConfigControls'
 import { AdminDataContext, type AdminData } from './useAdminData'
@@ -46,7 +47,11 @@ function renderWith(node: React.ReactNode, saving: Set<string> = new Set()) {
     status: 'ready', datasets: [], collections: [], datasources: [], fields: [], filters: [],
     reload: async () => {}, replaceDataset, saving, setSaving: () => {},
   } as unknown as AdminData
-  const wrap = (n: React.ReactNode) => <AdminDataContext.Provider value={value}>{n}</AdminDataContext.Provider>
+  const wrap = (n: React.ReactNode) => (
+    <MemoryRouter>
+      <AdminDataContext.Provider value={value}>{n}</AdminDataContext.Provider>
+    </MemoryRouter>
+  )
   const result = render(wrap(node))
   return { replaceDataset, rerender: (n: React.ReactNode) => result.rerender(wrap(n)) }
 }
@@ -260,7 +265,7 @@ describe('AccessEditor', () => {
     renderWith(<AccessEditor dataset={priv(['reader'])} />)
     expect(screen.getByRole('switch', { name: 'Public' }).getAttribute('aria-checked')).toBe('false')
     const select = await screen.findByRole('combobox', { name: 'Allowed roles' })
-    expect(screen.getByText('reader')).toBeTruthy()
+    expect(within(select.closest('.ant-select') as HTMLElement).getByText('reader')).toBeTruthy()
     fireEvent.mouseDown(select)
     await waitFor(() => expect(document.querySelector('.ant-select-item-option[title="editor"]')).toBeTruthy())
   })
@@ -316,10 +321,6 @@ describe('AccessEditor', () => {
     expect(screen.getByText('Only admins can open this dataset.')).toBeTruthy()
   })
 
-  it('says any one of the roles is enough', async () => {
-    renderWith(<AccessEditor dataset={priv(['reader'])} />)
-    expect(await screen.findByText('Anyone with one of these roles can open this dataset.')).toBeTruthy()
-  })
 
   it('saves an empty role list', async () => {
     renderWith(<AccessEditor dataset={priv(['reader'])} />)
@@ -333,12 +334,12 @@ describe('AccessEditor', () => {
     const { rerender } = renderWith(<AccessEditor dataset={priv(['reader'])} />)
     await screen.findByRole('combobox', { name: 'Allowed roles' })
     fireEvent.click(document.querySelector('.ant-select-selection-item-remove')!)
-    expect(screen.queryByText('reader')).toBeNull()
+    expect(within(document.querySelector('.ant-select') as HTMLElement).queryByText('reader')).toBeNull()
     fireEvent.click(screen.getByRole('switch', { name: 'Public' }))
     fireEvent.click(await screen.findByRole('button', { name: 'Make public' }))
     await waitFor(() => expect(updateDataset).toHaveBeenCalledWith('alpha', { is_public: true }))
     rerender(<AccessEditor dataset={priv(['reader'])} />)
-    expect(screen.getByText('reader')).toBeTruthy()
+    expect(within(document.querySelector('.ant-select') as HTMLElement).getByText('reader')).toBeTruthy()
     expect((screen.getByRole('button', { name: 'Save roles' }) as HTMLButtonElement).disabled).toBe(true)
   })
 
@@ -352,6 +353,41 @@ describe('AccessEditor', () => {
     listRoles.mockRejectedValue(new Error('boom'))
     renderWith(<AccessEditor dataset={priv(['reader'])} />)
     expect(await screen.findByText(/Could not load roles/)).toBeTruthy()
-    expect(screen.getByText('reader')).toBeTruthy()
+    expect(within(document.querySelector('.ant-select') as HTMLElement).getByText('reader')).toBeTruthy()
   })
 })
+
+describe('AccessEditor roles', () => {
+  const priv = (roles: string[]) => ds({ is_public: false, required_roles: roles } as Partial<AdminDataset>)
+  beforeEach(() => {
+    listRoles.mockResolvedValue([
+      { name: 'lab', user_count: 3 },
+      { name: 'ghost', user_count: 0 },
+    ])
+  })
+
+  it('accepts a typed role name', async () => {
+    renderWith(<AccessEditor dataset={priv([])} />)
+    const select = await screen.findByRole('combobox', { name: 'Allowed roles' })
+    fireEvent.change(select, { target: { value: '/teamlabs' } })
+    fireEvent.keyDown(select, { key: 'Enter', code: 'Enter', keyCode: 13 })
+    fireEvent.click(screen.getByRole('button', { name: 'Save roles' }))
+    await waitFor(() => expect(updateDataset).toHaveBeenCalledWith('alpha', { required_roles: ['/teamlabs'] }))
+  })
+
+  it('labels roles nobody holds', async () => {
+    renderWith(<AccessEditor dataset={priv([])} />)
+    fireEvent.mouseDown(await screen.findByRole('combobox', { name: 'Allowed roles' }))
+    await waitFor(() => expect(document.querySelector('.ant-select-item-option[title="ghost"]')).toBeTruthy())
+    expect(document.querySelector('.ant-select-item-option[title="ghost"]')!.textContent).toBe('ghost · nobody holds this yet')
+    expect(document.querySelector('.ant-select-item-option[title="lab"]')!.textContent).toBe('lab')
+  })
+
+  it('says who can open it', async () => {
+    renderWith(<AccessEditor dataset={priv(['lab', '/teamlabs'])} />)
+    expect(await screen.findByText('Admins, and anyone holding:')).toBeTruthy()
+    expect((await screen.findByRole('link', { name: 'lab (3 users)' })).getAttribute('href')).toBe('/admin/roles/lab')
+    expect(screen.getByRole('link', { name: '/teamlabs (nobody holds this yet)' }).getAttribute('href')).toBe('/admin/roles/%2Fteamlabs')
+  })
+})
+

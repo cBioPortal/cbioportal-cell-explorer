@@ -242,7 +242,7 @@ describe('AdminDataset', () => {
     cleanup()
     renderAt('/admin/datasets/alpha?tab=config', [dataset({ is_public: false, required_roles: ['lab'], metadata: metadata() })])
     expect(screen.getByText('Private')).toBeTruthy()
-    expect(screen.getByText('lab')).toBeTruthy()
+    expect(within(screen.getByRole('combobox', { name: 'Allowed roles' }).closest('.ant-select') as HTMLElement).getByText('lab')).toBeTruthy()
   })
 
   it('links to the viewer', () => {
