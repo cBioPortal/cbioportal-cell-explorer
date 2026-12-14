@@ -8,6 +8,7 @@ import AdminFields from './AdminFields'
 import AdminUsers from './AdminUsers'
 import AdminUser from './AdminUser'
 import AdminRoles from './AdminRoles'
+import AdminRole from './AdminRole'
 import AdminLogs from './AdminLogs'
 
 /** Old Tags page links land on Fields, keeping their tab. */
@@ -34,6 +35,7 @@ export default function AdminRoutes() {
         <Route path="users" element={<AdminUsers />} />
         <Route path="users/:id" element={<AdminUser />} />
         <Route path="roles" element={<AdminRoles />} />
+        <Route path="roles/:name" element={<AdminRole />} />
         <Route path="logs" element={<AdminLogs />} />
         <Route path="settings" element={<SettingsRedirect />} />
       </Route>
