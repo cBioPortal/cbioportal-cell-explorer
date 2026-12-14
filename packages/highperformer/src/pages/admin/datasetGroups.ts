@@ -14,7 +14,7 @@ export const PROBLEM_HELP: Record<Problem, string> = {
   'not-harvested': 'Metadata has never been read from the store. Open a dataset and refresh it.',
   'strata-unknown': "The strata read failed or hasn't run. Refresh the dataset, then check Inspect → Strata.",
   'no-strata': 'No strata tables, so grouped questions scan the raw data. See Inspect → Strata.',
-  private: "Only admins and the listed roles can open these. Change access on the dataset's Visitors tab.",
+  private: "Only admins and the listed roles can open these. Change access on the dataset's Config tab.",
 }
 
 /** The dataset tab that fixes each problem; dataset links open there while the problem filter is on. */
@@ -24,7 +24,7 @@ export const PROBLEM_FIX: Record<Problem, { tab: string; section?: InspectSectio
   'not-harvested': { tab: 'overview' },
   'strata-unknown': { tab: 'inspect', section: 'strata' },
   'no-strata': { tab: 'inspect', section: 'strata' },
-  private: { tab: 'visitors' },
+  private: { tab: 'config' },
 }
 
 /** Link to a dataset, opening the tab that fixes `problem` when one is given. */

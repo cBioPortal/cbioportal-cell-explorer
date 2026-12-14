@@ -15,8 +15,8 @@ function summarise(v: unknown): string {
 
 type Item = { key: string; label: ReactNode; children: ReactNode }
 
-/** What visitors get: who can open the dataset, chat and MCP, and the view it opens with. */
-export default function VisitorsTab({ dataset }: { dataset: AdminDataset }) {
+/** How the dataset is offered: who can open it, chat and MCP, and the view it opens with. */
+export default function ConfigTab({ dataset }: { dataset: AdminDataset }) {
   const view = dataset.default_view as Record<string, unknown> | null
   const viewKeys = view ? VIEWER_KEYS.filter((k) => k in view) : []
 

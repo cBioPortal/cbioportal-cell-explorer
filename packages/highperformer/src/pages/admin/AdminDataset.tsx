@@ -15,17 +15,16 @@ import OverviewTab from './tabs/OverviewTab'
 import StoresTab from './tabs/StoresTab'
 import FieldsTab from './tabs/FieldsTab'
 import InspectTab, { INSPECT_SECTIONS, type InspectSection } from './tabs/InspectTab'
-import VisitorsTab from './tabs/VisitorsTab'
+import ConfigTab from './tabs/ConfigTab'
 import { readiness } from './readiness'
 import type { AdminDataset as Dataset } from './types'
 import { useAdminContext } from './useAdminData'
 
 const { Text, Title } = Typography
 
-const TAB_KEYS = ['overview', 'fields', 'visitors', 'stores', 'inspect']
-// Links from before Info and Config merged into Overview, before Tags became
-// Fields, and before Config's controls moved to Visitors.
-const OLD_TABS: Record<string, string> = { info: 'overview', config: 'visitors', tags: 'fields' }
+const TAB_KEYS = ['overview', 'fields', 'config', 'stores', 'inspect']
+// Links from before Info merged into Overview and before Tags became Fields.
+const OLD_TABS: Record<string, string> = { info: 'overview', tags: 'fields' }
 const isSection = (s: string | null): s is InspectSection => INSPECT_SECTIONS.includes(s as InspectSection)
 
 /** The tab and Inspect section a `?tab=`/`?section=` pair opens; old Strata, Storage and Performance links open Inspect. */
@@ -316,7 +315,7 @@ export default function AdminDataset() {
   const items = [
     { key: 'overview', label: 'Overview', children: <OverviewTab dataset={dataset} datasource={datasource} store={selected} onStoreChanged={storeChanged} readiness={readiness(shown, selected, fields)} onOpen={openTab} /> },
     { key: 'fields', label: 'Fields', children: <FieldsTab dataset={dataset} /> },
-    { key: 'visitors', label: 'Visitors', children: <VisitorsTab dataset={dataset} /> },
+    { key: 'config', label: 'Config', children: <ConfigTab dataset={dataset} /> },
     {
       key: 'stores',
       label: 'Stores',

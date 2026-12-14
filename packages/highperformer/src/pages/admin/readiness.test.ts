@@ -69,10 +69,10 @@ describe('readiness', () => {
     expect(byKey(dataset({ metadata: md({ strata: null }) })).strata).toMatchObject({ status: 'warn', text: 'Strata unknown' })
   })
 
-  it('private access names its roles and opens Visitors', () => {
+  it('private access names its roles and opens Config', () => {
     const r = byKey(dataset({ is_public: false, required_roles: ['lab'], chat_enabled: false }))
-    expect(r.access).toMatchObject({ status: 'info', text: 'Private · lab', tab: 'visitors' })
-    expect(r.chat).toMatchObject({ status: 'info', text: 'Chat off', tab: 'visitors' })
+    expect(r.access).toMatchObject({ status: 'info', text: 'Private · lab', tab: 'config' })
+    expect(r.chat).toMatchObject({ status: 'info', text: 'Chat off', tab: 'config' })
   })
 
   it('an inactive store counts a column-fed filter as set only if that store has the column', () => {

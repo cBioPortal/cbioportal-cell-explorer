@@ -75,9 +75,9 @@ export function readiness(dataset: AdminDataset, store: AdminStore, fields: Admi
     key: 'access',
     status: 'info',
     text: dataset.is_public ? 'Public' : `Private · ${rolesText(dataset)}`,
-    tab: 'visitors',
+    tab: 'config',
   }
-  const chat: ReadinessItem = { key: 'chat', status: 'info', text: dataset.chat_enabled ? 'Chat on' : 'Chat off', tab: 'visitors' }
+  const chat: ReadinessItem = { key: 'chat', status: 'info', text: dataset.chat_enabled ? 'Chat on' : 'Chat off', tab: 'config' }
 
   return [harvest, explorable, filterItem, strata, access, chat]
 }
