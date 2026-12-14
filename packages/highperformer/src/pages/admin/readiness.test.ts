@@ -1,0 +1,81 @@
+import { describe, expect, it } from 'vitest'
+import { readiness } from './readiness'
+import type { AdminStore } from './storesApi'
+import type { AdminDataset, AdminField, FieldBinding } from './types'
+
+const filterField = (key: string, order: number): AdminField =>
+  ({ key, label: key, kind: 'schema', canonical: key, suggested: [], description: null, filter: { order, enabled: true } }) as AdminField
+const FIELDS = [filterField('tissue', 1), filterField('cell_type', 2), filterField('disease', 3), filterField('assay', 4)]
+
+const bound = (field: string, o: Partial<FieldBinding> = {}): FieldBinding =>
+  ({ field, state: 'auto', column: field, constant: null, values: ['x'], problem: null, ...o }) as FieldBinding
+
+const md = (o: object = {}) =>
+  ({
+    status: 'ok', fetched_at: '2026-12-01T00:00:00', last_attempt_at: '2026-12-01T00:00:00', error: null,
+    obs_columns: ['tissue', 'cell_type', 'disease', 'assay'].map((name) => ({ name, dtype: 'categorical', values: ['x'] })),
+    strata: { schema_version: '1', atomic: { n_strata: 4 }, coarse: [{ slug: 'a' }] },
+    ...o,
+  }) as unknown as AdminDataset['metadata']
+
+const dataset = (o: Partial<AdminDataset> = {}): AdminDataset =>
+  ({
+    slug: 'd', is_public: true, required_roles: [], chat_enabled: true,
+    bindings: FIELDS.map((f) => bound(f.key)), metadata: md(), ...o,
+  }) as AdminDataset
+const store = (o: Partial<AdminStore> = {}): AdminStore => ({ id: 's', is_active: true, explorable_problems: [], ...o }) as AdminStore
+
+const byKey = (d: AdminDataset, s = store(), fields = FIELDS) => Object.fromEntries(readiness(d, s, fields).map((i) => [i.key, i]))
+
+describe('readiness', () => {
+  it('a healthy public dataset is ready, in item order', () => {
+    const items = readiness(dataset(), store(), FIELDS)
+    expect(items.map((i) => i.key)).toEqual(['harvest', 'explorable', 'filters', 'strata', 'access', 'chat'])
+    expect(items.map((i) => i.status)).toEqual(['ok', 'ok', 'ok', 'ok', 'info', 'info'])
+    expect(items.map((i) => i.text)).toEqual(['Harvested', 'Explorable', 'Filters 4/4 set', '2 strata tables', 'Public', 'Chat on'])
+  })
+
+  it('a never-harvested dataset asks for a harvest first', () => {
+    const r = byKey(dataset({ metadata: null, bindings: [] }))
+    expect(r.harvest).toMatchObject({ status: 'todo', text: 'Not harvested' })
+    expect(r.explorable).toMatchObject({ status: 'todo', text: 'Explorable: harvest first' })
+    expect(r.filters).toMatchObject({ status: 'todo', text: 'Filters: harvest first' })
+    expect(r.strata).toMatchObject({ status: 'todo', text: 'Strata: harvest first' })
+  })
+
+  it('a failed harvest warns', () => {
+    expect(byKey(dataset({ metadata: md({ status: 'error', error: 'boom' }) })).harvest).toMatchObject({ status: 'warn', text: 'Harvest failed' })
+  })
+
+  it('a filter with no source leaves filters short', () => {
+    const d = dataset({ bindings: [...FIELDS.slice(0, 3).map((f) => bound(f.key)), bound('assay', { column: null, values: null })] })
+    expect(byKey(d).filters).toMatchObject({ status: 'warn', text: 'Filters 3/4 set', tab: 'fields' })
+  })
+
+  it('an explicit None and a constant both count as set', () => {
+    const d = dataset({
+      bindings: [bound('tissue'), bound('cell_type'), bound('disease', { state: 'none', column: null, values: null }), bound('assay', { state: 'constant', column: null, constant: '10x' })],
+    })
+    expect(byKey(d).filters).toMatchObject({ status: 'ok', text: 'Filters 4/4 set' })
+  })
+
+  it('a store that is not explorable warns', () => {
+    expect(byKey(dataset(), store({ explorable_problems: ['no 2-D embedding'] })).explorable).toMatchObject({ status: 'warn', text: 'Not explorable', tab: 'stores' })
+  })
+
+  it('no strata tables is a todo that opens Inspect on Strata', () => {
+    const r = byKey(dataset({ metadata: md({ strata: { schema_version: '1', atomic: null, coarse: [] } }) }))
+    expect(r.strata).toMatchObject({ status: 'todo', text: 'No strata tables', tab: 'inspect', section: 'strata' })
+    expect(byKey(dataset({ metadata: md({ strata: null }) })).strata).toMatchObject({ status: 'warn', text: 'Strata unknown' })
+  })
+
+  it('private access names its roles and opens Visitors', () => {
+    const r = byKey(dataset({ is_public: false, required_roles: ['lab'], chat_enabled: false }))
+    expect(r.access).toMatchObject({ status: 'info', text: 'Private · lab', tab: 'visitors' })
+    expect(r.chat).toMatchObject({ status: 'info', text: 'Chat off', tab: 'visitors' })
+  })
+
+  it('no enabled filters is just information', () => {
+    expect(byKey(dataset(), store(), []).filters).toMatchObject({ status: 'info', text: 'No filters' })
+  })
+})

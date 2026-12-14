@@ -15,6 +15,7 @@ import StoresTab from './tabs/StoresTab'
 import FieldsTab from './tabs/FieldsTab'
 import InspectTab, { INSPECT_SECTIONS, type InspectSection } from './tabs/InspectTab'
 import VisitorsTab from './tabs/VisitorsTab'
+import { readiness } from './readiness'
 import type { AdminDataset as Dataset } from './types'
 import { useAdminContext } from './useAdminData'
 
@@ -211,7 +212,7 @@ function Header({
 
 export default function AdminDataset() {
   const { slug } = useParams<{ slug: string }>()
-  const { datasets, collections, datasources, reload } = useAdminContext()
+  const { datasets, collections, datasources, fields, reload } = useAdminContext()
   const [params, setParams] = useSearchParams()
   const dataset = datasets.find((d) => d.slug === slug)
 
@@ -251,16 +252,18 @@ export default function AdminDataset() {
   }
 
   const { tab: active, section } = resolveTab(params.get('tab'), params.get('section'))
-  const setSection = (next: InspectSection) =>
+  const openTab = (tab: string, next?: InspectSection) =>
     setParams(
       (prev) => {
         const p = new URLSearchParams(prev)
-        p.set('tab', 'inspect')
-        p.set('section', next)
+        p.set('tab', tab)
+        if (tab === 'inspect' && next) p.set('section', next)
+        else p.delete('section')
         return p
       },
       { replace: true },
     )
+  const setSection = (next: InspectSection) => openTab('inspect', next)
 
   // `?store=<id>`; absent or unknown means the active store.
   const wanted = params.get('store')
@@ -304,7 +307,7 @@ export default function AdminDataset() {
   )
 
   const items = [
-    { key: 'overview', label: 'Overview', children: <OverviewTab dataset={dataset} datasource={datasource} store={selected} onStoreChanged={storeChanged} onRefreshed={() => void loadStores()} /> },
+    { key: 'overview', label: 'Overview', children: <OverviewTab dataset={dataset} datasource={datasource} store={selected} onStoreChanged={storeChanged} onRefreshed={() => void loadStores()} readiness={readiness(shown, selected, fields)} onOpen={openTab} /> },
     { key: 'fields', label: 'Fields', children: <FieldsTab dataset={dataset} /> },
     { key: 'visitors', label: 'Visitors', children: <VisitorsTab dataset={dataset} /> },
     {

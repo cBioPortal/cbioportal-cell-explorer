@@ -158,7 +158,7 @@ describe('AdminDataset', () => {
 
   it('puts a harvest error in a banner under the header', () => {
     renderAt('/admin/datasets/alpha', [dataset({ metadata: metadata({ status: 'error', error: 'store unreachable' }) })])
-    expect(screen.getByText('Harvest failed')).toBeTruthy()
+    expect(within(screen.getByRole('alert')).getByText('Harvest failed')).toBeTruthy()
     expect(screen.getByText('store unreachable')).toBeTruthy()
   })
 
@@ -290,6 +290,23 @@ describe('AdminDataset', () => {
     expect(screen.getByRole('link', { name: /see Fields/ }).getAttribute('href')).toContain('tab=fields')
   })
 
+  it('readiness strip follows the selected store', async () => {
+    const noStrata = store({ id: 'b', path: 'new.zarr', label: 'v2', metadata: metadata({ strata: { schema_version: '1', atomic: null, coarse: [] } }) })
+    vi.mocked(listStores).mockResolvedValue({ data: [activeStore, noStrata] })
+    renderAt('/admin/datasets/alpha', [dataset({ metadata: metadata() })])
+    const strip = screen.getByTestId('readiness-strip')
+    expect(within(strip).getByText('2 strata tables')).toBeTruthy()
+    cleanup()
+    renderAt('/admin/datasets/alpha?store=b', [dataset({ metadata: metadata() })])
+    expect(await within(screen.getByTestId('readiness-strip')).findByText('No strata tables')).toBeTruthy()
+  })
+
+  it('a readiness item opens its tab', () => {
+    renderAt('/admin/datasets/alpha', [dataset({ metadata: metadata() })])
+    fireEvent.click(within(screen.getByTestId('readiness-strip')).getByText('Public'))
+    expect(screen.getByRole('tab', { name: 'Visitors', selected: true })).toBeTruthy()
+  })
+
   it('opens the Fields tab for old tags tab links', () => {
     renderAt('/admin/datasets/alpha?tab=tags', [dataset({})])
     expect(screen.getByRole('tab', { name: 'Fields', selected: true })).toBeTruthy()
@@ -366,7 +383,7 @@ describe('AdminDataset', () => {
       expect(within(header).getByText(/52K cells/)).toBeTruthy()
       expect(within(header).getByText(/9K genes/)).toBeTruthy()
       expect(within(header).queryByText(/373K cells/)).toBeNull()
-      expect(screen.getByText('Harvest failed')).toBeTruthy()
+      expect(within(screen.getByRole('alert')).getByText('Harvest failed')).toBeTruthy()
       expect(screen.getByText('store unreachable')).toBeTruthy()
       // Access stays the dataset's.
       expect(within(header).getByText('Private · lab')).toBeTruthy()
@@ -377,7 +394,7 @@ describe('AdminDataset', () => {
       renderAt('/admin/datasets/alpha', [dataset({ metadata: metadata() })])
       await screen.findByText('v1 (active)')
       expect(within(screen.getByTestId('dataset-header')).getByText(/373K cells/)).toBeTruthy()
-      expect(screen.queryByText('Harvest failed')).toBeNull()
+      expect(screen.queryByRole('alert')).toBeNull()
     })
 
     it('keeps the selected store when changing tabs', async () => {
