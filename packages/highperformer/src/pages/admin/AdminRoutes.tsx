@@ -2,6 +2,7 @@ import { Route, Routes } from 'react-router-dom'
 import AdminLayout from './AdminLayout'
 import AdminDatasets from './AdminDatasets'
 import AdminDataset from './AdminDataset'
+import AdminDatasources from './AdminDatasources'
 import AdminTags from './AdminTags'
 import AdminSettings from './AdminSettings'
 
@@ -11,6 +12,7 @@ export default function AdminRoutes() {
       <Route element={<AdminLayout />}>
         <Route index element={<AdminDatasets />} />
         <Route path="datasets/:slug" element={<AdminDataset />} />
+        <Route path="datasources" element={<AdminDatasources />} />
         <Route path="tags" element={<AdminTags />} />
         <Route path="settings" element={<AdminSettings />} />
       </Route>

@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import { Card, Col, Collapse, Descriptions, Row, Space, Tag, Typography } from 'antd'
+import { Link } from 'react-router-dom'
 import { AppConfigSchema } from '../../../config/schema'
 import { formatServerTime } from '../adminFormat'
 import { AddendumEditor, ConfigSwitch, DefaultViewEditor } from './ConfigControls'
@@ -69,7 +70,7 @@ export default function OverviewTab({ dataset, datasource }: Props) {
   ]
 
   const storage: Item[] = [
-    { key: 'source', label: 'Datasource', children: datasource?.name ?? DASH },
+    { key: 'source', label: 'Datasource', children: datasource ? <Link to={`/admin/datasources?open=${encodeURIComponent(datasource.id)}`}>{datasource.name}</Link> : DASH },
     {
       key: 'url',
       label: 'URL',

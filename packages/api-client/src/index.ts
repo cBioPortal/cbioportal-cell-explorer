@@ -191,7 +191,8 @@ export interface paths {
         /** Update Datasource */
         put: operations["update_datasource_api_admin_datasources__datasource_id__put"];
         post?: never;
-        delete?: never;
+        /** Delete Datasource */
+        delete: operations["delete_datasource_api_admin_datasources__datasource_id__delete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -1207,6 +1208,8 @@ export interface components {
             /** Name */
             name: string;
             type: components["schemas"]["DatasourceType"];
+            /** Type Description */
+            type_description: string;
             /** Base Url */
             base_url: string;
             /** Internal Base Url */
@@ -1850,6 +1853,35 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["DatasourceResponse"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_datasource_api_admin_datasources__datasource_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                datasource_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {
