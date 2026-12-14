@@ -75,6 +75,20 @@ describe('readiness', () => {
     expect(r.chat).toMatchObject({ status: 'info', text: 'Chat off', tab: 'visitors' })
   })
 
+  it('an inactive store counts a column-fed filter as set only if that store has the column', () => {
+    const cols = ['tissue', 'cell_type', 'disease'].map((name) => ({ name, dtype: 'categorical', values: ['x'] }))
+    const d = dataset({
+      metadata: md({ obs_columns: cols }),
+      bindings: [bound('tissue'), bound('cell_type'), bound('disease'), bound('assay', { state: 'column', column: 'assay' })],
+    })
+    expect(byKey(d, store({ is_active: false })).filters).toMatchObject({ status: 'warn', text: 'Filters 3/4 set' })
+    const constant = dataset({
+      metadata: md({ obs_columns: cols }),
+      bindings: [bound('tissue'), bound('cell_type'), bound('disease'), bound('assay', { state: 'constant', column: null, constant: '10x' })],
+    })
+    expect(byKey(constant, store({ is_active: false })).filters).toMatchObject({ status: 'ok', text: 'Filters 4/4 set' })
+  })
+
   it('no enabled filters is just information', () => {
     expect(byKey(dataset(), store(), []).filters).toMatchObject({ status: 'info', text: 'No filters' })
   })

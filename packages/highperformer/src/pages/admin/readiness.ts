@@ -44,7 +44,16 @@ export function readiness(dataset: AdminDataset, store: AdminStore, fields: Admi
   if (!harvested) filterItem = { key: 'filters', status: 'todo', text: 'Filters: harvest first', tab: 'fields' }
   else if (filters.length === 0) filterItem = { key: 'filters', status: 'info', text: 'No filters', tab: 'fields' }
   else {
-    const set = filters.filter((f) => ['auto', 'set', 'constant', 'none'].includes(filterState(dataset, f).kind)).length
+    // Bindings are resolved against the active store; a previewed store must
+    // also hold the column a column-fed filter reads.
+    const columns = new Set((dataset.metadata?.obs_columns ?? []).map((c) => c.name))
+    const isSet = (f: AdminField) => {
+      const state = filterState(dataset, f)
+      if (state.kind === 'constant' || state.kind === 'none') return true
+      if (state.kind !== 'auto' && state.kind !== 'set') return false
+      return store.is_active || columns.has(state.column.name)
+    }
+    const set = filters.filter(isSet).length
     const text = `Filters ${set}/${filters.length} set`
     filterItem = { key: 'filters', status: set === filters.length ? 'ok' : 'warn', text, tab: 'fields' }
   }
