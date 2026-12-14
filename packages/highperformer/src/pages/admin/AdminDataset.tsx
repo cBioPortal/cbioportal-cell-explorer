@@ -10,6 +10,7 @@ import { DescriptionEditor, NameEditor } from './tabs/ConfigControls'
 import OverviewTab from './tabs/OverviewTab'
 import PerformanceTab from './tabs/PerformanceTab'
 import StorageTab from './tabs/StorageTab'
+import { StoresTabLoader } from './tabs/StoresTab'
 import StrataTab from './tabs/StrataTab'
 import TagsTab from './tabs/TagsTab'
 import type { AdminDataset as Dataset } from './types'
@@ -17,7 +18,7 @@ import { useAdminContext } from './useAdminData'
 
 const { Text, Title } = Typography
 
-const TAB_KEYS = ['overview', 'tags', 'strata', 'storage', 'performance']
+const TAB_KEYS = ['overview', 'tags', 'strata', 'storage', 'performance', 'stores']
 // Links from before Info and Config merged into Overview.
 const OLD_TABS: Record<string, string> = { info: 'overview', config: 'overview' }
 
@@ -151,6 +152,7 @@ export default function AdminDataset() {
       children: datasource ? <StorageTab dataset={dataset} datasource={datasource} /> : <p>Datasource not found</p>,
     },
     { key: 'performance', label: 'Performance', children: <PerformanceTab dataset={dataset} /> },
+    { key: 'stores', label: 'Stores', children: <StoresTabLoader slug={dataset.slug} datasources={datasources} /> },
   ]
 
   return (

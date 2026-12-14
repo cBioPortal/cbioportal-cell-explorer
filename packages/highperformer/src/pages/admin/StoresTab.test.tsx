@@ -1,0 +1,108 @@
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
+import { addStore, deleteStore, refreshStore, type AdminStore } from './storesApi'
+import StoresTab from './tabs/StoresTab'
+import type { AdminDatasource } from './types'
+
+vi.mock('./storesApi', () => ({
+  addStore: vi.fn(),
+  deleteStore: vi.fn(),
+  refreshStore: vi.fn(),
+  listStores: vi.fn(),
+}))
+
+beforeAll(() => {
+  window.matchMedia = ((query: string) => ({
+    matches: true, media: query, onchange: null,
+    addListener: () => {}, removeListener: () => {},
+    addEventListener: () => {}, removeEventListener: () => {},
+    dispatchEvent: () => false,
+  })) as unknown as typeof window.matchMedia
+})
+afterEach(() => {
+  cleanup()
+  vi.clearAllMocks()
+})
+
+const datasources = [
+  { id: 'src', name: 'Main', base_url: 'https://a' },
+  { id: 'src2', name: 'Other', base_url: 'https://b' },
+] as AdminDatasource[]
+
+const store = (o: Partial<AdminStore>): AdminStore => ({
+  id: 's', datasource_id: 'src', path: 'p.zarr', label: null, is_active: false,
+  created_at: '2026-12-01T00:00:00Z', metadata: null, explorable_problems: [], ...o,
+})
+const active = store({ id: 'a', path: 'active.zarr', label: 'v1', is_active: true, metadata: { status: 'ok', last_harvested_at: '2026-12-01T00:00:00Z' } as unknown as AdminStore['metadata'] })
+const inactive = store({ id: 'b', path: 'new.zarr', explorable_problems: ['X is missing', 'obs has no index'] })
+
+const dataRows = () => screen.getAllByRole('row').filter((r) => r.querySelector('td'))
+
+describe('StoresTab', () => {
+  it('renders active store first with Active tag', () => {
+    render(<StoresTab slug="alpha" stores={[inactive, active]} datasources={datasources} onChanged={() => {}} />)
+    const rows = dataRows()
+    expect(rows[0].textContent).toContain('active.zarr')
+    expect(within(rows[0]).getByText('Active')).toBeTruthy()
+    expect(within(rows[1]).queryByText('Active')).toBeNull()
+  })
+
+  it('delete not offered for active store', () => {
+    render(<StoresTab slug="alpha" stores={[active, inactive]} datasources={datasources} onChanged={() => {}} />)
+    const [a, b] = dataRows()
+    expect(within(a).queryByRole('button', { name: /Delete/ })).toBeNull()
+    expect(within(a).getByRole('button', { name: /Refresh/ })).toBeTruthy()
+    expect(within(b).getByRole('button', { name: /Delete/ })).toBeTruthy()
+  })
+
+  it('shows explorable problems for a store', () => {
+    render(<StoresTab slug="alpha" stores={[active, inactive]} datasources={datasources} onChanged={() => {}} />)
+    const b = dataRows()[1]
+    expect(b.textContent).toContain('X is missing')
+    expect(b.textContent).toContain('obs has no index')
+  })
+
+  it('add store submits datasource path label', async () => {
+    vi.mocked(addStore).mockResolvedValue({ data: inactive })
+    const onChanged = vi.fn()
+    render(<StoresTab slug="alpha" stores={[active]} datasources={datasources} onChanged={onChanged} />)
+    fireEvent.change(screen.getByLabelText('Path'), { target: { value: 'new.zarr' } })
+    fireEvent.change(screen.getByLabelText('Label'), { target: { value: 'v2' } })
+    fireEvent.click(screen.getByRole('button', { name: /Add store/ }))
+    await waitFor(() => expect(addStore).toHaveBeenCalledWith('alpha', { datasource_id: 'src', path: 'new.zarr', label: 'v2' }))
+    await waitFor(() => expect(onChanged).toHaveBeenCalled())
+  })
+
+  it('shows the server error when adding fails', async () => {
+    vi.mocked(addStore).mockResolvedValue({ error: 'Store already exists' })
+    render(<StoresTab slug="alpha" stores={[active]} datasources={datasources} onChanged={() => {}} />)
+    fireEvent.change(screen.getByLabelText('Path'), { target: { value: 'active.zarr' } })
+    fireEvent.click(screen.getByRole('button', { name: /Add store/ }))
+    expect(await screen.findByText('Store already exists')).toBeTruthy()
+  })
+
+  it('refresh calls the API then onChanged; row click selects', async () => {
+    vi.mocked(refreshStore).mockResolvedValue({ data: inactive })
+    const onChanged = vi.fn()
+    const onSelect = vi.fn()
+    render(<StoresTab slug="alpha" stores={[active, inactive]} datasources={datasources} onChanged={onChanged} onSelect={onSelect} />)
+    const b = dataRows()[1]
+    fireEvent.click(within(b).getByRole('button', { name: /Refresh/ }))
+    await waitFor(() => expect(refreshStore).toHaveBeenCalledWith('alpha', 'b'))
+    await waitFor(() => expect(onChanged).toHaveBeenCalled())
+    expect(onSelect).not.toHaveBeenCalled()
+    fireEvent.click(b)
+    expect(onSelect).toHaveBeenCalledWith('b')
+  })
+
+  it('delete asks for confirmation then deletes', async () => {
+    vi.mocked(deleteStore).mockResolvedValue({ data: null })
+    const onChanged = vi.fn()
+    render(<StoresTab slug="alpha" stores={[active, inactive]} datasources={datasources} onChanged={onChanged} />)
+    fireEvent.click(within(dataRows()[1]).getByRole('button', { name: /Delete/ }))
+    expect(deleteStore).not.toHaveBeenCalled()
+    fireEvent.click(await screen.findByRole('button', { name: 'OK' }))
+    await waitFor(() => expect(deleteStore).toHaveBeenCalledWith('alpha', 'b'))
+    await waitFor(() => expect(onChanged).toHaveBeenCalled())
+  })
+})
