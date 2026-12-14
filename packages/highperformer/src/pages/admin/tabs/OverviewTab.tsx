@@ -1,9 +1,9 @@
 import type { ReactNode } from 'react'
-import { Card, Col, Collapse, Descriptions, Row, Space, Tag, Typography } from 'antd'
+import { Card, Col, Collapse, Descriptions, Row, Typography } from 'antd'
 import { Link } from 'react-router-dom'
 import { AppConfigSchema } from '../../../config/schema'
 import { formatServerTime } from '../adminFormat'
-import { AddendumEditor, ConfigSwitch, DefaultViewEditor } from './ConfigControls'
+import { AccessEditor, AddendumEditor, ConfigSwitch, DefaultViewEditor } from './ConfigControls'
 import type { AdminDataset, AdminDatasource } from '../types'
 
 const { Text } = Typography
@@ -48,16 +48,7 @@ export default function OverviewTab({ dataset, datasource }: Props) {
     {
       key: 'access',
       label: 'Access',
-      children: dataset.is_public ? (
-        'Public'
-      ) : (
-        <Space size={4} wrap>
-          <span>Private</span>
-          {dataset.required_roles.map((r) => (
-            <Tag key={r}>{r}</Tag>
-          ))}
-        </Space>
-      ),
+      children: <AccessEditor dataset={dataset} />,
     },
     { key: 'chat', label: 'Chat', children: <ConfigSwitch dataset={dataset} field="chat_enabled" label="Chat" /> },
     {

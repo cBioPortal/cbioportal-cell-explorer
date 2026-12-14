@@ -1225,6 +1225,32 @@ describe('useAppStore', () => {
       expect(useAppStore.getState().authChecked).toBe(true)
     })
 
+    it('flags a disabled account on 403 account_disabled', async () => {
+      mockGET.mockResolvedValue({
+        data: undefined,
+        error: { detail: 'account_disabled' },
+        response: { status: 403 },
+      })
+
+      await useAppStore.getState().checkAuth()
+
+      expect(useAppStore.getState().accountDisabled).toBe(true)
+      expect(useAppStore.getState().user).toBeNull()
+      expect(useAppStore.getState().authChecked).toBe(true)
+    })
+
+    it('does not flag a disabled account on 401', async () => {
+      mockGET.mockResolvedValue({
+        data: undefined,
+        error: { detail: 'Unauthorized' },
+        response: { status: 401 },
+      })
+
+      await useAppStore.getState().checkAuth()
+
+      expect(useAppStore.getState().accountDisabled).toBe(false)
+    })
+
     it('sets user to null and authChecked on network error', async () => {
       mockGET.mockRejectedValue(new Error('Network error'))
 
@@ -1237,7 +1263,7 @@ describe('useAppStore', () => {
 
   describe('logout', () => {
     it('calls POST /api/auth/logout and clears user', async () => {
-      useAppStore.setState({ user: { sub: 'user-1', name: 'Test', email: null, roles: [], via_mcp: false } })
+      useAppStore.setState({ user: { sub: 'user-1', name: 'Test', email: null, roles: [], via_mcp: false, role_sources: {} } })
       mockPOST.mockResolvedValue({ data: undefined })
 
       await useAppStore.getState().logout()
@@ -1247,7 +1273,7 @@ describe('useAppStore', () => {
     })
 
     it('clears user even when POST fails', async () => {
-      useAppStore.setState({ user: { sub: 'user-1', name: 'Test', email: null, roles: [], via_mcp: false } })
+      useAppStore.setState({ user: { sub: 'user-1', name: 'Test', email: null, roles: [], via_mcp: false, role_sources: {} } })
       mockPOST.mockRejectedValue(new Error('Network error'))
 
       await useAppStore.getState().logout()
@@ -1471,7 +1497,7 @@ describe('useAppStore', () => {
     })
 
     it('cold slug, GET 401 while the user was signed in → session_expired', async () => {
-      useAppStore.setState({ user: { sub: 'u1', name: 'Jo', email: 'jo@example.org', roles: [], via_mcp: false } })
+      useAppStore.setState({ user: { sub: 'u1', name: 'Jo', email: 'jo@example.org', roles: [], via_mcp: false, role_sources: {} } })
       mockGET.mockResolvedValueOnce({
         data: undefined,
         error: { detail: 'Authentication required', slug: 'p', name: 'Private Study' },

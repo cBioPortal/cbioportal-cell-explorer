@@ -66,3 +66,7 @@ export function formatServerTime(iso: string | null | undefined, now = Date.now(
   const local = new Date(t).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })
   return `${local} (${relativeTime(iso, now)})`
 }
+
+export function userDisplayName(u: { name: string | null; provider_sub: string | null; id: string }): string {
+  return u.name || u.provider_sub || u.id
+}
