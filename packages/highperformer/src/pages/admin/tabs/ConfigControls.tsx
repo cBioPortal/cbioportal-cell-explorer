@@ -14,7 +14,7 @@ const { Text, Paragraph } = Typography
  * the changed field, shares the per-dataset save lock with the filter picker,
  * and replaces the dataset with the server's response.
  */
-function useDatasetSave(dataset: AdminDataset) {
+export function useDatasetSave(dataset: AdminDataset) {
   const { replaceDataset, saving: savingSlugs, setSaving } = useAdminContext()
   const saving = savingSlugs.has(dataset.slug)
 

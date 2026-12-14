@@ -4,11 +4,11 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite
 import AdminDataset, { resolveTab } from './AdminDataset'
 import { AdminDataContext, type AdminData } from './useAdminData'
 import type { AdminDataset as DatasetT } from './types'
-import { refreshMetadata, deleteDataset } from './saveDataset'
+import { refreshMetadata, deleteDataset, updateDataset } from './saveDataset'
 import { activateStore, listStores, preflightStore, refreshStore, type AdminStore } from './storesApi'
 
 vi.mock('./storesApi', () => ({ listStores: vi.fn(), preflightStore: vi.fn(), activateStore: vi.fn(), refreshStore: vi.fn() }))
-vi.mock('./saveDataset', async (orig) => ({ ...(await orig<object>()), refreshMetadata: vi.fn(), deleteDataset: vi.fn() }))
+vi.mock('./saveDataset', async (orig) => ({ ...(await orig<object>()), refreshMetadata: vi.fn(), deleteDataset: vi.fn(), updateDataset: vi.fn() }))
 
 beforeAll(() => {
   window.matchMedia = ((query: string) => ({
@@ -448,5 +448,14 @@ describe('AdminDataset', () => {
   it('the remove card says files are kept', () => {
     renderAt('/admin/datasets/alpha?tab=config', [dataset({ metadata: metadata() })])
     expect(screen.getByText('Removes this dataset from the catalogue. Files in the datasource are not touched.')).toBeTruthy()
+  })
+
+  it('sets the collection from the header', async () => {
+    vi.mocked(updateDataset).mockResolvedValue(dataset({ collection_id: null, metadata: metadata() }))
+    renderAt('/admin/datasets/alpha', [dataset({ collection_id: 'c1', metadata: metadata() })])
+    fireEvent.click(within(screen.getByTestId('dataset-header')).getByRole('button', { name: 'Change collection' }))
+    fireEvent.mouseDown(screen.getByLabelText('Collection'))
+    fireEvent.click(await screen.findByTitle('No collection'))
+    await waitFor(() => expect(updateDataset).toHaveBeenCalledWith('alpha', { collection_id: null }))
   })
 })

@@ -8,6 +8,7 @@ import { collectionName, harvestState, relativeTime, strataState } from './admin
 import { displayName } from './datasetGroups'
 import StoreSelector from './StoreSelector'
 import StoreRefreshButton from './StoreRefreshButton'
+import CollectionEditor from './CollectionEditor'
 import { activateStore, listStores, preflightStore, type AdminStore, type Preflight } from './storesApi'
 import { Features, Harvest, PrivateIcon, Strata, plural, rolesText } from './statusIcons'
 import { DescriptionEditor, NameEditor } from './tabs/ConfigControls'
@@ -162,11 +163,7 @@ function Header({
         </Space>
       </div>
       <Space size={8} wrap style={{ marginTop: 4, display: 'flex' }}>
-        {collection ? (
-          <Link to={`/admin?q=${encodeURIComponent(collection)}`}>{collection}</Link>
-        ) : (
-          <Text type="secondary">No collection</Text>
-        )}
+        <CollectionEditor dataset={dataset} collection={collection} />
         {SEP}
         <Text type="secondary" code copyable style={{ fontSize: 12 }}>
           {dataset.slug}

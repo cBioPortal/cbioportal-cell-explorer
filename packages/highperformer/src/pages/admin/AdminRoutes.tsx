@@ -3,6 +3,7 @@ import AdminLayout from './AdminLayout'
 import AdminDatasets from './AdminDatasets'
 import AdminDataset from './AdminDataset'
 import AdminDatasources from './AdminDatasources'
+import AdminCollections from './AdminCollections'
 import AdminFields from './AdminFields'
 import AdminUsers from './AdminUsers'
 import AdminUser from './AdminUser'
@@ -27,6 +28,7 @@ export default function AdminRoutes() {
         <Route index element={<AdminDatasets />} />
         <Route path="datasets/:slug" element={<AdminDataset />} />
         <Route path="datasources" element={<AdminDatasources />} />
+        <Route path="collections" element={<AdminCollections />} />
         <Route path="fields" element={<AdminFields />} />
         <Route path="tags" element={<TagsRedirect />} />
         <Route path="users" element={<AdminUsers />} />
