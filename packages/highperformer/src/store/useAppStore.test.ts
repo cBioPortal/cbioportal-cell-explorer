@@ -1289,9 +1289,8 @@ describe('useAppStore', () => {
 
       await useAppStore.getState().fetchCatalog()
       expect(mockGET).toHaveBeenCalledWith('/api/datasets')
-      // Facets are derived on the way in, so the stored rows carry one more
-      // field than the API sent. Null here because neither dataset has been
-      // harvested — which is not the same as harvested-and-unannotated.
+      // Facets come from the API's per-dataset `filter_values`; null only when
+      // the response lacks it, as these rows do.
       expect(useAppStore.getState().catalogDatasets).toEqual(
         mockDatasets.map((d) => ({ ...d, facets: null })),
       )

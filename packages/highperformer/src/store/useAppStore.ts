@@ -241,11 +241,9 @@ export interface AppState {
       descriptors?: { gene_symbol_column: string | null }
     } | null
     /**
-     * Facet values, keyed by facet. Three states: null means ingestion has not
-     * run, {} means it ran and found nothing indexable, populated means values
-     * were found. The backend does not send this yet — `obs_columns` on
-     * `DatasetMetadataResponse` is still `string[]` rather than
-     * `ObsColumnInfo[]` — so today only the dev fixture supplies it.
+     * Facet values, keyed by filter key: the API's per-dataset `filter_values`
+     * (from the dataset's field bindings, columns or constants). {} means no
+     * filter has values; null only when the response lacks `filter_values`.
      */
     facets?: Record<string, string[]> | null
   }>
