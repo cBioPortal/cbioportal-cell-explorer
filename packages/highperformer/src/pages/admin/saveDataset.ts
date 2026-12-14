@@ -34,9 +34,14 @@ export async function refreshMetadata(slug: string): Promise<AdminDataset> {
   return data
 }
 
+type DatasetCreate = components['schemas']['DatasetCreate']
+/** What the Add dataset form sends; the server defaults the rest (private, chat off, no roles). */
+export type NewDataset = Pick<DatasetCreate, 'datasource_id' | 'name' | 'slug' | 'path' | 'collection_id' | 'description'>
+
 /** Register a dataset (its first store is the given path); resolves with it, harvested where the store could be read. */
-export async function createDataset(body: components['schemas']['DatasetCreate']): Promise<AdminDataset> {
-  const { data, error, response } = await api.POST('/api/admin/datasets', { body })
+export async function createDataset(body: NewDataset): Promise<AdminDataset> {
+  // The generated type marks server-defaulted fields as required.
+  const { data, error, response } = await api.POST('/api/admin/datasets', { body: body as DatasetCreate })
   if (!response?.ok || !data) fail(error, response)
   return data
 }
