@@ -1,7 +1,8 @@
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
-import { MemoryRouter } from 'react-router-dom'
-import { afterEach, beforeAll, describe, expect, it } from 'vitest'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { MemoryRouter, Route, Routes } from 'react-router-dom'
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import AdminDatasets from './AdminDatasets'
+import { createDataset } from './saveDataset'
 import { AdminDataContext, type AdminData } from './useAdminData'
 import type { AdminDataset, AdminField } from './types'
 
@@ -18,7 +19,11 @@ beforeAll(() => {
   })) as unknown as typeof window.matchMedia
 })
 
+vi.mock('./saveDataset', async (orig) => ({ ...(await orig<typeof import('./saveDataset')>()), createDataset: vi.fn() }))
+
 afterEach(cleanup)
+
+const reload = vi.fn(async () => {})
 
 type Metadata = NonNullable<AdminDataset['metadata']>
 
@@ -96,19 +101,22 @@ function renderPage(url = '/admin', list = datasets, fields: AdminField[] = []) 
   const value: AdminData = {
     status: 'ready',
     replaceDataset: () => {},
-    reload: async () => {},
+    reload,
     filters: [],
     saving: new Set<string>(),
     setSaving: () => {},
     datasets: list,
     collections: [{ id: 'c1', name: 'Coll One' } as AdminData['collections'][number]],
-    datasources: [],
+    datasources: [{ id: 'src', name: 'Public bucket' } as AdminData['datasources'][number]],
     fields,
   }
   render(
     <MemoryRouter initialEntries={[url]}>
       <AdminDataContext.Provider value={value}>
-        <AdminDatasets />
+        <Routes>
+          <Route path="/admin" element={<AdminDatasets />} />
+          <Route path="/admin/datasets/:slug" element={<div>opened</div>} />
+        </Routes>
       </AdminDataContext.Provider>
     </MemoryRouter>,
   )
@@ -232,5 +240,51 @@ describe('AdminDatasets', () => {
     fireEvent.click(screen.getByText('Missing filters'))
     expect(screen.getByText('Epsilon')).toBeTruthy()
     expect(screen.queryByText('Beta Set')).toBeNull()
+  })
+
+  describe('add dataset', () => {
+    const fill = (label: string, value: string) => fireEvent.change(screen.getByLabelText(label), { target: { value } })
+
+    it('adds a dataset and opens it', async () => {
+      vi.mocked(createDataset).mockResolvedValue(dataset({ slug: 'lung-atlas' }))
+      reload.mockClear()
+      renderPage()
+      fireEvent.click(screen.getByRole('button', { name: 'Add dataset' }))
+      fill('Name', 'Lung Atlas')
+      fill('Path', 'lung.zarr')
+      expect((screen.getByLabelText('Slug') as HTMLInputElement).value).toBe('lung-atlas')
+      fireEvent.click(screen.getByRole('button', { name: 'Add' }))
+      await screen.findByText('opened')
+      expect(createDataset).toHaveBeenCalledWith({
+        datasource_id: 'src',
+        name: 'Lung Atlas',
+        slug: 'lung-atlas',
+        path: 'lung.zarr',
+        collection_id: null,
+        description: null,
+      })
+      expect(reload).toHaveBeenCalled()
+    })
+
+    it('an edited slug stops following the name', () => {
+      renderPage()
+      fireEvent.click(screen.getByRole('button', { name: 'Add dataset' }))
+      fill('Name', 'Lung')
+      fill('Slug', 'custom')
+      fill('Name', 'Lung Atlas')
+      expect((screen.getByLabelText('Slug') as HTMLInputElement).value).toBe('custom')
+    })
+
+    it('a refused add keeps the form and shows why', async () => {
+      vi.mocked(createDataset).mockRejectedValue(new Error('Dataset with this slug already exists'))
+      renderPage()
+      fireEvent.click(screen.getByRole('button', { name: 'Add dataset' }))
+      fill('Name', 'Lung Atlas')
+      fill('Path', 'lung.zarr')
+      fireEvent.click(screen.getByRole('button', { name: 'Add' }))
+      await screen.findByText('Dataset with this slug already exists')
+      expect((screen.getByLabelText('Name') as HTMLInputElement).value).toBe('Lung Atlas')
+      await waitFor(() => expect(screen.queryByText('opened')).toBeNull())
+    })
   })
 })

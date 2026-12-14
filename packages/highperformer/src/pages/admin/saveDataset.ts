@@ -1,6 +1,7 @@
 import type { components } from '@cbioportal-cell-explorer/api-client'
 import { api } from '../../api'
 import type { AdminDataset } from './types'
+import { fail } from './usersApi'
 
 export type DatasetPatch = components['schemas']['DatasetUpdate']
 
@@ -30,5 +31,12 @@ export async function refreshMetadata(slug: string): Promise<AdminDataset> {
     const message = typeof detail === 'string' ? detail : `Refresh failed (${response?.status ?? 'network'})`
     throw new Error(ref ? `${message} (ref ${ref})` : message)
   }
+  return data
+}
+
+/** Register a dataset (its first store is the given path); resolves with it, harvested where the store could be read. */
+export async function createDataset(body: components['schemas']['DatasetCreate']): Promise<AdminDataset> {
+  const { data, error, response } = await api.POST('/api/admin/datasets', { body })
+  if (!response?.ok || !data) fail(error, response)
   return data
 }

@@ -11,6 +11,7 @@ import {
   WarningFilled,
 } from '@ant-design/icons'
 import { formatCount } from '../../utils/formatCount'
+import AddDatasetModal from './AddDatasetModal'
 import CollectionGroupedTable, { type GroupedRow } from './CollectionGroupedTable'
 import {
   PROBLEMS,
@@ -126,6 +127,7 @@ export default function AdminDatasets() {
   // ?q= lets the dataset page's collection breadcrumb land on that collection.
   const [query, setQuery] = useState(() => params.get('q') ?? '')
   const [problem, setProblem] = useState<Problem | null>(null)
+  const [adding, setAdding] = useState(false)
 
   const summary = useMemo(() => summarise(datasets), [datasets])
   const counts = useMemo(() => problemCounts(datasets, facets), [datasets, facets])
@@ -211,14 +213,18 @@ export default function AdminDatasets() {
           )}
           {problem && <Text type="secondary">{PROBLEM_HELP[problem]}</Text>}
         </Space>
-        <Input.Search
-          placeholder="Search name, slug or collection"
-          allowClear
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          style={{ maxWidth: 320 }}
-        />
+        <Space>
+          <Input.Search
+            placeholder="Search name, slug or collection"
+            allowClear
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            style={{ maxWidth: 320 }}
+          />
+          <Button type="primary" onClick={() => setAdding(true)}>Add dataset</Button>
+        </Space>
       </div>
+      <AddDatasetModal open={adding} onClose={() => setAdding(false)} />
       <CollectionGroupedTable
         groups={groups}
         columns={columns}
