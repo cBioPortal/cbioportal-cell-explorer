@@ -11,19 +11,28 @@ import { activateStore, listStores, preflightStore, type AdminStore, type Prefli
 import { Features, Harvest, PrivateIcon, Strata, plural, rolesText } from './statusIcons'
 import { DescriptionEditor, NameEditor } from './tabs/ConfigControls'
 import OverviewTab from './tabs/OverviewTab'
-import PerformanceTab from './tabs/PerformanceTab'
-import StorageTab from './tabs/StorageTab'
 import StoresTab from './tabs/StoresTab'
-import StrataTab from './tabs/StrataTab'
 import FieldsTab from './tabs/FieldsTab'
+import InspectTab, { INSPECT_SECTIONS, type InspectSection } from './tabs/InspectTab'
+import VisitorsTab from './tabs/VisitorsTab'
 import type { AdminDataset as Dataset } from './types'
 import { useAdminContext } from './useAdminData'
 
 const { Text, Title } = Typography
 
-const TAB_KEYS = ['overview', 'fields', 'strata', 'storage', 'performance', 'stores']
-// Links from before Info and Config merged into Overview, and before Tags became Fields.
-const OLD_TABS: Record<string, string> = { info: 'overview', config: 'overview', tags: 'fields' }
+const TAB_KEYS = ['overview', 'fields', 'visitors', 'stores', 'inspect']
+// Links from before Info and Config merged into Overview, before Tags became
+// Fields, and before Config's controls moved to Visitors.
+const OLD_TABS: Record<string, string> = { info: 'overview', config: 'visitors', tags: 'fields' }
+const isSection = (s: string | null): s is InspectSection => INSPECT_SECTIONS.includes(s as InspectSection)
+
+/** The tab and Inspect section a `?tab=`/`?section=` pair opens; old Strata, Storage and Performance links open Inspect. */
+export function resolveTab(tab: string | null, section: string | null): { tab: string; section: InspectSection } {
+  const requested = tab ?? 'overview'
+  if (isSection(requested)) return { tab: 'inspect', section: requested }
+  const mapped = OLD_TABS[requested] ?? requested
+  return { tab: TAB_KEYS.includes(mapped) ? mapped : 'overview', section: isSection(section) ? section : 'strata' }
+}
 
 const SEP = <Text type="secondary">·</Text>
 
@@ -241,9 +250,17 @@ export default function AdminDataset() {
     )
   }
 
-  const requested = params.get('tab') ?? 'overview'
-  const mapped = OLD_TABS[requested] ?? requested
-  const active = TAB_KEYS.includes(mapped) ? mapped : 'overview'
+  const { tab: active, section } = resolveTab(params.get('tab'), params.get('section'))
+  const setSection = (next: InspectSection) =>
+    setParams(
+      (prev) => {
+        const p = new URLSearchParams(prev)
+        p.set('tab', 'inspect')
+        p.set('section', next)
+        return p
+      },
+      { replace: true },
+    )
 
   // `?store=<id>`; absent or unknown means the active store.
   const wanted = params.get('store')
@@ -278,9 +295,6 @@ export default function AdminDataset() {
   const shown = selected.is_active ? dataset : { ...dataset, metadata: selected.metadata }
   const harvest = harvestState(shown.metadata)
 
-  // The tabs that open the store afresh when the selection changes.
-  const openedKey = `${selected.datasource_id}/${selected.path}`
-
   const storeBar = stores && stores.length > 1 && (
     <>
       {SEP}
@@ -292,25 +306,7 @@ export default function AdminDataset() {
   const items = [
     { key: 'overview', label: 'Overview', children: <OverviewTab dataset={dataset} datasource={datasource} store={selected} onStoreChanged={storeChanged} onRefreshed={() => void loadStores()} /> },
     { key: 'fields', label: 'Fields', children: <FieldsTab dataset={dataset} /> },
-    {
-      key: 'strata',
-      label: 'Strata',
-      children: datasource ? (
-        <StrataTab key={openedKey} dataset={dataset} datasource={datasource} store={selected} />
-      ) : (
-        <p>Datasource not found</p>
-      ),
-    },
-    {
-      key: 'storage',
-      label: 'Storage',
-      children: datasource ? (
-        <StorageTab key={openedKey} dataset={dataset} datasource={datasource} store={selected} />
-      ) : (
-        <p>Datasource not found</p>
-      ),
-    },
-    { key: 'performance', label: 'Performance', children: <PerformanceTab dataset={dataset} store={selected} /> },
+    { key: 'visitors', label: 'Visitors', children: <VisitorsTab dataset={dataset} /> },
     {
       key: 'stores',
       label: 'Stores',
@@ -319,6 +315,11 @@ export default function AdminDataset() {
       ) : storesError ? (
         <Alert type="error" showIcon title="Could not load stores" description={storesError} />
       ) : null,
+    },
+    {
+      key: 'inspect',
+      label: 'Inspect',
+      children: <InspectTab dataset={dataset} datasource={datasource} store={selected} section={section} onSection={setSection} />,
     },
   ]
 
@@ -336,6 +337,7 @@ export default function AdminDataset() {
             (prev) => {
               const next = new URLSearchParams(prev)
               next.set('tab', key)
+              if (key !== 'inspect') next.delete('section')
               return next
             },
             { replace: true },

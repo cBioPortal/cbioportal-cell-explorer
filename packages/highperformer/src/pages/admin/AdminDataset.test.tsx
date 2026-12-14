@@ -1,7 +1,7 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
-import AdminDataset from './AdminDataset'
+import AdminDataset, { resolveTab } from './AdminDataset'
 import { AdminDataContext, type AdminData } from './useAdminData'
 import type { AdminDataset as DatasetT } from './types'
 import { refreshMetadata } from './saveDataset'
@@ -218,6 +218,8 @@ describe('AdminDataset', () => {
   it('lists embeddings and private roles', () => {
     renderAt('/admin/datasets/alpha', [dataset({ is_public: false, required_roles: ['lab'], metadata: metadata() })])
     expect(screen.getByText('X_pca, X_umap')).toBeTruthy()
+    cleanup()
+    renderAt('/admin/datasets/alpha?tab=visitors', [dataset({ is_public: false, required_roles: ['lab'], metadata: metadata() })])
     expect(screen.getByText('Private')).toBeTruthy()
     expect(screen.getByText('lab')).toBeTruthy()
   })
@@ -227,25 +229,65 @@ describe('AdminDataset', () => {
     expect(screen.getByText('Open in viewer').closest('a')!.getAttribute('href')).toBe('/view?dataset=alpha')
   })
 
-  it('shows editable switches for chat, anonymous chat and MCP on the overview', () => {
-    renderAt('/admin/datasets/alpha', [dataset({ chat_enabled: true, anonymous_chat: false, mcp_enabled: true })])
+  it('shows editable switches for chat, anonymous chat and MCP on Visitors', () => {
+    renderAt('/admin/datasets/alpha?tab=visitors', [dataset({ chat_enabled: true, anonymous_chat: false, mcp_enabled: true })])
     const checked = (name: string) => screen.getByRole('switch', { name }).getAttribute('aria-checked')
     expect(checked('Chat')).toBe('true')
     expect(checked('Anonymous chat')).toBe('false')
     expect(checked('MCP')).toBe('true')
   })
 
-  it('offers addendum and default view editing on the overview', () => {
-    renderAt('/admin/datasets/alpha', [dataset({})])
+  it('offers addendum and default view editing on Visitors', () => {
+    renderAt('/admin/datasets/alpha?tab=visitors', [dataset({})])
     expect(screen.getByRole('button', { name: 'Edit addendum' })).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Edit JSON' })).toBeTruthy()
   })
 
-  it('opens the overview for old info and config tab links', () => {
+  it('opens Visitors for old config links and the overview for old info links', () => {
     renderAt('/admin/datasets/alpha?tab=config', [dataset({ prompt_addendum: 'Be terse please' })])
     expect(screen.getByText('Be terse please')).toBeTruthy()
     expect(screen.getByText('None (viewer defaults)')).toBeTruthy()
+    expect(screen.getByRole('tab', { name: 'Visitors', selected: true })).toBeTruthy()
+    cleanup()
+    renderAt('/admin/datasets/alpha?tab=info', [dataset({})])
     expect(screen.getByRole('tab', { name: 'Overview', selected: true })).toBeTruthy()
+  })
+
+  it('resolveTab maps old keys', () => {
+    expect(resolveTab('config', null)).toEqual({ tab: 'visitors', section: 'strata' })
+    expect(resolveTab('info', null).tab).toBe('overview')
+    expect(resolveTab('tags', null).tab).toBe('fields')
+    expect(resolveTab('performance', null)).toEqual({ tab: 'inspect', section: 'performance' })
+    expect(resolveTab('inspect', 'storage')).toEqual({ tab: 'inspect', section: 'storage' })
+    expect(resolveTab('inspect', 'bogus').section).toBe('strata')
+    expect(resolveTab('nope', null).tab).toBe('overview')
+    expect(resolveTab(null, null).tab).toBe('overview')
+  })
+
+  it('tabs read Overview, Fields, Visitors, Stores, Inspect', () => {
+    renderAt('/admin/datasets/alpha', [dataset({})])
+    expect(screen.getAllByRole('tab').map((t) => t.textContent)).toEqual(['Overview', 'Fields', 'Visitors', 'Stores', 'Inspect'])
+  })
+
+  it('access controls live on Visitors, not Overview', () => {
+    renderAt('/admin/datasets/alpha', [dataset({ metadata: metadata() })])
+    expect(screen.queryByRole('switch', { name: 'Public' })).toBeNull()
+    expect(screen.queryByText('Default view')).toBeNull()
+    cleanup()
+    renderAt('/admin/datasets/alpha?tab=visitors', [dataset({ metadata: metadata() })])
+    expect(screen.getByRole('switch', { name: 'Public' })).toBeTruthy()
+    expect(screen.getByText('Default view')).toBeTruthy()
+  })
+
+  it('old performance link opens Inspect on Performance', () => {
+    renderAt('/admin/datasets/alpha?tab=performance', [dataset({ metadata: metadata() })])
+    expect(screen.getByRole('tab', { name: 'Inspect', selected: true })).toBeTruthy()
+    expect(screen.getByText(/Sessions recorded in this browser/)).toBeTruthy()
+  })
+
+  it('Contents links to the Fields tab', () => {
+    renderAt('/admin/datasets/alpha', [dataset({ metadata: metadata() })])
+    expect(screen.getByRole('link', { name: /see Fields/ }).getAttribute('href')).toContain('tab=fields')
   })
 
   it('opens the Fields tab for old tags tab links', () => {
@@ -254,7 +296,7 @@ describe('AdminDataset', () => {
   })
 
   it('shows default view JSON when set', () => {
-    renderAt('/admin/datasets/alpha', [dataset({ default_view: { embedding: 'X_umap', pointSize: 3 } })])
+    renderAt('/admin/datasets/alpha?tab=visitors', [dataset({ default_view: { embedding: 'X_umap', pointSize: 3 } })])
     expect(screen.getByText(/"embedding": "X_umap"/)).toBeTruthy()
     expect(screen.getByText('embedding')).toBeTruthy()
   })
