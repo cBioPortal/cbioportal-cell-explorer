@@ -11,7 +11,7 @@ function DatasetLinks({ datasets }: { datasets: AdminDataset[] }) {
     <ul style={{ margin: 0, paddingLeft: 20 }}>
       {datasets.map((d) => (
         <li key={d.slug}>
-          <Link to={`/admin/datasets/${d.slug}?tab=tags`}>{d.name}</Link>
+          <Link to={`/admin/datasets/${d.slug}?tab=fields`}>{d.name}</Link>
         </li>
       ))}
     </ul>

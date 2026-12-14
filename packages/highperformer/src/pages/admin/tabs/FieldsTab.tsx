@@ -80,10 +80,10 @@ function FilterDetail({ dataset, facet }: { dataset: AdminDataset; facet: FacetD
 }
 
 /**
- * One dataset's tags: the single-dataset version of a row in the Mapping grid
- * on the Tags page, and the main place to choose which column feeds each filter.
+ * One dataset's fields: the single-dataset version of a row in the Mapping grid
+ * on the Fields page, and the main place to choose which column feeds each filter.
  */
-export default function TagsTab({ dataset }: { dataset: AdminDataset }) {
+export default function FieldsTab({ dataset }: { dataset: AdminDataset }) {
   const { facets } = useAdminContext()
   const [query, setQuery] = useState('')
   const [categoricalOnly, setCategoricalOnly] = useState(true)

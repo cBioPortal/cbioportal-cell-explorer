@@ -1,7 +1,7 @@
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeAll, describe, expect, it } from 'vitest'
-import TagsTab from './tabs/TagsTab'
+import FieldsTab from './tabs/FieldsTab'
 import { AdminDataContext, type AdminData } from './useAdminData'
 import type { AdminDataset, FacetDefinition, ObsColumn } from './types'
 
@@ -45,7 +45,7 @@ function renderTab(dataset: AdminDataset) {
   render(
     <MemoryRouter>
       <AdminDataContext.Provider value={value}>
-        <TagsTab dataset={dataset} />
+        <FieldsTab dataset={dataset} />
       </AdminDataContext.Provider>
     </MemoryRouter>,
   )
@@ -64,7 +64,7 @@ const sample = [
 ]
 const sampleMapping = { cell_type: 'author_cell_type', disease: null }
 
-describe('TagsTab', () => {
+describe('FieldsTab', () => {
   it('lists the four filters in order, each with a picker', () => {
     renderTab(ds(sample, sampleMapping))
     const labels = screen.getAllByTestId(/^filter-/).map((el) => el.dataset.testid)
@@ -91,7 +91,7 @@ describe('TagsTab', () => {
     render(
       <MemoryRouter>
         <AdminDataContext.Provider value={value}>
-          <TagsTab dataset={dataset} />
+          <FieldsTab dataset={dataset} />
         </AdminDataContext.Provider>
       </MemoryRouter>,
     )

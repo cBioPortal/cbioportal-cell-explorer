@@ -92,7 +92,7 @@ function MappingCell({ dataset, facet }: { dataset: AdminDataset; facet: FacetDe
     <Space orientation="vertical" size={12} style={{ maxWidth: 440 }}>
       <FilterPicker dataset={dataset} facet={facet} />
       {column && <ColumnValues column={column} />}
-      <Link to={`/admin/datasets/${dataset.slug}?tab=tags`}>Open dataset →</Link>
+      <Link to={`/admin/datasets/${dataset.slug}?tab=fields`}>Open dataset →</Link>
     </Space>
   )
   return (
@@ -184,7 +184,7 @@ export default function MappingGrid({ datasets, collections, facets }: Props) {
           <span style={{ display: 'inline-flex', gap: 6, maxWidth: '100%', alignItems: 'baseline' }}>
             <Tooltip title={r.dataset.name} placement="topLeft">
               <Link
-                to={`/admin/datasets/${r.dataset.slug}?tab=tags`}
+                to={`/admin/datasets/${r.dataset.slug}?tab=fields`}
                 style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}
               >
                 {displayName(r.dataset.name, r.collection)}

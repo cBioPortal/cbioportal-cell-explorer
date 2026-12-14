@@ -1,6 +1,6 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
-import AdminSettings from './AdminSettings'
+import FiltersSettings from './FiltersSettings'
 import { AdminDataContext, type AdminData } from './useAdminData'
 import type { AdminDataset, AdminFilter, ObsColumn } from './types'
 
@@ -60,7 +60,7 @@ function renderPage(filters: AdminFilter[] = FOUR, reload: () => Promise<void> =
   } as unknown as AdminData
   render(
     <AdminDataContext.Provider value={value}>
-      <AdminSettings />
+      <FiltersSettings />
     </AdminDataContext.Provider>,
   )
   return { reload: reloadSpy }
@@ -73,7 +73,7 @@ const modalTitle = (title: string) => screen.queryByText(title, { selector: '.an
 const labelsInOrder = () =>
   screen.getAllByRole('row').slice(1).map((r) => r.querySelector('[data-label]')?.textContent)
 
-describe('AdminSettings', () => {
+describe('FiltersSettings', () => {
   it('lists the four in order', () => {
     renderPage()
     expect(screen.getByText('Main filters')).toBeTruthy()
@@ -98,7 +98,7 @@ describe('AdminSettings', () => {
     fireEvent.click(screen.getByRole('switch', { name: 'Disease on' }))
     const confirm = await dialog('Turn off Disease?')
     expect(within(confirm).getByText(
-      'Disease disappears from the homepage and Tags pages. Datasets keep their mappings; turning it back on restores them.',
+      'Disease disappears from the homepage and Fields pages. Datasets keep their mappings; turning it back on restores them.',
     )).toBeTruthy()
     expect(within(confirm).getByText('1 dataset would have no main filter and move to Unannotated on the homepage.')).toBeTruthy()
     expect(calls.updateFilter).not.toHaveBeenCalled()

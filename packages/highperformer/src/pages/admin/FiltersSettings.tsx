@@ -50,7 +50,7 @@ interface FormValues {
 
 const sameList = (a: string[], b: string[]) => a.length === b.length && a.every((x, i) => x === b[i])
 
-export default function AdminSettings() {
+export default function FiltersSettings() {
   const { datasets, filters, reload } = useAdminContext()
   const [busy, setBusy] = useState(false)
   const [confirm, setConfirm] = useState<Confirm | null>(null)
@@ -106,7 +106,7 @@ export default function AdminSettings() {
       body: (
         <>
           <p>
-            {f.label} disappears from the homepage and Tags pages. Datasets keep their mappings; turning it back on
+            {f.label} disappears from the homepage and Fields pages. Datasets keep their mappings; turning it back on
             restores them.
           </p>
           {n > 0 && <p>{plural(n, 'dataset')} would have no main filter and move to Unannotated on the homepage.</p>}
@@ -248,12 +248,11 @@ export default function AdminSettings() {
 
   return (
     <div>
-      <Title level={4} style={{ marginTop: 0 }}>Settings</Title>
       <Space orientation="vertical" size={12} style={{ width: '100%' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 12 }}>
           <div>
             <Title level={5} style={{ margin: 0 }}>Main filters</Title>
-            <Text type="secondary">The filters on the homepage sidebar and the Tags pages, in this order.</Text>
+            <Text type="secondary">The filters on the homepage sidebar and the Fields pages, in this order.</Text>
           </div>
           <Button icon={<PlusOutlined />} disabled={busy} onClick={() => openEditor('new')}>Add filter</Button>
         </div>

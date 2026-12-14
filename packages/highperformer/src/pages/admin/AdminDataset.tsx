@@ -15,15 +15,15 @@ import PerformanceTab from './tabs/PerformanceTab'
 import StorageTab from './tabs/StorageTab'
 import StoresTab from './tabs/StoresTab'
 import StrataTab from './tabs/StrataTab'
-import TagsTab from './tabs/TagsTab'
+import FieldsTab from './tabs/FieldsTab'
 import type { AdminDataset as Dataset } from './types'
 import { useAdminContext } from './useAdminData'
 
 const { Text, Title } = Typography
 
-const TAB_KEYS = ['overview', 'tags', 'strata', 'storage', 'performance', 'stores']
-// Links from before Info and Config merged into Overview.
-const OLD_TABS: Record<string, string> = { info: 'overview', config: 'overview' }
+const TAB_KEYS = ['overview', 'fields', 'strata', 'storage', 'performance', 'stores']
+// Links from before Info and Config merged into Overview, and before Tags became Fields.
+const OLD_TABS: Record<string, string> = { info: 'overview', config: 'overview', tags: 'fields' }
 
 const SEP = <Text type="secondary">·</Text>
 
@@ -291,7 +291,7 @@ export default function AdminDataset() {
 
   const items = [
     { key: 'overview', label: 'Overview', children: <OverviewTab dataset={dataset} datasource={datasource} store={selected} onStoreChanged={storeChanged} onRefreshed={() => void loadStores()} /> },
-    { key: 'tags', label: 'Tags', children: <TagsTab dataset={dataset} /> },
+    { key: 'fields', label: 'Fields', children: <FieldsTab dataset={dataset} /> },
     {
       key: 'strata',
       label: 'Strata',

@@ -1,14 +1,24 @@
-import { Route, Routes } from 'react-router-dom'
+import { Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import AdminLayout from './AdminLayout'
 import AdminDatasets from './AdminDatasets'
 import AdminDataset from './AdminDataset'
 import AdminDatasources from './AdminDatasources'
-import AdminTags from './AdminTags'
+import AdminFields from './AdminFields'
 import AdminUsers from './AdminUsers'
 import AdminUser from './AdminUser'
 import AdminRoles from './AdminRoles'
 import AdminLogs from './AdminLogs'
-import AdminSettings from './AdminSettings'
+
+/** Old Tags page links land on Fields, keeping their tab. */
+export function TagsRedirect() {
+  const { search } = useLocation()
+  return <Navigate to={`/admin/fields${search}`} replace />
+}
+
+/** Settings held only the filters, which moved to Fields → Filters. */
+export function SettingsRedirect() {
+  return <Navigate to="/admin/fields?tab=filters" replace />
+}
 
 export default function AdminRoutes() {
   return (
@@ -17,12 +27,13 @@ export default function AdminRoutes() {
         <Route index element={<AdminDatasets />} />
         <Route path="datasets/:slug" element={<AdminDataset />} />
         <Route path="datasources" element={<AdminDatasources />} />
-        <Route path="tags" element={<AdminTags />} />
+        <Route path="fields" element={<AdminFields />} />
+        <Route path="tags" element={<TagsRedirect />} />
         <Route path="users" element={<AdminUsers />} />
         <Route path="users/:id" element={<AdminUser />} />
         <Route path="roles" element={<AdminRoles />} />
         <Route path="logs" element={<AdminLogs />} />
-        <Route path="settings" element={<AdminSettings />} />
+        <Route path="settings" element={<SettingsRedirect />} />
       </Route>
     </Routes>
   )
