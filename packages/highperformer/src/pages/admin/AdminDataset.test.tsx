@@ -186,7 +186,7 @@ describe('AdminDataset', () => {
     expect(refreshMetadata).toHaveBeenCalledWith('alpha')
   })
 
-  it('reloads the stores after a metadata refresh so the Descriptors card is current', async () => {
+  it('reloads the stores after a metadata refresh so the expression-data rows are current', async () => {
     vi.mocked(refreshMetadata).mockResolvedValueOnce(dataset({ metadata: metadata() }))
     renderAt('/admin/datasets/alpha', [dataset({ metadata: metadata() })])
     await waitFor(() => expect(listStores).toHaveBeenCalledTimes(1))

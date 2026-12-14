@@ -3,7 +3,7 @@ import { Card, Col, Collapse, Descriptions, Row, Typography } from 'antd'
 import { Link } from 'react-router-dom'
 import { AppConfigSchema } from '../../../config/schema'
 import { formatServerTime } from '../adminFormat'
-import DescriptorsCard from '../DescriptorsCard'
+import { useExpressionDataRows } from '../ExpressionDataRows'
 import RefreshMetadataButton from '../RefreshMetadataButton'
 import { AccessEditor, AddendumEditor, ConfigSwitch, DefaultViewEditor } from './ConfigControls'
 import type { AdminStore } from '../storesApi'
@@ -21,12 +21,12 @@ function summarise(v: unknown): string {
 
 // Descriptions reads label/children straight off its direct children, so
 // rows go in through `items`, never through a wrapper component.
-type Item = { key: string; label: string; children: ReactNode }
+type Item = { key: string; label: ReactNode; children: ReactNode }
 
-function Section({ title, items, extra }: { title: string; items: Item[]; extra?: ReactNode }) {
+function Section({ title, items, extra, labelWidth = 140 }: { title: string; items: Item[]; extra?: ReactNode; labelWidth?: number }) {
   return (
     <Card size="small" title={title} extra={extra} style={{ height: '100%' }}>
-      <Descriptions column={1} size="small" colon={false} items={items} styles={{ label: { width: 140, whiteSpace: 'nowrap' } }} />
+      <Descriptions column={1} size="small" colon={false} items={items} styles={{ label: { width: labelWidth, whiteSpace: 'nowrap', paddingRight: 12 } }} />
     </Card>
   )
 }
@@ -38,7 +38,7 @@ interface Props {
   datasource: AdminDatasource | undefined
   /** The store the page shows: Storage, Contents and Harvest describe it. */
   store: AdminStore
-  /** Called with the updated store after a descriptor change. */
+  /** Called with the updated store after an expression-data change. */
   onStoreChanged?: (store: AdminStore) => void
   /** Called after a metadata refresh, so the page reloads its stores. */
   onRefreshed?: () => void
@@ -83,6 +83,7 @@ export default function OverviewTab({ dataset, datasource, store, onStoreChanged
     { key: 'format', label: 'Format', children: format || DASH },
   ]
 
+  const expression = useExpressionDataRows(dataset.slug, store, (s) => onStoreChanged?.(s))
   const contents: Item[] = [
     { key: 'obsm', label: 'Embeddings', children: list(md?.obsm_keys) },
     { key: 'layers', label: 'Layers', children: list(md?.layers) },
@@ -91,6 +92,7 @@ export default function OverviewTab({ dataset, datasource, store, onStoreChanged
       label: 'Cell metadata',
       children: md ? `${md.obs_columns.length} columns (see Tags)` : DASH,
     },
+    ...expression.items,
   ]
 
   const harvest: Item[] = [
@@ -108,13 +110,10 @@ export default function OverviewTab({ dataset, datasource, store, onStoreChanged
         <Section title="Storage" items={storage} />
       </Col>
       <Col xs={24} lg={12}>
-        <Section title="Contents" items={contents} />
+        <Section title="Contents" items={contents} extra={expression.editButton} labelWidth={170} />
       </Col>
       <Col xs={24} lg={12}>
         <Section title="Harvest" items={harvest} extra={store.is_active ? <RefreshMetadataButton dataset={dataset} onRefreshed={onRefreshed} /> : undefined} />
-      </Col>
-      <Col span={24}>
-        <DescriptorsCard slug={dataset.slug} store={store} onChanged={(s) => onStoreChanged?.(s)} />
       </Col>
       <Col span={24}>
         <Card size="small" title="Default view">
