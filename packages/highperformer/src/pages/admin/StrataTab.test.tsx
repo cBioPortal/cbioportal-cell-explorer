@@ -99,6 +99,13 @@ describe('StrataTab', () => {
     expect(screen.getByText('Unknown: not harvested yet, or the strata read failed. Run a metadata refresh, then check the server logs.')).toBeTruthy()
   })
 
+  it('points an inactive store to the Stores tab for a refresh', () => {
+    const d = ds(null)
+    render(<StrataTab {...props(d)} store={{ ...activeStore, is_active: false, metadata: d.metadata } as AdminStore} />)
+    expect(screen.getByText('Unknown: not harvested yet, or the strata read failed. Refresh this store from the Stores tab, then check the server logs.')).toBeTruthy()
+    expect(screen.queryByRole('button', { name: /refresh/i })).toBeNull()
+  })
+
   it('shows none state', () => {
     render(<StrataTab {...props(ds({ schema_version: '1.0', atomic: null, coarse: [] }))} />)
     expect(screen.getByText('No strata tables. Grouped questions about this dataset scan the raw data.')).toBeTruthy()

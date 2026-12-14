@@ -136,7 +136,10 @@ export default function StrataTab({ dataset: activeDataset, datasource, store }:
   if (strata == null) {
     return (
       <>
-        <p>Unknown: not harvested yet, or the strata read failed. Run a metadata refresh, then check the server logs.</p>
+        <p>
+          Unknown: not harvested yet, or the strata read failed.{' '}
+          {store.is_active ? 'Run a metadata refresh' : 'Refresh this store from the Stores tab'}, then check the server logs.
+        </p>
         {store.is_active && <RefreshMetadataButton dataset={dataset} size="middle" />}
       </>
     )
