@@ -38,31 +38,6 @@ interface CachedOpts<T> {
   getLabel?: (result: T) => Promise<string | undefined> | string | undefined;
 }
 
-/**
- * Common var column names that hold human-readable gene symbols (case-sensitive
- * candidates). The first column present in a given dataset wins.
- *
- * `gene` is the most ambiguous candidate (a future dataset could store
- * something else under that name) so it sits at the end — a dataset that has
- * both a canonical column AND `gene` still picks the canonical one. Per-dataset
- * overrides for unusual schemas are tracked separately.
- *
- * Keep in sync with cell-explorer-py's GENE_SYMBOL_COLUMNS in
- * packages/api/src/cell_explorer_api/services/zarr_adapter.py.
- */
-export const GENE_SYMBOL_COLUMNS: readonly string[] = [
-  "gene_symbol",
-  "GeneSymbol",
-  "gene_symbols",
-  "feature_name",
-  "var_name",
-  "gene_name",
-  "gene_short_name",
-  "symbol",
-  "name",
-  "gene",
-];
-
 export class AnnDataStore {
   #zarrStore: ZarrStore;
   #shape: number[];
@@ -321,29 +296,25 @@ export class AnnDataStore {
     return result;
   }
 
-  static readonly #GENE_SYMBOL_COLUMNS = GENE_SYMBOL_COLUMNS;
+  #geneSymbolColumn: string | null = null;
 
   /**
-   * Try to resolve a human-readable gene symbol for a var-index gene name.
-   * Returns undefined if no symbol column exists or the name is already the symbol.
+   * The var column that holds gene symbols (the dataset's recorded choice), or
+   * null when genes are named by the var index. Applies to gene labels read
+   * after this call.
+   */
+  setGeneSymbolColumn(column: string | null): void {
+    this.#geneSymbolColumn = column;
+  }
+
+  /**
+   * Resolve a human-readable gene symbol for a var-index gene name from the
+   * column set with setGeneSymbolColumn. Returns undefined if none is set or
+   * the name is already the symbol.
    */
   async #resolveGeneLabel(geneName: string): Promise<string | undefined> {
     try {
-      const cols = await this.varColumns();
-      // Try exact match first, then case-insensitive fallback
-      let symbolCol = AnnDataStore.#GENE_SYMBOL_COLUMNS.find((c) =>
-        cols.includes(c),
-      );
-      if (!symbolCol) {
-        const colsLower = cols.map((c) => c.toLowerCase());
-        for (const candidate of AnnDataStore.#GENE_SYMBOL_COLUMNS) {
-          const idx = colsLower.indexOf(candidate.toLowerCase());
-          if (idx !== -1) {
-            symbolCol = cols[idx];
-            break;
-          }
-        }
-      }
+      const symbolCol = this.#geneSymbolColumn;
       if (!symbolCol) return undefined;
 
       const symbols = await this.varColumn(symbolCol);

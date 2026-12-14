@@ -723,7 +723,7 @@ describe('useAppStore', () => {
   })
 
   describe('gene label resolution', () => {
-    it('auto-detects gene_symbol column and populates geneLabelMap', async () => {
+    it('a raw-URL open leaves geneLabelColumn null but still lists var columns for the picker', async () => {
       const mockAdata = {
         obsmKeys: () => ['X_umap'],
         obsm: vi.fn().mockResolvedValue({ data: new Float32Array([0, 0, 1, 1]), shape: [2, 2] }),
@@ -731,6 +731,7 @@ describe('useAppStore', () => {
         varNames: vi.fn().mockResolvedValue(['ENSG001', 'ENSG002']),
         varColumns: vi.fn().mockResolvedValue(['n_cells', 'gene_symbol']),
         varColumn: vi.fn().mockResolvedValue(['TP53', 'BRCA1']),
+        setGeneSymbolColumn: vi.fn(),
       }
       const { AnnDataStore } = await import('@cbioportal-cell-explorer/zarrstore')
       vi.spyOn(AnnDataStore, 'open').mockResolvedValueOnce({ nObs: 2, nVar: 2, ...mockAdata } as any)
@@ -738,40 +739,32 @@ describe('useAppStore', () => {
       await useAppStore.getState().openDataset('https://cdn.example.com/genes.zarr')
 
       await vi.waitFor(() => {
-        expect(useAppStore.getState().geneLabelColumn).toBe('gene_symbol')
-      })
-      await vi.waitFor(() => {
-        expect(useAppStore.getState().geneLabelMap).not.toBeNull()
-      })
-      const map = useAppStore.getState().geneLabelMap!
-      expect(map.get('ENSG001')).toBe('TP53')
-      expect(map.get('ENSG002')).toBe('BRCA1')
-    })
-
-    it('sets geneLabelColumn to null when no symbol column exists', async () => {
-      const mockAdata = {
-        obsmKeys: () => ['X_umap'],
-        obsm: vi.fn().mockResolvedValue({ data: new Float32Array([0, 0, 1, 1]), shape: [2, 2] }),
-        obsColumns: vi.fn().mockResolvedValue(['n_cells']),
-        varNames: vi.fn().mockResolvedValue(['ENSG001', 'ENSG002']),
-        varColumns: vi.fn().mockResolvedValue(['n_cells']),
-      }
-      const { AnnDataStore } = await import('@cbioportal-cell-explorer/zarrstore')
-      vi.spyOn(AnnDataStore, 'open').mockResolvedValueOnce({ nObs: 2, nVar: 2, ...mockAdata } as any)
-
-      await useAppStore.getState().openDataset('https://cdn.example.com/genes.zarr')
-
-      await vi.waitFor(() => {
-        expect(useAppStore.getState().varColumns).toEqual(['n_cells'])
+        expect(useAppStore.getState().varColumns).toEqual(['n_cells', 'gene_symbol'])
       })
       expect(useAppStore.getState().geneLabelColumn).toBeNull()
       expect(useAppStore.getState().geneLabelMap).toBeNull()
+      expect(mockAdata.setGeneSymbolColumn).toHaveBeenCalledWith(null)
+    })
+
+    it('the picker drives both the store label column and geneLabelColumn', async () => {
+      const mockAdata = {
+        varColumn: vi.fn().mockResolvedValue(['GeneA', 'GeneB']),
+        varNames: vi.fn().mockResolvedValue(['IDX1', 'IDX2']),
+        setGeneSymbolColumn: vi.fn(),
+      }
+      useAppStore.setState({ adata: mockAdata as any, varNames: ['IDX1', 'IDX2'], geneLabelColumn: null })
+
+      useAppStore.getState().setGeneLabelColumn('alt_name')
+      expect(mockAdata.setGeneSymbolColumn).toHaveBeenLastCalledWith('alt_name')
+      useAppStore.getState().setGeneLabelColumn(null)
+      expect(mockAdata.setGeneSymbolColumn).toHaveBeenLastCalledWith(null)
     })
 
     it('user override via setGeneLabelColumn fetches new labels', async () => {
       const mockAdata = {
         varColumn: vi.fn().mockResolvedValue(['GeneA', 'GeneB']),
         varNames: vi.fn().mockResolvedValue(['IDX1', 'IDX2']),
+        setGeneSymbolColumn: vi.fn(),
       }
       useAppStore.setState({
         adata: mockAdata as any,
@@ -1389,7 +1382,7 @@ describe('useAppStore', () => {
 
       const { AnnDataStore } = await import('@cbioportal-cell-explorer/zarrstore')
       const mockOpen = vi.spyOn(AnnDataStore, 'open').mockResolvedValueOnce({
-        nObs: 100, nVar: 50, obsmKeys: () => ['X_umap'], obsColumns: async () => [], varNames: async () => [], varColumns: async () => [],
+        setGeneSymbolColumn: vi.fn(), nObs: 100, nVar: 50, obsmKeys: () => ['X_umap'], obsColumns: async () => [], varNames: async () => [], varColumns: async () => [],
       } as any)
 
       await useAppStore.getState().openCatalogDataset('public-ds')
@@ -1400,7 +1393,7 @@ describe('useAppStore', () => {
     it('openDataset fetches obs column names without waiting for the embedding', async () => {
       const { AnnDataStore } = await import('@cbioportal-cell-explorer/zarrstore')
       const mockOpen = vi.spyOn(AnnDataStore, 'open').mockResolvedValueOnce({
-        nObs: 100, nVar: 50, obsmKeys: () => ['X_umap'],
+        setGeneSymbolColumn: vi.fn(), nObs: 100, nVar: 50, obsmKeys: () => ['X_umap'],
         obsm: () => new Promise(() => {}), // positions still downloading
         obsColumns: async () => ['cell_type'], varNames: async () => [], varColumns: async () => [],
       } as any)
@@ -1416,10 +1409,10 @@ describe('useAppStore', () => {
       const { AnnDataStore } = await import('@cbioportal-cell-explorer/zarrstore')
       const mockOpen = vi.spyOn(AnnDataStore, 'open')
         .mockResolvedValueOnce({
-          nObs: 1, nVar: 1, obsmKeys: () => [],
+          setGeneSymbolColumn: vi.fn(), nObs: 1, nVar: 1, obsmKeys: () => [],
           obsColumns: () => new Promise<string[]>((resolve) => { resolveOld = resolve }), varNames: async () => [], varColumns: async () => [],
         } as any)
-        .mockResolvedValueOnce({ nObs: 1, nVar: 1, obsmKeys: () => [], obsColumns: async () => ['new_col'], varNames: async () => [], varColumns: async () => [] } as any)
+        .mockResolvedValueOnce({ setGeneSymbolColumn: vi.fn(), nObs: 1, nVar: 1, obsmKeys: () => [], obsColumns: async () => ['new_col'], varNames: async () => [], varColumns: async () => [] } as any)
 
       await useAppStore.getState().openDataset('https://cdn.example.com/old.zarr')
       await useAppStore.getState().openDataset('https://cdn.example.com/new.zarr')
@@ -1435,7 +1428,7 @@ describe('useAppStore', () => {
       useAppStore.setState({ opacity: 0.2 })
       const { AnnDataStore } = await import('@cbioportal-cell-explorer/zarrstore')
       const mockOpen = vi.spyOn(AnnDataStore, 'open').mockResolvedValueOnce({
-        nObs: 2_000_000, nVar: 50, obsmKeys: () => [], obsColumns: async () => [], varNames: async () => [], varColumns: async () => [],
+        setGeneSymbolColumn: vi.fn(), nObs: 2_000_000, nVar: 50, obsmKeys: () => [], obsColumns: async () => [], varNames: async () => [], varColumns: async () => [],
       } as any)
 
       await useAppStore.getState().openDataset('https://cdn.example.com/big.zarr')
@@ -1461,7 +1454,7 @@ describe('useAppStore', () => {
 
       const { AnnDataStore } = await import('@cbioportal-cell-explorer/zarrstore')
       const mockOpen = vi.spyOn(AnnDataStore, 'open').mockResolvedValueOnce({
-        nObs: 100, nVar: 50, obsmKeys: () => ['X_umap'], obsColumns: async () => [], varNames: async () => [], varColumns: async () => [],
+        setGeneSymbolColumn: vi.fn(), nObs: 100, nVar: 50, obsmKeys: () => ['X_umap'], obsColumns: async () => [], varNames: async () => [], varColumns: async () => [],
       } as any)
 
       await useAppStore.getState().openCatalogDataset('private-ds')

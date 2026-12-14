@@ -1,4 +1,4 @@
-import { GENE_SYMBOL_COLUMNS, type AnnDataStore } from '@cbioportal-cell-explorer/zarrstore'
+import type { AnnDataStore } from '@cbioportal-cell-explorer/zarrstore'
 
 /** Well-known markers across lineages (immune, epithelial, stromal, endothelial, neural, …); the first 3 present are shown. */
 export const SAMPLE_MARKERS = ['PTPRC', 'EPCAM', 'COL1A2', 'PECAM1', 'PHOX2B', 'CD3E', 'MS4A1', 'CD14', 'KRT19', 'HBB']
@@ -32,28 +32,25 @@ export function pickSampleCells(columns: ArrayLike<unknown>[], limit: number): n
   return picked
 }
 
-type SampleStore = Pick<AnnDataStore, 'obsColumn' | 'varNames' | 'varColumns' | 'varColumn' | 'geneExpression'>
+type SampleStore = Pick<AnnDataStore, 'obsColumn' | 'varNames' | 'varColumn' | 'geneExpression'>
 
 /**
- * Every gene's ID (var index) and display symbol, from the same symbol
- * columns the viewer looks for (exact name first, then ignoring case);
- * symbols fall back to the IDs.
+ * Every gene's ID (var index) and display symbol. `symbolColumn` is the
+ * store's recorded gene symbol column; null means the var index, so symbols
+ * equal the IDs.
  */
 export async function geneNames(
-  adata: Pick<AnnDataStore, 'varNames' | 'varColumns' | 'varColumn'>,
+  adata: Pick<AnnDataStore, 'varNames' | 'varColumn'>,
+  symbolColumn: string | null,
 ): Promise<{ names: string[]; symbols: string[] }> {
   const names = (await adata.varNames()).map(String)
-  const cols = await adata.varColumns()
-  const symbolCol =
-    GENE_SYMBOL_COLUMNS.find((c) => cols.includes(c)) ??
-    cols.find((c) => GENE_SYMBOL_COLUMNS.some((g) => g.toLowerCase() === c.toLowerCase()))
-  const symbols = symbolCol ? Array.from((await adata.varColumn(symbolCol)) as ArrayLike<unknown>, String) : names
+  const symbols = symbolColumn ? Array.from((await adata.varColumn(symbolColumn)) as ArrayLike<unknown>, String) : names
   return { names, symbols }
 }
 
 /** Up to SAMPLE_GENES genes as [var name, label]: known markers first, else the first genes. */
-async function pickGenes(adata: SampleStore): Promise<[string, string][]> {
-  const { names, symbols } = await geneNames(adata)
+async function pickGenes(adata: SampleStore, symbolColumn: string | null): Promise<[string, string][]> {
+  const { names, symbols } = await geneNames(adata, symbolColumn)
   const index = new Map<string, number>()
   symbols.forEach((s, i) => index.has(s) || index.set(s, i))
   const found = SAMPLE_MARKERS.filter((m) => index.has(m))
@@ -67,10 +64,10 @@ async function pickGenes(adata: SampleStore): Promise<[string, string][]> {
  * different combinations. The store reads whole columns, so this costs about
  * (grouping columns + genes) full-length columns.
  */
-export async function loadRawSample(adata: SampleStore, axes: string[], signal?: AbortSignal): Promise<RawSample> {
+export async function loadRawSample(adata: SampleStore, axes: string[], symbolColumn: string | null, signal?: AbortSignal): Promise<RawSample> {
   const columns = (await Promise.all(axes.map((a) => adata.obsColumn(a, signal)))) as ArrayLike<unknown>[]
   const cells = pickSampleCells(columns, SAMPLE_CELLS)
-  const genes = await pickGenes(adata)
+  const genes = await pickGenes(adata, symbolColumn)
   const expr = (await Promise.all(genes.map(([name]) => adata.geneExpression(name, signal)))) as ArrayLike<unknown>[]
   return {
     cells,

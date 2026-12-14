@@ -54,6 +54,7 @@ function activeFromDataset(d: Dataset): AdminStore {
     created_at: '',
     metadata: d.metadata ?? null,
     explorable_problems: [],
+    descriptors: null,
   }
 }
 

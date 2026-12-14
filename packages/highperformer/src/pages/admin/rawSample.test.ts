@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { loadRawSample, pickSampleCells, sampleReadSize } from './rawSample'
+import { geneNames, loadRawSample, pickSampleCells, sampleReadSize } from './rawSample'
 
 describe('pickSampleCells', () => {
   it('takes the first cell of each different combination, in order, up to the limit', () => {
@@ -32,7 +32,7 @@ function fakeAdata() {
 describe('loadRawSample', () => {
   it('reads the grouping columns and up to three known marker genes for the sampled cells', async () => {
     const adata = fakeAdata()
-    const s = await loadRawSample(adata as never, ['cell_type', 'donor_id'])
+    const s = await loadRawSample(adata as never, ['cell_type', 'donor_id'], 'feature_name')
     expect(s.cells).toEqual([0, 2, 3])
     expect(s.groups).toEqual([
       ['T', 'd1'],
@@ -49,17 +49,26 @@ describe('loadRawSample', () => {
   })
 
   it('falls back to the first genes when no marker is found', async () => {
-    const adata = { ...fakeAdata(), varColumns: vi.fn(async () => []), varNames: vi.fn(async () => ['ENSG_A']) }
-    const s = await loadRawSample(adata as never, ['cell_type'])
+    const adata = { ...fakeAdata(), varNames: vi.fn(async () => ['ENSG_A']) }
+    const s = await loadRawSample(adata as never, ['cell_type'], null)
     expect(s.genes).toEqual(['ENSG_A'])
   })
 })
 
-describe('gene symbols in other columns', () => {
-  it('uses any known gene-symbol column, not only feature_name', async () => {
-    const adata = { ...fakeAdata(), varColumns: vi.fn(async () => ['Gene_Symbols']) }
-    const s = await loadRawSample(adata as never, ['cell_type'])
-    expect(s.genes).toEqual(['PTPRC', 'COL1A2'])
+describe('geneNames', () => {
+  it('reads the symbols from the given column', async () => {
+    const adata = fakeAdata()
+    const { names, symbols } = await geneNames(adata as never, 'feature_name')
+    expect(names).toEqual(['ENSG_A', 'ENSG_PTPRC', 'ENSG_COL1A2'])
+    expect(symbols).toEqual(['AAA', 'PTPRC', 'COL1A2'])
+    expect(adata.varColumn).toHaveBeenCalledWith('feature_name')
+  })
+
+  it('null means the var index: symbols equal ids and no column is read', async () => {
+    const adata = fakeAdata()
+    const { names, symbols } = await geneNames(adata as never, null)
+    expect(symbols).toEqual(names)
+    expect(adata.varColumn).not.toHaveBeenCalled()
   })
 })
 
