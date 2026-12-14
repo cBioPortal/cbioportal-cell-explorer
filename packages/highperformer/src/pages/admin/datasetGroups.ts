@@ -1,6 +1,6 @@
 import { collectionName, harvestState, strataState } from './adminFormat'
 import { needsAttention } from './filterMapping'
-import type { AdminCollection, AdminDataset, FacetDefinition } from './types'
+import type { AdminCollection, AdminDataset, AdminField } from './types'
 
 export type Problem = 'harvest-error' | 'missing-filters' | 'not-harvested' | 'strata-unknown' | 'no-strata' | 'private'
 
@@ -33,13 +33,14 @@ export function displayName(name: string, collection: string | null): string {
   return name
 }
 
-export function hasProblem(d: AdminDataset, problem: Problem, facets: FacetDefinition[]): boolean {
+/** `filters`: the turned-on filter fields, for 'missing-filters'. */
+export function hasProblem(d: AdminDataset, problem: Problem, filters: AdminField[]): boolean {
   const harvest = harvestState(d.metadata).kind
   switch (problem) {
     case 'harvest-error':
       return harvest === 'error'
     case 'missing-filters':
-      return needsAttention(d, facets)
+      return needsAttention(d, filters)
     case 'not-harvested':
       return harvest === 'unknown'
     // A failed harvest also leaves strata unknown; count it under the harvest.
@@ -52,9 +53,9 @@ export function hasProblem(d: AdminDataset, problem: Problem, facets: FacetDefin
   }
 }
 
-export function problemCounts(datasets: AdminDataset[], facets: FacetDefinition[]): Record<Problem, number> {
+export function problemCounts(datasets: AdminDataset[], filters: AdminField[]): Record<Problem, number> {
   const counts = Object.fromEntries(PROBLEMS.map((p) => [p, 0])) as Record<Problem, number>
-  for (const d of datasets) for (const p of PROBLEMS) if (hasProblem(d, p, facets)) counts[p] += 1
+  for (const d of datasets) for (const p of PROBLEMS) if (hasProblem(d, p, filters)) counts[p] += 1
   return counts
 }
 
@@ -71,14 +72,14 @@ export function groupDatasets(
   datasets: AdminDataset[],
   collections: AdminCollection[],
   { query, problem }: { query: string; problem: Problem | null },
-  facets: FacetDefinition[],
+  filters: AdminField[],
 ): DatasetGroup[] {
   const q = query.trim().toLowerCase()
   const groups = new Map<string | null, DatasetGroup>()
 
   for (const d of datasets) {
     const coll = collectionName(d.collection_id, collections)
-    if (problem && !hasProblem(d, problem, facets)) continue
+    if (problem && !hasProblem(d, problem, filters)) continue
     if (q && ![d.name, d.slug, coll ?? ''].some((s) => s.toLowerCase().includes(q))) continue
     const id = coll == null ? null : d.collection_id
     let group = groups.get(id)

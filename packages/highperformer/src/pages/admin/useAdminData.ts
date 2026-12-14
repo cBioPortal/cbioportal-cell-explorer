@@ -1,20 +1,21 @@
 import { createContext, useCallback, useContext, useEffect, useState } from 'react'
 import { api } from '../../api'
-import type { AdminCollection, AdminDataset, AdminDatasource, AdminFilter, FacetDefinition } from './types'
+import type { AdminCollection, AdminDataset, AdminDatasource, AdminField, AdminFilter } from './types'
 
 export interface AdminData {
   status: 'loading' | 'ready' | 'forbidden' | 'not_configured' | 'error'
   datasets: AdminDataset[]
   collections: AdminCollection[]
   datasources: AdminDatasource[]
-  facets: FacetDefinition[]
+  /** Every field (schema and custom), filters first. */
+  fields: AdminField[]
   /** Every filter, including turned-off ones, in display order. */
   filters: AdminFilter[]
   error?: string
   replaceDataset: (d: AdminDataset) => void
-  /** Refetch datasets, facet definitions and filters. */
+  /** Refetch datasets, fields and filters. */
   reload: () => Promise<void>
-  /** Slugs with a facet-column save in flight; their pickers are locked so saves never overlap. */
+  /** Slugs with a binding save in flight; their pickers are locked so saves never overlap. */
   saving: ReadonlySet<string>
   setSaving: (slug: string, on: boolean) => void
 }
@@ -26,7 +27,7 @@ const EMPTY: AdminState = {
   datasets: [],
   collections: [],
   datasources: [],
-  facets: [],
+  fields: [],
   filters: [],
 }
 
@@ -61,7 +62,7 @@ export function useAdminData(enabled = true): AdminData {
         api.GET('/api/admin/datasets'),
         api.GET('/api/admin/collections'),
         api.GET('/api/admin/datasources'),
-        api.GET('/api/admin/facets/definitions'),
+        api.GET('/api/admin/fields'),
         api.GET('/api/admin/filters'),
       ])
       if (isCancelled()) return
@@ -78,7 +79,7 @@ export function useAdminData(enabled = true): AdminData {
         datasets: ds.data!.datasets,
         collections: cs.data!.collections,
         datasources: srcs.data!.datasources,
-        facets: fs.data!.facets,
+        fields: fs.data!.fields,
         filters: fl.data!.filters,
       })
     } catch (e) {

@@ -198,50 +198,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/admin/facets/unmapped": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * List Unmapped Columns
-         * @description Obs columns the dataset's resolver did not tag, most common first.
-         *
-         *     Includes a canonical column displaced by an override or ineligible. An
-         *     untagged column is a dataset possibly missing a filter it should have;
-         *     surfacing it turns "set a mapping" into a decision someone can make.
-         */
-        get: operations["list_unmapped_columns_api_admin_facets_unmapped_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/admin/facets/definitions": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * List Facet Definitions
-         * @description The enabled filters, in sidebar order.
-         */
-        get: operations["list_facet_definitions_api_admin_facets_definitions_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/admin/datasets": {
         parameters: {
             query?: never;
@@ -464,6 +420,83 @@ export interface paths {
         get?: never;
         /** Update Filter */
         put: operations["update_filter_api_admin_filters__key__put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/fields": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Fields */
+        get: operations["list_fields_api_admin_fields_get"];
+        put?: never;
+        /** Create Field */
+        post: operations["create_field_api_admin_fields_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/fields/{key}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Update Field */
+        put: operations["update_field_api_admin_fields__key__put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/datasets/{slug}/fields/{key}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Set Binding */
+        put: operations["set_binding_api_admin_datasets__slug__fields__key__put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/fields/unbound-columns": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Unbound Columns
+         * @description Obs columns no field uses on a dataset, most common first.
+         *
+         *     A column used by a resolved binding (explicit or auto, a turned-off filter's
+         *     included) is bound; a binding that cannot be used feeds nothing, so its column
+         *     is unbound. An unbound column is a dataset possibly missing a field value it
+         *     should have.
+         */
+        get: operations["list_unbound_columns_api_admin_fields_unbound_columns_get"];
+        put?: never;
         post?: never;
         delete?: never;
         options?: never;
@@ -1135,6 +1168,18 @@ export interface components {
             /** Total */
             total: number;
         };
+        /** BindingUpdate */
+        BindingUpdate: {
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "auto" | "column" | "constant" | "none";
+            /** Column */
+            column?: string | null;
+            /** Constant */
+            constant?: string | null;
+        };
         /** BrandColorsInfo */
         BrandColorsInfo: {
             /** Ink */
@@ -1423,10 +1468,8 @@ export interface components {
             anonymous_chat: boolean;
             /** Mcp Enabled */
             mcp_enabled: boolean;
-            /** Facet Columns */
-            facet_columns: {
-                [key: string]: string | null;
-            };
+            /** Bindings */
+            bindings: components["schemas"]["FieldBindingResponse"][];
             metadata?: components["schemas"]["DatasetMetadataAdminResponse"] | null;
         };
         /** DatasetCollectionRef */
@@ -1591,6 +1634,10 @@ export interface components {
             } | null;
             collection?: components["schemas"]["DatasetCollectionRef"] | null;
             metadata?: components["schemas"]["DatasetMetadataResponse"] | null;
+            /** Filter Values */
+            filter_values: {
+                [key: string]: string[];
+            };
         };
         /** DatasetUpdate */
         DatasetUpdate: {
@@ -1618,10 +1665,6 @@ export interface components {
             mcp_enabled?: boolean | null;
             /** Collection Id */
             collection_id?: string | null;
-            /** Facet Columns */
-            facet_columns?: {
-                [key: string]: string | null;
-            } | null;
         };
         /** DatasourceCreate */
         DatasourceCreate: {
@@ -1689,24 +1732,6 @@ export interface components {
             /** Gene Reference */
             gene_reference: string;
         };
-        /** FacetDefinitionListResponse */
-        FacetDefinitionListResponse: {
-            /** Facets */
-            facets: components["schemas"]["FacetDefinitionResponse"][];
-        };
-        /** FacetDefinitionResponse */
-        FacetDefinitionResponse: {
-            /** Key */
-            key: string;
-            /** Label */
-            label: string;
-            /** Order */
-            order: number;
-            /** Canonical */
-            canonical: string;
-            /** Suggested */
-            suggested: string[];
-        };
         /** FeedbackRequest */
         FeedbackRequest: {
             /**
@@ -1732,23 +1757,45 @@ export interface components {
              */
             updated_at: string;
         };
-        /** FilterAdminResponse */
-        FilterAdminResponse: {
+        /** FieldAdminResponse */
+        FieldAdminResponse: {
             /** Key */
             key: string;
             /** Label */
             label: string;
-            /** Order */
-            order: number;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "schema" | "custom";
             /** Canonical */
             canonical: string;
             /** Suggested */
             suggested: string[];
-            /** Enabled */
-            enabled: boolean;
+            /** Description */
+            description: string | null;
+            filter: components["schemas"]["FieldFilterInfo"] | null;
         };
-        /** FilterCreate */
-        FilterCreate: {
+        /** FieldBindingResponse */
+        FieldBindingResponse: {
+            /** Field */
+            field: string;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "auto" | "column" | "constant" | "none";
+            /** Column */
+            column: string | null;
+            /** Constant */
+            constant: string | null;
+            /** Values */
+            values: string[] | null;
+            /** Problem */
+            problem: ("missing" | "ineligible") | null;
+        };
+        /** FieldCreate */
+        FieldCreate: {
             /** Key */
             key: string;
             /** Label */
@@ -1760,6 +1807,50 @@ export interface components {
              * @default []
              */
             suggested: string[];
+            /** Description */
+            description?: string | null;
+        };
+        /** FieldFilterInfo */
+        FieldFilterInfo: {
+            /** Order */
+            order: number;
+            /** Enabled */
+            enabled: boolean;
+        };
+        /** FieldListAdmin */
+        FieldListAdmin: {
+            /** Fields */
+            fields: components["schemas"]["FieldAdminResponse"][];
+        };
+        /** FieldUpdate */
+        FieldUpdate: {
+            /** Label */
+            label?: string | null;
+            /** Canonical */
+            canonical?: string | null;
+            /** Suggested */
+            suggested?: string[] | null;
+            /**
+             * Description
+             * @description Omit to keep. Send "" to clear; null is rejected (422).
+             */
+            description?: string | null;
+        };
+        /** FilterAdd */
+        FilterAdd: {
+            /** Field */
+            field: string;
+        };
+        /** FilterAdminResponse */
+        FilterAdminResponse: {
+            /** Key */
+            key: string;
+            /** Label */
+            label: string;
+            /** Order */
+            order: number;
+            /** Enabled */
+            enabled: boolean;
         };
         /** FilterListAdmin */
         FilterListAdmin: {
@@ -1787,14 +1878,8 @@ export interface components {
         };
         /** FilterUpdate */
         FilterUpdate: {
-            /** Label */
-            label?: string | null;
-            /** Canonical */
-            canonical?: string | null;
-            /** Suggested */
-            suggested?: string[] | null;
             /** Enabled */
-            enabled?: boolean | null;
+            enabled: boolean;
         };
         /** GrantsRevokedResponse */
         GrantsRevokedResponse: {
@@ -2152,17 +2237,17 @@ export interface components {
             /** Thread Id */
             thread_id?: string | null;
         };
-        /** UnmappedColumn */
-        UnmappedColumn: {
+        /** UnboundColumn */
+        UnboundColumn: {
             /** Name */
             name: string;
             /** Dataset Count */
             dataset_count: number;
         };
-        /** UnmappedFacetsResponse */
-        UnmappedFacetsResponse: {
+        /** UnboundColumnsResponse */
+        UnboundColumnsResponse: {
             /** Columns */
-            columns: components["schemas"]["UnmappedColumn"][];
+            columns: components["schemas"]["UnboundColumn"][];
         };
         /**
          * User
@@ -2590,46 +2675,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    list_unmapped_columns_api_admin_facets_unmapped_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["UnmappedFacetsResponse"];
-                };
-            };
-        };
-    };
-    list_facet_definitions_api_admin_facets_definitions_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["FacetDefinitionListResponse"];
                 };
             };
         };
@@ -3074,7 +3119,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["FilterCreate"];
+                "application/json": components["schemas"]["FilterAdd"];
             };
         };
         responses: {
@@ -3162,6 +3207,150 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_fields_api_admin_fields_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FieldListAdmin"];
+                };
+            };
+        };
+    };
+    create_field_api_admin_fields_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FieldCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FieldAdminResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_field_api_admin_fields__key__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FieldUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FieldAdminResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_binding_api_admin_datasets__slug__fields__key__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: string;
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BindingUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FieldBindingResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_unbound_columns_api_admin_fields_unbound_columns_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnboundColumnsResponse"];
                 };
             };
         };

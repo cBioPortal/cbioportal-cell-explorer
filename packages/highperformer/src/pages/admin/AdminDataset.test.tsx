@@ -53,7 +53,7 @@ function dataset(overrides: Partial<DatasetT>): DatasetT {
     chat_enabled: true,
     anonymous_chat: false,
     mcp_enabled: false,
-    facet_columns: {},
+    bindings: [],
     metadata: null,
     ...overrides,
   }
@@ -75,7 +75,7 @@ function renderAt(
     datasets,
     collections: [{ id: 'c1', name: 'Coll One' } as AdminData['collections'][number]],
     datasources: [{ id: 'src', name: 'Src Name', base_url: 'https://cdn.example/root' } as AdminData['datasources'][number]],
-    facets: [],
+    fields: [],
   }
   render(
     <MemoryRouter initialEntries={[url]}>

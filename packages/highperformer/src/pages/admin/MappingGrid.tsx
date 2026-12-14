@@ -3,10 +3,11 @@ import { Link } from 'react-router-dom'
 import { Checkbox, Input, Popover, Space, Table, Tag, Tooltip, Typography } from 'antd'
 import type { ColumnsType } from 'antd/es/table'
 import { displayName, groupDatasets, type DatasetGroup } from './datasetGroups'
-import FilterPicker from './FilterPicker'
-import { filterCoverage, filterState, needsAttention, type FilterCoverage, type FilterState } from './filterMapping'
+import BindingPicker from './BindingPicker'
+import { bindingFor, enabledFilters, filterCoverage, filterState, needsAttention, type FilterCoverage, type FilterState } from './filterMapping'
 import { DANGER, WARN, plural } from './statusIcons'
-import type { AdminCollection, AdminDataset, FacetDefinition, ObsColumn } from './types'
+import { useAdminContext } from './useAdminData'
+import type { AdminCollection, AdminDataset, AdminField, ObsColumn } from './types'
 
 const { Text } = Typography
 
@@ -50,7 +51,7 @@ const CLIP = { overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap
 const SET_BLUE = '#1677ff'
 
 /** How a cell reads at a glance; the popover holds the detail. */
-function CellFace({ facet, state }: { facet: FacetDefinition; state: FilterState }) {
+function CellFace({ facet, state }: { facet: AdminField; state: FilterState }) {
   switch (state.kind) {
     case 'auto':
       return <Text type="secondary" style={{ ...MONO, ...CLIP }}>{state.column.name}</Text>
@@ -59,6 +60,13 @@ function CellFace({ facet, state }: { facet: FacetDefinition; state: FilterState
         <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, maxWidth: '100%' }}>
           <span style={{ ...MONO, ...CLIP, fontWeight: 600, color: SET_BLUE }}>{state.column.name}</span>
           <Tag color="blue" style={{ marginInlineEnd: 0, fontSize: 10, lineHeight: '14px', paddingInline: 3 }}>set</Tag>
+        </span>
+      )
+    case 'constant':
+      return (
+        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, maxWidth: '100%' }}>
+          <span style={{ ...CLIP, fontWeight: 600 }}>{state.value}</span>
+          <Tag color="gold" style={{ marginInlineEnd: 0, fontSize: 10, lineHeight: '14px', paddingInline: 3 }}>constant</Tag>
         </span>
       )
     case 'none':
@@ -84,13 +92,15 @@ function CellFace({ facet, state }: { facet: FacetDefinition; state: FilterState
   }
 }
 
-function MappingCell({ dataset, facet }: { dataset: AdminDataset; facet: FacetDefinition }) {
+function MappingCell({ dataset, facet }: { dataset: AdminDataset; facet: AdminField }) {
+  const { reload } = useAdminContext()
   const state = filterState(dataset, facet)
-  if (state.kind === 'unknown') return null
+  const binding = bindingFor(dataset, facet.key)
+  if (state.kind === 'unknown' || !binding) return null
   const column = state.kind === 'auto' || state.kind === 'set' ? state.column : null
   const content = (
     <Space orientation="vertical" size={12} style={{ maxWidth: 440 }}>
-      <FilterPicker dataset={dataset} facet={facet} />
+      <BindingPicker dataset={dataset} field={facet} binding={binding} onSaved={() => reload()} />
       {column && <ColumnValues column={column} />}
       <Link to={`/admin/datasets/${dataset.slug}?tab=fields`}>Open dataset →</Link>
     </Space>
@@ -114,14 +124,14 @@ function coverageNote(c: FilterCoverage): string {
   return [`${c.fed} of ${c.known}`, ...extra].join(' · ')
 }
 
-function coverageTip(c: FilterCoverage, f: FacetDefinition): string {
+function coverageTip(c: FilterCoverage, f: AdminField): string {
   const parts = [
-    c.set ? `${c.set} set by hand` : null,
+    c.set ? `${c.set} set by hand (a column or a constant)` : null,
     c.none ? `${c.none} blocked` : null,
     c.broken ? `${c.broken} set to a column that is missing or has no values` : null,
   ].filter(Boolean)
   return (
-    `${c.fed} of ${c.known} harvested datasets have a column for ${f.label}` +
+    `${c.fed} of ${c.known} harvested datasets have values for ${f.label}` +
     (parts.length ? `; ${parts.join('; ')}` : '') +
     `. Auto uses the column named ${f.canonical}.`
   )
@@ -130,19 +140,20 @@ function coverageTip(c: FilterCoverage, f: FacetDefinition): string {
 interface Props {
   datasets: AdminDataset[]
   collections: AdminCollection[]
-  facets: FacetDefinition[]
+  /** Every field; the grid has a column per turned-on filter. */
+  fields: AdminField[]
 }
 
-export default function MappingGrid({ datasets, collections, facets }: Props) {
+export default function MappingGrid({ datasets, collections, fields }: Props) {
   const [query, setQuery] = useState('')
   const [onlyAttention, setOnlyAttention] = useState(false)
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set())
 
-  const ordered = useMemo(() => [...facets].sort((a, b) => a.order - b.order), [facets])
+  const ordered = useMemo(() => enabledFilters(fields), [fields])
   const coverage = useMemo(() => filterCoverage(datasets, ordered), [datasets, ordered])
 
   const rows: Row[] = useMemo(() => {
-    const groups = groupDatasets(datasets, collections, { query, problem: null }, facets)
+    const groups = groupDatasets(datasets, collections, { query, problem: null }, ordered)
     return groups
       .map((g): Row => {
         const children: Row[] = g.datasets
@@ -224,7 +235,7 @@ export default function MappingGrid({ datasets, collections, facets }: Props) {
     <Space orientation="vertical" size="middle" style={{ width: '100%' }}>
       <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
         <Text type="secondary">
-          Which column feeds each filter. Click a cell to change it; changes save immediately.
+          Which column or constant feeds each filter. Click a cell to change it; changes save immediately.
         </Text>
         <Space wrap>
           <Checkbox checked={onlyAttention} onChange={(e) => setOnlyAttention(e.target.checked)} aria-label="Only needs attention">

@@ -24,11 +24,10 @@ export const NOT_ANNOTATED = '__not_annotated__'
 /**
  * A dataset counts as annotated once it declares any facet value at all.
  *
- * `facets` is three-state and the states are not interchangeable: `null` means
- * ingestion has not run, `{}` means it ran and found nothing indexable, and a
- * populated object means values were found. The first two look identical to
- * someone browsing — neither offers anything to filter by — but only one of
- * them will ever change, so the distinction is kept in the data.
+ * `facets` comes from the API's per-dataset `filter_values`: a populated object
+ * means some filter has values, `{}` means none do, and `null` only appears when
+ * the response lacks `filter_values`. Neither of the last two offers anything
+ * to filter by.
  */
 export function isAnnotated(entry: DatasetEntry): boolean {
   const f = entry.facets

@@ -6,14 +6,16 @@ import {
   problemCounts,
   summarise,
 } from './datasetGroups'
-import type { AdminCollection, AdminDataset, FacetDefinition } from './types'
+import type { AdminCollection, AdminDataset, AdminField } from './types'
 
 const facets = [
-  { key: 'tissue', label: 'Tissue', canonical: 'tissue', suggested: [], order: 0 },
-  { key: 'assay', label: 'Assay', canonical: 'assay', suggested: [], order: 1 },
-] as unknown as FacetDefinition[]
+  { key: 'tissue', label: 'Tissue', canonical: 'tissue', suggested: [], filter: { order: 0, enabled: true } },
+  { key: 'assay', label: 'Assay', canonical: 'assay', suggested: [], filter: { order: 1, enabled: true } },
+] as unknown as AdminField[]
 
-const col = (name: string, facet: string | null = null) => ({ name, dtype: 'categorical', values: ['a'], facet })
+const col = (name: string) => ({ name, dtype: 'categorical', values: ['a'] })
+const auto = (field: string, column: string | null) =>
+  ({ field, state: 'auto', column, constant: null, values: null, problem: null }) as const
 
 type Metadata = NonNullable<AdminDataset['metadata']>
 
@@ -46,7 +48,7 @@ function dataset(overrides: Partial<AdminDataset>): AdminDataset {
     chat_enabled: false,
     anonymous_chat: false,
     mcp_enabled: false,
-    facet_columns: {},
+    bindings: [],
     metadata: metadata(),
     ...overrides,
   }
@@ -101,13 +103,17 @@ describe('problemCounts', () => {
 })
 
 describe('missing-filters', () => {
-  const withCols = (slug: string, cols: unknown[]) =>
-    dataset({ slug, metadata: metadata({ obs_columns: cols } as Partial<Metadata>) })
+  const withCols = (slug: string, cols: string[]) =>
+    dataset({
+      slug,
+      bindings: facets.map((f) => auto(f.key, cols.includes(f.key) ? f.key : null)),
+      metadata: metadata({ obs_columns: cols.map(col) } as Partial<Metadata>),
+    })
 
   it('counts a dataset with one missing filter, not never-harvested ones', () => {
     const list = [
-      withCols('one-missing', [col('tissue', 'tissue')]),
-      withCols('all-set', [col('tissue', 'tissue'), col('assay', 'assay')]),
+      withCols('one-missing', ['tissue']),
+      withCols('all-set', ['tissue', 'assay']),
       dataset({ slug: 'never', metadata: null }),
     ]
     expect(problemCounts(list, facets)['missing-filters']).toBe(1)

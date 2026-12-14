@@ -2,16 +2,16 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testi
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import FiltersSettings from './FiltersSettings'
 import { AdminDataContext, type AdminData } from './useAdminData'
-import type { AdminDataset, AdminFilter, ObsColumn } from './types'
+import type { AdminDataset, AdminField, AdminFilter } from './types'
 
 // Results come from a plain function: a vi.fn() wrapping a rejected promise leaves a derived rejection unhandled.
 const result = vi.hoisted(() => ({
   impl: (() => Promise.resolve(undefined)) as () => Promise<unknown>,
 }))
-const calls = vi.hoisted(() => ({ addFilter: vi.fn(), updateFilter: vi.fn(), reorderFilters: vi.fn() }))
+const calls = vi.hoisted(() => ({ addFilter: vi.fn(), setFilterEnabled: vi.fn(), reorderFilters: vi.fn() }))
 vi.mock('./filtersApi', () => ({
   addFilter: (...args: unknown[]) => { calls.addFilter(...args); return result.impl() },
-  updateFilter: (...args: unknown[]) => { calls.updateFilter(...args); return result.impl() },
+  setFilterEnabled: (...args: unknown[]) => { calls.setFilterEnabled(...args); return result.impl() },
   reorderFilters: (...args: unknown[]) => { calls.reorderFilters(...args); return result.impl() },
 }))
 
@@ -30,32 +30,41 @@ beforeEach(() => {
 })
 
 const filter = (key: string, label: string, order: number, extra: Partial<AdminFilter> = {}): AdminFilter => ({
-  key, label, order, canonical: key, suggested: [], enabled: true, ...extra,
+  key, label, order, enabled: true, ...extra,
 })
 const FOUR = [
-  filter('tissue', 'Tissue', 10, { suggested: ['organ', 'tissue_type'] }),
+  filter('tissue', 'Tissue', 10),
   filter('cell_type', 'Cell type', 20),
   filter('disease', 'Disease', 30),
   filter('assay', 'Assay', 40),
 ]
+const NON_FILTERS: AdminField[] = [
+  { key: 'organism', label: 'Organism', kind: 'schema', canonical: 'organism', suggested: [], description: null, filter: null },
+  { key: 'tumor_grade', label: 'Tumor grade', kind: 'custom', canonical: 'grade', suggested: [], description: null, filter: null },
+]
+const asField = (f: AdminFilter): AdminField => ({
+  key: f.key, label: f.label, kind: 'schema', canonical: f.key, suggested: [], description: null,
+  filter: { order: f.order, enabled: f.enabled },
+})
 
-const col = (name: string, facet: string | null = null): ObsColumn => ({ name, dtype: 'categorical', values: ['x'], facet })
-const dataset = (slug: string, columns: ObsColumn[] | null): AdminDataset => ({
-  id: slug, slug, name: slug, facet_columns: {},
-  metadata: columns == null ? null : { obs_columns: columns, fetched_at: '2026-12-01T00:00:00Z' },
+const binding = (field: string, column: string | null): AdminDataset['bindings'][number] => ({
+  field, state: column ? 'auto' : 'none', column, constant: null, values: column ? ['x'] : null, problem: null,
+})
+const dataset = (slug: string, bindings: AdminDataset['bindings']): AdminDataset => ({
+  id: slug, slug, name: slug, bindings,
 } as unknown as AdminDataset)
-// only_disease is fed by Disease alone; both is fed by Tissue and Disease; never is unknown.
+// only_disease is fed by Disease alone; both is fed by Tissue and Disease; bare has no binding at all.
 const DATASETS = [
-  dataset('only_disease', [col('disease', 'disease')]),
-  dataset('both', [col('tissue', 'tissue'), col('disease', 'disease')]),
-  dataset('never', null),
+  dataset('only_disease', [binding('disease', 'disease'), binding('tissue', null)]),
+  dataset('both', [binding('tissue', 'tissue'), binding('disease', 'disease')]),
+  dataset('bare', []),
 ]
 
 function renderPage(filters: AdminFilter[] = FOUR, reload: () => Promise<void> = async () => {}) {
   const reloadSpy = vi.fn(reload)
   const value = {
     status: 'ready', datasets: DATASETS, collections: [], datasources: [],
-    facets: filters.filter((f) => f.enabled).map(({ enabled: _e, ...f }) => f),
+    fields: [...filters.map(asField), ...NON_FILTERS],
     filters, reload: reloadSpy, replaceDataset: () => {}, saving: new Set<string>(), setSaving: () => {},
   } as unknown as AdminData
   render(
@@ -78,10 +87,6 @@ describe('FiltersSettings', () => {
     renderPage()
     expect(screen.getByText('Main filters')).toBeTruthy()
     expect(labelsInOrder()).toEqual(['Tissue', 'Cell type', 'Disease', 'Assay'])
-    const tissue = screen.getAllByRole('row')[1]
-    expect(within(tissue).getByText('tissue', { selector: 'code' })).toBeTruthy()
-    expect(within(tissue).getByText('organ')).toBeTruthy()
-    expect(within(tissue).getByText('tissue_type')).toBeTruthy()
   })
 
   it('reorder sends new key order', async () => {
@@ -98,14 +103,14 @@ describe('FiltersSettings', () => {
     fireEvent.click(screen.getByRole('switch', { name: 'Disease on' }))
     const confirm = await dialog('Turn off Disease?')
     expect(within(confirm).getByText(
-      'Disease disappears from the homepage and Fields pages. Datasets keep their mappings; turning it back on restores them.',
+      'Disease disappears from the homepage and the Mapping grid. Datasets keep their columns and constants; turning it back on restores them.',
     )).toBeTruthy()
     expect(within(confirm).getByText('1 dataset would have no main filter and move to Unannotated on the homepage.')).toBeTruthy()
-    expect(calls.updateFilter).not.toHaveBeenCalled()
+    expect(calls.setFilterEnabled).not.toHaveBeenCalled()
     expect(within(confirm).getByRole('button', { name: 'Turn off' }).classList.contains('ant-btn-dangerous')).toBe(true)
     fireEvent.click(within(confirm).getByRole('button', { name: 'Turn off' }))
     await waitFor(() => expect(reload).toHaveBeenCalled())
-    expect(calls.updateFilter).toHaveBeenCalledWith('disease', { enabled: false })
+    expect(calls.setFilterEnabled).toHaveBeenCalledWith('disease', false)
   })
 
   it('switch off leaves out the count when every dataset keeps a main filter', async () => {
@@ -120,14 +125,14 @@ describe('FiltersSettings', () => {
     fireEvent.click(screen.getByRole('switch', { name: 'Disease on' }))
     fireEvent.click(within(await dialog('Turn off Disease?')).getByRole('button', { name: 'Cancel' }))
     await waitFor(() => expect(modalTitle('Turn off Disease?')).toBeNull())
-    expect(calls.updateFilter).not.toHaveBeenCalled()
+    expect(calls.setFilterEnabled).not.toHaveBeenCalled()
   })
 
   it('switch on saves immediately', async () => {
     const { reload } = renderPage([...FOUR.slice(0, 3), filter('assay', 'Assay', 40, { enabled: false })])
     fireEvent.click(screen.getByRole('switch', { name: 'Assay on' }))
     await waitFor(() => expect(reload).toHaveBeenCalled())
-    expect(calls.updateFilter).toHaveBeenCalledWith('assay', { enabled: true })
+    expect(calls.setFilterEnabled).toHaveBeenCalledWith('assay', true)
   })
 
   it('last enabled filter cannot be switched off', async () => {
@@ -139,77 +144,46 @@ describe('FiltersSettings', () => {
     expect(await screen.findByText('At least one filter must stay on')).toBeTruthy()
   })
 
-  it('canonical change confirmation', async () => {
+  it('has no per-filter edit or canonical column (those live on the Fields tab)', () => {
+    renderPage()
+    expect(screen.queryByRole('button', { name: /^Edit / })).toBeNull()
+    expect(screen.queryByRole('columnheader', { name: 'Canonical column' })).toBeNull()
+  })
+
+  it('add a field as filter offers only non-filter fields and posts the field', async () => {
     const { reload } = renderPage()
-    fireEvent.click(screen.getByRole('button', { name: 'Edit Tissue' }))
-    const editor = await dialog('Edit Tissue')
-    expect(within(editor).getByLabelText('Key').hasAttribute('disabled')).toBe(true)
-    fireEvent.change(within(editor).getByLabelText('Canonical column'), { target: { value: 'organ_name' } })
-    fireEvent.click(within(editor).getByRole('button', { name: 'Save' }))
-    const confirm = await dialog('Change canonical column?')
-    expect(within(confirm).getByText(/Auto will use/).textContent).toBe(
-      'Auto will use organ_name instead of tissue for every dataset.',
+    fireEvent.click(screen.getByRole('button', { name: /Add a field as filter/ }))
+    const editor = await dialog('Add a field as filter')
+    fireEvent.mouseDown(within(editor).getByRole('combobox'))
+    expect(await screen.findByTitle('Organism')).toBeTruthy()
+    expect(screen.getByTitle('Tumor grade')).toBeTruthy()
+    expect(screen.queryByTitle('Tissue')).toBeNull()
+    fireEvent.click(screen.getByTitle('Tumor grade'))
+    fireEvent.click(within(editor).getByRole('button', { name: 'Add' }))
+    await waitFor(() => expect(reload).toHaveBeenCalled())
+    expect(calls.addFilter).toHaveBeenCalledWith('tumor_grade')
+  })
+
+  it('add is disabled when every field is already a filter', () => {
+    const value = {
+      status: 'ready', datasets: [], collections: [], datasources: [],
+      fields: FOUR.map(asField), filters: FOUR, reload: async () => {}, replaceDataset: () => {},
+      saving: new Set<string>(), setSaving: () => {},
+    } as unknown as AdminData
+    render(
+      <AdminDataContext.Provider value={value}>
+        <FiltersSettings />
+      </AdminDataContext.Provider>,
     )
-    expect(calls.updateFilter).not.toHaveBeenCalled()
-    // Not destructive: a neutral primary button, unlike turn-off.
-    expect(within(confirm).getByRole('button', { name: 'Change' }).classList.contains('ant-btn-dangerous')).toBe(false)
-    fireEvent.click(within(confirm).getByRole('button', { name: 'Change' }))
-    await waitFor(() => expect(reload).toHaveBeenCalled())
-    expect(calls.updateFilter).toHaveBeenCalledWith('tissue', { canonical: 'organ_name' })
-  })
-
-  it('edit sends only the changed fields', async () => {
-    renderPage()
-    fireEvent.click(screen.getByRole('button', { name: 'Edit Cell type' }))
-    const editor = await dialog('Edit Cell type')
-    fireEvent.change(within(editor).getByLabelText('Label'), { target: { value: 'Cell types' } })
-    fireEvent.click(within(editor).getByRole('button', { name: 'Save' }))
-    await waitFor(() => expect(calls.updateFilter).toHaveBeenCalledWith('cell_type', { label: 'Cell types' }))
-    expect(modalTitle('Change canonical column?')).toBeNull()
-  })
-
-  it('add modal generates key tumor_grade from "Tumor grade" and sends body', async () => {
-    const { reload } = renderPage()
-    fireEvent.click(screen.getByRole('button', { name: /Add filter/ }))
-    const editor = await dialog('Add filter')
-    fireEvent.change(within(editor).getByLabelText('Label'), { target: { value: 'Tumor grade' } })
-    await waitFor(() => expect((within(editor).getByLabelText('Key') as HTMLInputElement).value).toBe('tumor_grade'))
-    fireEvent.change(within(editor).getByLabelText('Canonical column'), { target: { value: 'tumor_grade' } })
-    const suggested = within(editor).getByLabelText('Suggested names')
-    fireEvent.change(suggested, { target: { value: 'grade' } })
-    fireEvent.keyDown(suggested, { key: 'Enter', code: 'Enter', keyCode: 13 })
-    fireEvent.click(within(editor).getByRole('button', { name: 'Add' }))
-    await waitFor(() => expect(reload).toHaveBeenCalled())
-    expect(calls.addFilter).toHaveBeenCalledWith({
-      key: 'tumor_grade', label: 'Tumor grade', canonical: 'tumor_grade', suggested: ['grade'],
-    })
-  })
-
-  it('a key typed by hand stops following the label, and bad keys are refused', async () => {
-    renderPage()
-    fireEvent.click(screen.getByRole('button', { name: /Add filter/ }))
-    const editor = await dialog('Add filter')
-    fireEvent.change(within(editor).getByLabelText('Label'), { target: { value: '3D stage!' } })
-    await waitFor(() => expect((within(editor).getByLabelText('Key') as HTMLInputElement).value).toBe('f_3d_stage'))
-    fireEvent.change(within(editor).getByLabelText('Key'), { target: { value: 'order' } })
-    fireEvent.change(within(editor).getByLabelText('Label'), { target: { value: 'Stage' } })
-    expect((within(editor).getByLabelText('Key') as HTMLInputElement).value).toBe('order')
-    fireEvent.change(within(editor).getByLabelText('Canonical column'), { target: { value: 'stage' } })
-    fireEvent.click(within(editor).getByRole('button', { name: 'Add' }))
-    expect(await within(editor).findByText('order is reserved')).toBeTruthy()
-    expect(calls.addFilter).not.toHaveBeenCalled()
+    expect(screen.getByRole('button', { name: /Add a field as filter/ }).hasAttribute('disabled')).toBe(true)
   })
 
   it('server error shown', async () => {
-    result.impl = () => Promise.reject(new Error('organ is already a name of Tissue'))
-    const { reload } = renderPage()
-    fireEvent.click(screen.getByRole('button', { name: 'Edit Cell type' }))
-    const editor = await dialog('Edit Cell type')
-    fireEvent.change(within(editor).getByLabelText('Label'), { target: { value: 'Organ' } })
-    fireEvent.click(within(editor).getByRole('button', { name: 'Save' }))
-    expect(await screen.findByText('organ is already a name of Tissue')).toBeTruthy()
-    // The editor stays open so the admin can fix the value.
-    expect(modalTitle('Edit Cell type')).toBeTruthy()
+    result.impl = () => Promise.reject(new Error('at least one filter must stay on'))
+    renderPage()
+    fireEvent.click(screen.getByRole('switch', { name: 'Assay on' }))
+    fireEvent.click(within(await dialog('Turn off Assay?')).getByRole('button', { name: 'Turn off' }))
+    expect(await screen.findByText('at least one filter must stay on')).toBeTruthy()
   })
 
   it('reloads after a failed save so stale settings recover', async () => {
