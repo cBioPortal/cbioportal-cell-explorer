@@ -45,9 +45,12 @@ export async function openDatasetStores(
   dataset: AdminDataset,
   datasource: AdminDatasource,
   store: AdminStore,
+  /** The store's recorded gene symbol column; null/absent names genes by the var index. */
+  symbolColumn?: string | null,
 ): Promise<DatasetStores> {
   const { url, overrides } = await datasetAccess(slug, dataset, datasource, store)
   const adata = await AnnDataStore.open(url, overrides)
+  adata.setGeneSymbolColumn(symbolColumn ?? null)
   const strata = await StrataStore.fromZarrStore(adata.zarrStore)
   return { strata, adata }
 }

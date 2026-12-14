@@ -32,6 +32,8 @@ const sameColumns = (a: string[], b: string[]) => a.length === b.length && a.eve
 export default function StrataTab({ dataset: activeDataset, datasource, store }: Props) {
   // The dataset as the selected store describes it (summary, strata).
   const dataset = useMemo(() => ({ ...activeDataset, metadata: store.metadata, path: store.path }), [activeDataset, store])
+  // The selected store's gene symbol column (null: the var index).
+  const symbolColumn = store.descriptors?.effective.gene_symbol_column ?? null
   const strata = dataset.metadata?.strata ?? null
   const atomic = strata?.atomic ?? null
 
@@ -51,7 +53,7 @@ export default function StrataTab({ dataset: activeDataset, datasource, store }:
 
   const getStores = (): Promise<DatasetStores> => {
     if (!storesRef.current) {
-      const p = openDatasetStores(dataset.slug, dataset, datasource, store)
+      const p = openDatasetStores(dataset.slug, dataset, datasource, store, symbolColumn)
       storesRef.current = p
       p.catch(() => {
         if (storesRef.current === p) storesRef.current = null
@@ -157,7 +159,7 @@ export default function StrataTab({ dataset: activeDataset, datasource, store }:
 
   const geneTools = (
     <GeneSearch
-      loadGenes={() => getStores().then((st) => geneNames(st.adata))}
+      loadGenes={() => getStores().then((st) => geneNames(st.adata, symbolColumn))}
       value={gene}
       onChange={pickGene}
       loading={geneBusy}
@@ -216,7 +218,7 @@ export default function StrataTab({ dataset: activeDataset, datasource, store }:
         dataset={dataset}
         counts={counts}
         countsError={openError ?? countsError}
-        loadSample={atomic ? () => getStores().then((st) => loadRawSample(st.adata, atomic.axes)) : undefined}
+        loadSample={atomic ? () => getStores().then((st) => loadRawSample(st.adata, atomic.axes, symbolColumn)) : undefined}
         selectedTable={selectedTable}
         onSelectTable={atomic ? selectTable : undefined}
         afterDiagram={groups}

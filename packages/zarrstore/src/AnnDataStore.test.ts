@@ -1,4 +1,4 @@
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi } from "vitest";
 import { AnnDataStore } from "./AnnDataStore";
 import { ZarrStore } from "./ZarrStore";
 import type { ArrayResult } from "./decoders";
@@ -340,3 +340,52 @@ describe('AnnDataStore.open overrides', () => {
     expect(store.nObs).toBeGreaterThan(0)
   })
 })
+
+describe("AnnDataStore gene symbol column", () => {
+  // Both columns exist; each gene's label is "<column>:<index>" so the label shows which column was read.
+  async function labelOfFirstGene(setup: (adata: AnnDataStore) => void): Promise<string | undefined> {
+    const adata = await AnnDataStore.open(TEST_URL);
+    const [gene] = await adata.varNames();
+    const names = await adata.varNames();
+    vi.spyOn(adata, "varColumns").mockResolvedValue(["feature_name", "gene_symbols"]);
+    vi.spyOn(adata, "varColumn").mockImplementation(async (col: string) => names.map((_, i) => `${col}:${i}`));
+    setup(adata);
+    await adata.geneExpression(String(gene));
+    const detail = performance
+      .getEntriesByType("measure")
+      .map((e) => (e as PerformanceMeasure).detail as { key?: string; label?: string } | undefined)
+      .filter((d) => d?.key === `geneExpression:${gene}`);
+    return detail.at(-1)?.label;
+  }
+
+  it("labels a gene from the column set with setGeneSymbolColumn", async () => {
+    expect(await labelOfFirstGene((a) => a.setGeneSymbolColumn("feature_name"))).toBe("feature_name:0");
+  });
+
+  it("labels from the other column when that one is set", async () => {
+    expect(await labelOfFirstGene((a) => a.setGeneSymbolColumn("gene_symbols"))).toBe("gene_symbols:0");
+  });
+
+  it("a column change does not leave the old label on cache hits", async () => {
+    const adata = await AnnDataStore.open(TEST_URL);
+    const [gene] = await adata.varNames();
+    const names = await adata.varNames();
+    vi.spyOn(adata, "varColumns").mockResolvedValue(["feature_name", "gene_symbols"]);
+    vi.spyOn(adata, "varColumn").mockImplementation(async (col: string) => names.map((_, i) => `${col}:${i}`));
+    const labels = () =>
+      performance
+        .getEntriesByType("measure")
+        .map((e) => (e as PerformanceMeasure).detail as { key?: string; label?: string } | undefined)
+        .filter((d) => d?.key === `geneExpression:${gene}`);
+    adata.setGeneSymbolColumn("feature_name");
+    await adata.geneExpression(String(gene));
+    adata.setGeneSymbolColumn("gene_symbols");
+    await adata.geneExpression(String(gene));
+    expect(labels().at(-1)?.label).not.toBe("feature_name:0");
+  });
+
+  it("gives no label when the column is null or never set (the var index is the name)", async () => {
+    expect(await labelOfFirstGene((a) => a.setGeneSymbolColumn(null))).toBeUndefined();
+    expect(await labelOfFirstGene(() => {})).toBeUndefined();
+  });
+});

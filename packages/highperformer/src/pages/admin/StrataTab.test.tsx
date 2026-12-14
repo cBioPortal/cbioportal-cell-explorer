@@ -106,6 +106,17 @@ describe('StrataTab', () => {
     expect(screen.queryByRole('button', { name: /refresh/i })).toBeNull()
   })
 
+  it("opens the store with its recorded gene symbol column", async () => {
+    vi.mocked(openDatasetStores).mockResolvedValue(mockStores() as never)
+    const store = {
+      ...props(ds(both)).store,
+      descriptors: { detected: null, overrides: {}, effective: { gene_symbol_column: 'feature_name' } },
+    } as unknown as AdminStore
+    render(<StrataTab {...props(ds(both))} store={store} />)
+    await waitFor(() => expect(openDatasetStores).toHaveBeenCalled())
+    expect(vi.mocked(openDatasetStores).mock.calls[0][4]).toBe('feature_name')
+  })
+
   it('shows none state', () => {
     render(<StrataTab {...props(ds({ schema_version: '1.0', atomic: null, coarse: [] }))} />)
     expect(screen.getByText('No strata tables. Grouped questions about this dataset scan the raw data.')).toBeTruthy()

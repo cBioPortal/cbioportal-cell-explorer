@@ -1,5 +1,5 @@
 export { ZarrStore } from "./ZarrStore";
-export { AnnDataStore, GENE_SYMBOL_COLUMNS } from "./AnnDataStore";
+export { AnnDataStore } from "./AnnDataStore";
 export { ConsolidatedStore, buildV3Cache, buildV2Cache } from "./ConsolidatedStore";
 export { InstrumentedStore } from "./InstrumentedStore";
 export type { FetchStats } from "./InstrumentedStore";
