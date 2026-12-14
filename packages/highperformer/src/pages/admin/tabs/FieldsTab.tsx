@@ -1,16 +1,15 @@
-import { useMemo, useState } from 'react'
+import { useMemo, useState, type HTMLAttributes } from 'react'
 import { Card, Checkbox, Input, Space, Table, Tag, Typography } from 'antd'
-import FilterPicker from '../FilterPicker'
-import { filterState, isHarvested, usedBy } from '../filterMapping'
+import BindingPicker from '../BindingPicker'
+import { bindingState, isHarvested, usedBy } from '../filterMapping'
 import { DANGER, plural } from '../statusIcons'
 import { otherColumns } from '../tagMapping'
 import { useAdminContext } from '../useAdminData'
-import type { AdminDataset, FacetDefinition, ObsColumn } from '../types'
+import type { AdminDataset, AdminField, FieldBinding, ObsColumn } from '../types'
 
 const { Text } = Typography
 
 const PREVIEW = 20
-const BORDER = '1px solid #f0f0f0'
 
 function Values({ values }: { values: string[] | null | undefined }) {
   const [all, setAll] = useState(false)
@@ -43,35 +42,57 @@ function ColumnLine({ column }: { column: ObsColumn }) {
   )
 }
 
-/** What feeds a filter: the effective column's values, or why nothing does. */
-function FilterDetail({ dataset, facet }: { dataset: AdminDataset; facet: FacetDefinition }) {
-  const { facets, filters } = useAdminContext()
-  const state = filterState(dataset, facet)
+/** Why auto found nothing: the canonical column is held by another field, or cannot feed one. */
+function CanonicalNote({ dataset, field }: { dataset: AdminDataset; field: AdminField }) {
+  const { fields } = useAdminContext()
+  const canonical = dataset.metadata?.obs_columns?.find((c) => c.name === field.canonical)
+  if (!canonical) return null
+  const other = usedBy(dataset, fields, canonical.name, field.key)
+  return (
+    <>
+      {' '}<Text code>{field.canonical}</Text>{' '}
+      {other ? `is used by ${other}.` : 'has no recorded values (over 100 categories or not categorical).'}
+    </>
+  )
+}
+
+/** What feeds a field: the column's values, the constant, or why nothing does. */
+function FieldValues({ dataset, field, binding }: { dataset: AdminDataset; field: AdminField; binding: FieldBinding }) {
+  const isFilter = !!field.filter?.enabled
+  const state = bindingState(dataset, field, binding)
   switch (state.kind) {
     case 'auto':
     case 'set':
       return <ColumnLine column={state.column} />
-    case 'none':
-      return <Text type="secondary">Blocked: this dataset has no {facet.label} filter.</Text>
-    case 'missing': {
-      const canonical = dataset.metadata?.obs_columns?.find((c) => c.name === facet.canonical)
-      const other = canonical ? usedBy(dataset, facets, canonical.name, facet.key, filters) : null
+    case 'constant':
       return (
+        <span>
+          <Tag color="gold">constant</Tag>
+          <Text type="secondary">every cell:</Text> <Tag>{state.value}</Tag>
+        </span>
+      )
+    case 'none':
+      return <Text type="secondary">Blocked: this dataset has no {field.label}{isFilter ? ' filter' : ''}.</Text>
+    case 'missing':
+      // A turned-on filter (or a column binding with no column) needs a column; other fields may go without.
+      return isFilter || binding.state === 'column' ? (
         <Text type="warning">
           Choose a column.
-          {canonical && (
-            <>
-              {' '}<Text code>{facet.canonical}</Text>{' '}
-              {other ? `is used by ${other}.` : 'has no recorded values (over 100 categories or not categorical).'}
-            </>
-          )}
+          <CanonicalNote dataset={dataset} field={field} />
+        </Text>
+      ) : (
+        <Text type="secondary">
+          —
+          <CanonicalNote dataset={dataset} field={field} />
         </Text>
       )
-    }
     case 'broken':
       return (
         <Text style={{ color: DANGER }}>
-          Set to <Text code>{state.name}</Text>, which is missing or has no recorded values in the latest harvest.
+          Column <Text code>{state.name}</Text>{' '}
+          {state.problem === 'missing'
+            ? 'is missing in this store.'
+            : 'has no recorded values (over 100 categories or not categorical).'}
         </Text>
       )
     default:
@@ -79,17 +100,37 @@ function FilterDetail({ dataset, facet }: { dataset: AdminDataset; facet: FacetD
   }
 }
 
+function FilterTag({ field }: { field: AdminField }) {
+  if (!field.filter) return null
+  return field.filter.enabled
+    ? <Tag color="green">filter</Tag>
+    : <Tag>filter (off)</Tag>
+}
+
+interface FieldRow {
+  field: AdminField
+  binding: FieldBinding
+}
+
 /**
- * One dataset's fields: the single-dataset version of a row in the Mapping grid
- * on the Fields page, and the main place to choose which column feeds each filter.
+ * One dataset's fields: where each field's values come from (the single-dataset
+ * version of a row in the Mapping grid on the Fields page), then the columns no
+ * field uses.
  */
 export default function FieldsTab({ dataset }: { dataset: AdminDataset }) {
-  const { facets } = useAdminContext()
+  const { fields, reload } = useAdminContext()
   const [query, setQuery] = useState('')
   const [categoricalOnly, setCategoricalOnly] = useState(true)
 
-  const ordered = useMemo(() => [...facets].sort((a, b) => a.order - b.order), [facets])
-  const others = useMemo(() => otherColumns(dataset, ordered), [dataset, ordered])
+  // The server lists bindings in field order: filters by filter order, then the rest by key.
+  const rows: FieldRow[] = useMemo(() => {
+    const byKey = new Map(fields.map((f) => [f.key, f]))
+    return (dataset.bindings ?? []).flatMap((binding) => {
+      const field = byKey.get(binding.field)
+      return field ? [{ field, binding }] : []
+    })
+  }, [dataset, fields])
+  const others = useMemo(() => otherColumns(dataset), [dataset])
 
   if (!isHarvested(dataset) || dataset.metadata?.obs_columns == null) return <p>Not harvested yet</p>
 
@@ -104,31 +145,46 @@ export default function FieldsTab({ dataset }: { dataset: AdminDataset }) {
         size="small"
         title={
           <span>
-            Filters{' '}
+            Fields{' '}
             <Text type="secondary" style={{ fontSize: 12, fontWeight: 400 }}>
-              Which column feeds each filter. Changes save immediately.
+              Where each field's values come from in this dataset. Changes save immediately.
             </Text>
           </span>
         }
         styles={{ body: { padding: 0 } }}
       >
-        {ordered.map((f, i) => (
-          <div
-            key={f.key}
-            data-testid={`filter-${f.label}`}
-            style={{ display: 'flex', flexWrap: 'wrap', gap: 12, padding: '10px 16px', borderTop: i === 0 ? undefined : BORDER }}
-          >
-            <div style={{ width: 140, flexShrink: 0, paddingTop: 5 }}>
-              <Text strong>{f.label}</Text>
-            </div>
-            <div style={{ flexShrink: 0 }}>
-              <FilterPicker dataset={dataset} facet={f} />
-            </div>
-            <div style={{ flex: '1 1 320px', minWidth: 0, paddingTop: 5 }}>
-              <FilterDetail dataset={dataset} facet={f} />
-            </div>
-          </div>
-        ))}
+        <Table<FieldRow>
+          size="small"
+          rowKey={(r) => r.field.key}
+          dataSource={rows}
+          pagination={false}
+          onRow={(r) => ({ 'data-testid': `field-${r.field.key}` }) as HTMLAttributes<HTMLElement>}
+          columns={[
+            {
+              title: 'Field',
+              key: 'field',
+              width: 190,
+              render: (_, r) => (
+                <span>
+                  <Text strong>{r.field.label}</Text> <FilterTag field={r.field} />
+                </span>
+              ),
+            },
+            {
+              title: 'Source',
+              key: 'source',
+              width: 300,
+              render: (_, r) => (
+                <BindingPicker dataset={dataset} field={r.field} binding={r.binding} onSaved={() => reload()} />
+              ),
+            },
+            {
+              title: 'Values',
+              key: 'values',
+              render: (_, r) => <FieldValues dataset={dataset} field={r.field} binding={r.binding} />,
+            },
+          ]}
+        />
       </Card>
 
       <Card

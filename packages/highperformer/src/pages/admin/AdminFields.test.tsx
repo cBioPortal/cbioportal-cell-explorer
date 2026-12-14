@@ -1,9 +1,15 @@
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
-import { afterEach, beforeAll, describe, expect, it } from 'vitest'
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import AdminFields from './AdminFields'
 import { AdminDataContext, type AdminData } from './useAdminData'
-import type { AdminDataset, FacetDefinition, ObsColumn } from './types'
+import type { AdminDataset, AdminField, FieldBinding, ObsColumn } from './types'
+
+const listUnboundColumns = vi.hoisted(() => vi.fn())
+vi.mock('./bindingsApi', () => ({
+  setBinding: () => Promise.resolve(undefined),
+  listUnboundColumns: () => listUnboundColumns(),
+}))
 
 beforeAll(() => {
   window.matchMedia = ((query: string) => ({
@@ -15,41 +21,89 @@ beforeAll(() => {
 })
 
 afterEach(cleanup)
-
-const facets: FacetDefinition[] = [
-  { key: 'tissue', label: 'Tissue', order: 10, canonical: 'tissue', suggested: ['organ'] },
-  { key: 'cell_type', label: 'Cell type', order: 20, canonical: 'cell_type', suggested: ['author_cell_type'] },
-  { key: 'disease', label: 'Disease', order: 30, canonical: 'disease', suggested: [] },
-]
-
-const col = (name: string, facet: string | null = null, dtype: ObsColumn['dtype'] = 'categorical', values: string[] = ['x']): ObsColumn => ({
-  name, dtype, values: dtype === 'categorical' ? values : null, facet,
+beforeEach(() => {
+  listUnboundColumns.mockReset()
+  listUnboundColumns.mockResolvedValue([
+    { name: 'leiden', dataset_count: 1 },
+    { name: 'author_cell_type', dataset_count: 1 },
+    { name: 'total_counts', dataset_count: 1 },
+  ])
 })
 
-function dataset(
-  slug: string,
-  name: string,
-  collection_id: string | null,
-  columns: ObsColumn[] | null,
-  facet_columns: Record<string, string | null> = {},
-): AdminDataset {
+const field = (key: string, label: string, suggested: string[], filter: AdminField['filter'] = null): AdminField =>
+  ({ key, label, kind: 'schema', canonical: key, suggested, description: null, filter }) as AdminField
+
+// Assay is a turned-off filter; Organism is not a filter.
+const fields: AdminField[] = [
+  field('tissue', 'Tissue', ['organ'], { order: 10, enabled: true }),
+  field('cell_type', 'Cell type', ['author_cell_type'], { order: 20, enabled: true }),
+  field('disease', 'Disease', [], { order: 30, enabled: true }),
+  field('assay', 'Assay', [], { order: 40, enabled: false }),
+  field('organism', 'Organism', []),
+]
+
+const col = (name: string, dtype: ObsColumn['dtype'] = 'categorical', values: string[] = ['x']): ObsColumn => ({
+  name, dtype, values: dtype === 'categorical' ? values : null,
+})
+
+type B = Partial<FieldBinding> & { field: string }
+const bind = (x: B): FieldBinding => ({ state: 'auto', column: null, constant: null, values: null, problem: null, ...x })
+
+function dataset(slug: string, name: string, collection_id: string | null, columns: ObsColumn[] | null, bindings: B[] = []): AdminDataset {
   return {
-    id: slug, slug, name, collection_id, is_public: true, required_roles: [], facet_columns,
+    id: slug, slug, name, collection_id, is_public: true, required_roles: [], bindings: bindings.map(bind),
     metadata: columns == null ? null : { obs_columns: columns, status: 'ok', n_obs: 10 },
   } as unknown as AdminDataset
 }
 
-// alpha: Tissue auto, Cell type set, Disease blocked.
+// alpha: Tissue auto, Cell type set, Disease blocked, Organism constant.
 // beta: Tissue auto, Cell type missing (suggestion author_cell_type), Disease broken.
-// gamma: everything auto.
+// gamma: everything auto. delta: Disease a constant.
 const datasets = [
   dataset(
     'alpha', 'Alpha', 'c1',
-    [col('tissue', 'tissue', 'categorical', ['liver', 'lung']), col('author_cell_type', 'cell_type', 'categorical', ['AE1', 'AE2']), col('leiden')],
-    { cell_type: 'author_cell_type', disease: null },
+    [col('tissue', 'categorical', ['liver', 'lung']), col('author_cell_type', 'categorical', ['AE1', 'AE2']), col('leiden')],
+    [
+      { field: 'tissue', column: 'tissue', values: ['liver', 'lung'] },
+      { field: 'cell_type', state: 'column', column: 'author_cell_type', values: ['AE1', 'AE2'] },
+      { field: 'disease', state: 'none' },
+      { field: 'assay' },
+      { field: 'organism', state: 'constant', constant: 'Homo sapiens', values: ['Homo sapiens'] },
+    ],
   ),
-  dataset('beta', 'Beta', 'c1', [col('tissue', 'tissue'), col('author_cell_type'), col('total_counts', null, 'numeric')], { disease: 'gone' }),
-  dataset('gamma', 'Gamma', null, [col('tissue', 'tissue'), col('cell_type', 'cell_type'), col('disease', 'disease')]),
+  dataset(
+    'beta', 'Beta', 'c1',
+    [col('tissue'), col('author_cell_type'), col('total_counts', 'numeric')],
+    [
+      { field: 'tissue', column: 'tissue' },
+      { field: 'cell_type' },
+      { field: 'disease', state: 'column', column: 'gone', problem: 'missing' },
+      { field: 'assay' },
+      { field: 'organism' },
+    ],
+  ),
+  dataset(
+    'gamma', 'Gamma', null,
+    [col('tissue'), col('cell_type'), col('disease')],
+    [
+      { field: 'tissue', column: 'tissue' },
+      { field: 'cell_type', column: 'cell_type' },
+      { field: 'disease', column: 'disease' },
+      { field: 'assay' },
+      { field: 'organism' },
+    ],
+  ),
+  dataset(
+    'delta', 'Delta', null,
+    [col('tissue'), col('cell_type')],
+    [
+      { field: 'tissue', column: 'tissue' },
+      { field: 'cell_type', column: 'cell_type' },
+      { field: 'disease', state: 'constant', constant: 'colitis', values: ['colitis'] },
+      { field: 'assay' },
+      { field: 'organism' },
+    ],
+  ),
   dataset('never', 'Never', null, null),
 ]
 
@@ -59,11 +113,10 @@ function renderPage(url = '/admin/fields?tab=mapping') {
     datasets,
     collections: [{ id: 'c1', name: 'Coll One' }],
     datasources: [],
-    facets,
     replaceDataset: () => {},
     reload: async () => {},
     filters: [],
-    fields: [],
+    fields,
     saving: new Set<string>(),
     setSaving: () => {},
   } as unknown as AdminData
@@ -102,17 +155,18 @@ describe('AdminFields tabs', () => {
 })
 
 describe('AdminFields mapping', () => {
-  it('has no column for a filter that is turned off', () => {
+  it('has a column per turned-on filter only', () => {
     renderPage()
     expect(screen.queryByRole('columnheader', { name: /^Assay/ })).toBeNull()
+    expect(screen.queryByRole('columnheader', { name: /^Organism/ })).toBeNull()
   })
 
   it('heads each filter with its coverage', () => {
     renderPage()
     const header = (label: string) => screen.getByRole('columnheader', { name: new RegExp(`^${label}`) })
-    expect(within(header('Tissue')).getByText('3 of 3')).toBeTruthy()
-    expect(within(header('Cell type')).getByText('2 of 3 · 1 set')).toBeTruthy()
-    expect(within(header('Disease')).getByText('1 of 3 · 1 blocked · 1 broken')).toBeTruthy()
+    expect(within(header('Tissue')).getByText('4 of 4')).toBeTruthy()
+    expect(within(header('Cell type')).getByText('3 of 4 · 1 set')).toBeTruthy()
+    expect(within(header('Disease')).getByText('2 of 4 · 1 set · 1 blocked · 1 broken')).toBeTruthy()
   })
 
   it('shows the column feeding each filter, grouped by collection', () => {
@@ -127,6 +181,13 @@ describe('AdminFields mapping', () => {
     const row = rowOf('Alpha')
     expect(within(row).getByText('author_cell_type')).toBeTruthy()
     expect(within(row).getByText('set')).toBeTruthy()
+  })
+
+  it('marks a constant', () => {
+    renderPage()
+    const row = rowOf('Delta')
+    expect(within(row).getByText('colitis')).toBeTruthy()
+    expect(within(row).getByText('constant').className).toContain('gold')
   })
 
   it('marks a blocked filter', () => {
@@ -156,7 +217,7 @@ describe('AdminFields mapping', () => {
   it('opens the picker, values and dataset link from a cell', async () => {
     renderPage()
     fireEvent.click(within(rowOf('Alpha')).getByText('author_cell_type'))
-    expect(await screen.findByLabelText('Cell type column')).toBeTruthy()
+    expect(await screen.findByLabelText('Cell type source')).toBeTruthy()
     expect(screen.getByText('AE1')).toBeTruthy()
     expect(screen.getByRole('link', { name: 'Open dataset →' }).getAttribute('href')).toBe('/admin/datasets/alpha?tab=fields')
   })
@@ -184,26 +245,38 @@ describe('AdminFields mapping', () => {
 })
 
 describe('AdminFields columns', () => {
-  it('lists suggested columns with the filter they could feed', () => {
+  it('lists suggested columns with the field they could feed', async () => {
     renderPage('/admin/fields?tab=columns')
     expect(screen.getByText('Suggested columns')).toBeTruthy()
-    expect(screen.queryByText(/case or separators/)).toBeNull()
     const row = rowOf('author_cell_type')
     expect(within(row).getByText('Cell type')).toBeTruthy()
     expect(within(row).getByText('1')).toBeTruthy()
   })
 
-  it('lists unused categorical columns, numeric ones on request', () => {
+  it('lists unbound columns from the server, categorical ones by default', async () => {
     renderPage('/admin/fields?tab=columns')
-    expect(screen.getByText('leiden')).toBeTruthy()
+    expect(await screen.findByText('leiden')).toBeTruthy()
+    expect(listUnboundColumns).toHaveBeenCalled()
     expect(screen.queryByText('total_counts')).toBeNull()
     fireEvent.click(screen.getByLabelText('Categorical only'))
     expect(screen.getByText('total_counts')).toBeTruthy()
   })
 
-  it('expands an unused column to dataset links', () => {
+  it('leaves suggested columns out of the unbound list', async () => {
     renderPage('/admin/fields?tab=columns')
-    fireEvent.click(screen.getByText('leiden'))
+    await screen.findByText('leiden')
+    expect(screen.getAllByText('author_cell_type')).toHaveLength(1)
+  })
+
+  it('expands an unbound column to dataset links', async () => {
+    renderPage('/admin/fields?tab=columns')
+    fireEvent.click(await screen.findByText('leiden'))
     expect(screen.getByRole('link', { name: 'Alpha' }).getAttribute('href')).toBe('/admin/datasets/alpha?tab=fields')
+  })
+
+  it('says when the unbound columns cannot be loaded', async () => {
+    listUnboundColumns.mockRejectedValue(new Error('Request failed (500)'))
+    renderPage('/admin/fields?tab=columns')
+    expect(await screen.findByText(/Request failed \(500\)/)).toBeTruthy()
   })
 })

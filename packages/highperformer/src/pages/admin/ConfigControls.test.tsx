@@ -36,14 +36,14 @@ beforeEach(() => {
 function ds(overrides: Partial<AdminDataset> = {}): AdminDataset {
   return {
     id: 'i', slug: 'alpha', is_public: true, chat_enabled: true, anonymous_chat: false, mcp_enabled: false,
-    required_roles: [], prompt_addendum: null, default_view: null, facet_columns: {}, metadata: null, ...overrides,
+    required_roles: [], prompt_addendum: null, default_view: null, bindings: [], metadata: null, ...overrides,
   } as unknown as AdminDataset
 }
 
 function renderWith(node: React.ReactNode, saving: Set<string> = new Set()) {
   const replaceDataset = vi.fn()
   const value = {
-    status: 'ready', datasets: [], collections: [], datasources: [], facets: [], filters: [],
+    status: 'ready', datasets: [], collections: [], datasources: [], fields: [], filters: [],
     reload: async () => {}, replaceDataset, saving, setSaving: () => {},
   } as unknown as AdminData
   const wrap = (n: React.ReactNode) => <AdminDataContext.Provider value={value}>{n}</AdminDataContext.Provider>

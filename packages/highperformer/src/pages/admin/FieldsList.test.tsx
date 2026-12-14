@@ -46,7 +46,7 @@ const CUSTOM = field('tumor_grade', 'Tumor grade', { kind: 'custom', canonical: 
 function renderPage(fields: AdminField[] = [...SCHEMA, CUSTOM]) {
   const reload = vi.fn(async () => {})
   const value = {
-    status: 'ready', datasets: [], collections: [], datasources: [], facets: [], filters: [], fields,
+    status: 'ready', datasets: [], collections: [], datasources: [], filters: [], fields,
     reload, replaceDataset: () => {}, saving: new Set<string>(), setSaving: () => {},
   } as unknown as AdminData
   render(

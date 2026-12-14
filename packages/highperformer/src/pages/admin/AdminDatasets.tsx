@@ -23,9 +23,9 @@ import {
   type DatasetItemGroup,
   type Problem,
 } from './datasetGroups'
-import { canEdit, filterState } from './filterMapping'
+import { canEdit, enabledFilters, filterState } from './filterMapping'
 import { DANGER, Features, Harvest, PrivateIcon, Strata, WARN, plural } from './statusIcons'
-import type { AdminDataset, FacetDefinition } from './types'
+import type { AdminDataset, AdminField } from './types'
 import { useAdminContext } from './useAdminData'
 
 const { Text } = Typography
@@ -64,7 +64,7 @@ const groupHeading = (g: DatasetGroup) => (
   </span>
 )
 
-function FilterMarker({ d, facets }: { d: AdminDataset; facets: FacetDefinition[] }) {
+function FilterMarker({ d, facets }: { d: AdminDataset; facets: AdminField[] }) {
   const missing: string[] = []
   const broken: string[] = []
   for (const f of facets) {
@@ -92,7 +92,7 @@ function FilterMarker({ d, facets }: { d: AdminDataset; facets: FacetDefinition[
   )
 }
 
-function NameCell({ d, collection, facets }: { d: AdminDataset; collection: string | null; facets: FacetDefinition[] }) {
+function NameCell({ d, collection, facets }: { d: AdminDataset; collection: string | null; facets: AdminField[] }) {
   const tip = (
     <div>
       <div>{d.name}</div>
@@ -118,7 +118,8 @@ function NameCell({ d, collection, facets }: { d: AdminDataset; collection: stri
 }
 
 export default function AdminDatasets() {
-  const { datasets, collections, facets, status } = useAdminContext()
+  const { datasets, collections, fields, status } = useAdminContext()
+  const facets = useMemo(() => enabledFilters(fields), [fields])
   const [params] = useSearchParams()
   // ?q= lets the dataset page's collection breadcrumb land on that collection.
   const [query, setQuery] = useState(() => params.get('q') ?? '')

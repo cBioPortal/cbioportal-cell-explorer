@@ -9,8 +9,6 @@ export type StrataSummary = Schemas['StrataSummary']
 export type ObsColumn = Schemas['ObsColumnInfo']
 export type AdminFilter = Schemas['FilterAdminResponse']
 export type AdminField = Schemas['FieldAdminResponse']
-/**
- * What the mapping grid, picker and Columns tab read about a filter field.
- * Derived from the enabled filter fields; those pages move to bindings in the next task.
- */
-export type FacetDefinition = Pick<AdminField, 'key' | 'label' | 'canonical' | 'suggested'> & { order: number }
+export type FieldBinding = Schemas['FieldBindingResponse']
+export type BindingUpdate = Schemas['BindingUpdate']
+export type UnboundColumn = Schemas['UnboundColumn']

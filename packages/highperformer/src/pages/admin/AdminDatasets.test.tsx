@@ -3,7 +3,7 @@ import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeAll, describe, expect, it } from 'vitest'
 import AdminDatasets from './AdminDatasets'
 import { AdminDataContext, type AdminData } from './useAdminData'
-import type { AdminDataset, FacetDefinition } from './types'
+import type { AdminDataset, AdminField } from './types'
 
 beforeAll(() => {
   window.matchMedia = ((query: string) => ({
@@ -58,7 +58,7 @@ function dataset(overrides: Partial<AdminDataset>): AdminDataset {
     chat_enabled: false,
     anonymous_chat: false,
     mcp_enabled: false,
-    facet_columns: {},
+    bindings: [],
     metadata: null,
     ...overrides,
   }
@@ -76,19 +76,23 @@ const datasets: AdminDataset[] = [
   }),
 ]
 
-const facets = [
-  { key: 'tissue', label: 'Tissue', canonical: 'tissue', suggested: [], order: 0 },
-  { key: 'assay', label: 'Assay', canonical: 'assay', suggested: [], order: 1 },
-] as unknown as FacetDefinition[]
-const tagged = (name: string, facet: string) => ({ name, dtype: 'categorical', values: ['a'], facet })
+const filterFields = [
+  { key: 'tissue', label: 'Tissue', canonical: 'tissue', suggested: [], filter: { order: 0, enabled: true } },
+  { key: 'assay', label: 'Assay', canonical: 'assay', suggested: [], filter: { order: 1, enabled: true } },
+  { key: 'organism', label: 'Organism', canonical: 'organism', suggested: [], filter: null },
+] as unknown as AdminField[]
+const binding = (field: string, column: string | null) =>
+  ({ field, state: 'auto', column, constant: null, values: null, problem: null }) as const
+// Assay has no column; Organism has none either but is not a filter.
 const gappy = dataset({
   id: '5',
   name: 'Epsilon',
   slug: 'epsilon',
-  metadata: metadata({ obs_columns: [tagged('tissue', 'tissue')] } as Partial<Metadata>),
+  bindings: [binding('tissue', 'tissue'), binding('assay', null), binding('organism', null)],
+  metadata: metadata({ obs_columns: [{ name: 'tissue', dtype: 'categorical', values: ['a'] }] } as Partial<Metadata>),
 })
 
-function renderPage(url = '/admin', list = datasets, facetList: FacetDefinition[] = []) {
+function renderPage(url = '/admin', list = datasets, fields: AdminField[] = []) {
   const value: AdminData = {
     status: 'ready',
     replaceDataset: () => {},
@@ -99,7 +103,7 @@ function renderPage(url = '/admin', list = datasets, facetList: FacetDefinition[
     datasets: list,
     collections: [{ id: 'c1', name: 'Coll One' } as AdminData['collections'][number]],
     datasources: [],
-    facets: facetList,
+    fields,
   }
   render(
     <MemoryRouter initialEntries={[url]}>
@@ -207,7 +211,7 @@ describe('AdminDatasets', () => {
   })
 
   it('flags missing filters and filters the table by them', () => {
-    renderPage('/admin', [...datasets, gappy], facets)
+    renderPage('/admin', [...datasets, gappy], filterFields)
     expect(within(rowOf('Epsilon')).getByLabelText('Filters need attention: Missing: Assay')).toBeTruthy()
     expect(within(rowOf('Beta Set')).queryByLabelText(/Filters need attention/)).toBeNull()
     fireEvent.click(screen.getByText('Missing filters'))

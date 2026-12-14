@@ -64,7 +64,7 @@ function renderPage(filters: AdminFilter[] = FOUR, reload: () => Promise<void> =
   const reloadSpy = vi.fn(reload)
   const value = {
     status: 'ready', datasets: DATASETS, collections: [], datasources: [],
-    facets: [], fields: [...filters.map(asField), ...NON_FILTERS],
+    fields: [...filters.map(asField), ...NON_FILTERS],
     filters, reload: reloadSpy, replaceDataset: () => {}, saving: new Set<string>(), setSaving: () => {},
   } as unknown as AdminData
   render(
@@ -166,7 +166,7 @@ describe('FiltersSettings', () => {
 
   it('add is disabled when every field is already a filter', () => {
     const value = {
-      status: 'ready', datasets: [], collections: [], datasources: [], facets: [],
+      status: 'ready', datasets: [], collections: [], datasources: [],
       fields: FOUR.map(asField), filters: FOUR, reload: async () => {}, replaceDataset: () => {},
       saving: new Set<string>(), setSaving: () => {},
     } as unknown as AdminData
