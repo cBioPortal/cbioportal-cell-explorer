@@ -191,9 +191,9 @@ export default function FieldsList() {
       <Space orientation="vertical" size={12} style={{ width: '100%' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 12 }}>
           <div>
-            <Title level={5} style={{ margin: 0 }}>All fields</Title>
+            <Title level={5} style={{ margin: 0 }}>Fields</Title>
             <Text type="secondary">
-              A field is one thing every dataset can say about its cells. Each dataset binds it to a column, or to a fixed value.
+              What each dataset's columns can mean. Schema fields are fixed; custom fields are yours.
             </Text>
           </div>
           <Button icon={<PlusOutlined />} disabled={busy} onClick={() => openEditor('new')}>Add custom field</Button>

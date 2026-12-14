@@ -136,10 +136,13 @@ describe('AdminFields tabs', () => {
 
   it('opens on Fields, with the field list, ahead of Filters, Mapping and Columns', () => {
     renderPage('/admin/fields')
-    expect(screen.getByRole('heading', { name: 'Fields' })).toBeTruthy()
+    expect(screen.getByRole('heading', { name: 'Fields', level: 4 })).toBeTruthy()
     expect(screen.getAllByRole('tab').map((t) => t.textContent)).toEqual(['Fields', 'Filters', 'Mapping', 'Columns'])
     expect(screen.getByRole('tab', { name: 'Fields', selected: true })).toBeTruthy()
-    expect(screen.getByText('All fields')).toBeTruthy()
+    expect(screen.getByRole('heading', { name: 'Fields', level: 5 })).toBeTruthy()
+    expect(
+      screen.getByText("What each dataset's columns can mean. Schema fields are fixed; custom fields are yours."),
+    ).toBeTruthy()
   })
 
   it('still opens the Filters tab from ?tab=filters', () => {
