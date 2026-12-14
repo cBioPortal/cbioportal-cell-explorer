@@ -40,9 +40,11 @@ interface Props {
   store: AdminStore
   /** Called with the updated store after a descriptor change. */
   onStoreChanged?: (store: AdminStore) => void
+  /** Called after a metadata refresh, so the page reloads its stores. */
+  onRefreshed?: () => void
 }
 
-export default function OverviewTab({ dataset, datasource, store, onStoreChanged }: Props) {
+export default function OverviewTab({ dataset, datasource, store, onStoreChanged, onRefreshed }: Props) {
   const md = store.metadata
   const view = dataset.default_view as Record<string, unknown> | null
   const viewKeys = view ? VIEWER_KEYS.filter((k) => k in view) : []
@@ -109,7 +111,7 @@ export default function OverviewTab({ dataset, datasource, store, onStoreChanged
         <Section title="Contents" items={contents} />
       </Col>
       <Col xs={24} lg={12}>
-        <Section title="Harvest" items={harvest} extra={store.is_active ? <RefreshMetadataButton dataset={dataset} /> : undefined} />
+        <Section title="Harvest" items={harvest} extra={store.is_active ? <RefreshMetadataButton dataset={dataset} onRefreshed={onRefreshed} /> : undefined} />
       </Col>
       <Col span={24}>
         <DescriptorsCard slug={dataset.slug} store={store} onChanged={(s) => onStoreChanged?.(s)} />

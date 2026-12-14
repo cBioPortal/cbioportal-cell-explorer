@@ -186,6 +186,14 @@ describe('AdminDataset', () => {
     expect(refreshMetadata).toHaveBeenCalledWith('alpha')
   })
 
+  it('reloads the stores after a metadata refresh so the Descriptors card is current', async () => {
+    vi.mocked(refreshMetadata).mockResolvedValueOnce(dataset({ metadata: metadata() }))
+    renderAt('/admin/datasets/alpha', [dataset({ metadata: metadata() })])
+    await waitFor(() => expect(listStores).toHaveBeenCalledTimes(1))
+    fireEvent.click(screen.getByRole('button', { name: /Refresh metadata/ }))
+    await waitFor(() => expect(listStores).toHaveBeenCalledTimes(2))
+  })
+
   it('shows the error when a metadata refresh fails', async () => {
     vi.mocked(refreshMetadata).mockRejectedValueOnce(new Error('Refresh failed (500) (ref r-abc)'))
     const replace = vi.fn()

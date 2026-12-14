@@ -290,7 +290,7 @@ export default function AdminDataset() {
   )
 
   const items = [
-    { key: 'overview', label: 'Overview', children: <OverviewTab dataset={dataset} datasource={datasource} store={selected} onStoreChanged={storeChanged} /> },
+    { key: 'overview', label: 'Overview', children: <OverviewTab dataset={dataset} datasource={datasource} store={selected} onStoreChanged={storeChanged} onRefreshed={() => void loadStores()} /> },
     { key: 'tags', label: 'Tags', children: <TagsTab dataset={dataset} /> },
     {
       key: 'strata',
