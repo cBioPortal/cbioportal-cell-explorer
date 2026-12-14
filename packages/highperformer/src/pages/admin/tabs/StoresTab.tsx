@@ -1,7 +1,7 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Alert, Button, Form, Input, Popconfirm, Select, Space, Table, Tag, Typography } from 'antd'
 import { harvestState, relativeTime } from '../adminFormat'
-import { addStore, deleteStore, listStores, refreshStore, type AdminStore, type StoreResult } from '../storesApi'
+import { addStore, deleteStore, refreshStore, type AdminStore, type StoreResult } from '../storesApi'
 import type { AdminDatasource } from '../types'
 
 const { Text } = Typography
@@ -161,25 +161,4 @@ export default function StoresTab({ slug, stores, datasources, onChanged, onSele
       </Form>
     </div>
   )
-}
-
-/** Fetches the dataset's stores and renders the tab. */
-export function StoresTabLoader({ slug, datasources, onSelect }: Omit<Props, 'stores' | 'onChanged'>) {
-  const [stores, setStores] = useState<AdminStore[] | null>(null)
-  const [error, setError] = useState<string | null>(null)
-  const load = useCallback(async () => {
-    const r = await listStores(slug)
-    if ('error' in r) setError(r.error)
-    else {
-      setError(null)
-      setStores(r.data)
-    }
-  }, [slug])
-  useEffect(() => {
-    void load()
-  }, [load])
-
-  if (error && !stores) return <Alert type="error" showIcon title="Could not load stores" description={error} />
-  if (!stores) return null
-  return <StoresTab slug={slug} stores={stores} datasources={datasources} onChanged={load} onSelect={onSelect} />
 }

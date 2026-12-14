@@ -1,5 +1,6 @@
 import { AnnDataStore, StrataStore } from '@cbioportal-cell-explorer/zarrstore'
 import { api } from '../../api'
+import type { AdminStore } from './storesApi'
 import type { AdminDataset, AdminDatasource } from './types'
 
 export interface DatasetStores {
@@ -13,15 +14,19 @@ export interface DatasetAccess {
   overrides?: RequestInit
 }
 
-/** The store URL, plus credentials when the dataset is private. */
+/**
+ * The store's URL, plus credentials when the dataset is private. `datasource`
+ * is the store's own. An inactive store is asked for by id (admin preview).
+ */
 export async function datasetAccess(
   slug: string,
   dataset: AdminDataset,
   datasource: AdminDatasource,
+  store: AdminStore,
 ): Promise<DatasetAccess> {
-  if (dataset.is_public) return { url: `${datasource.base_url}/${dataset.path}` }
+  if (dataset.is_public) return { url: `${datasource.base_url}/${store.path}` }
   const { data, error } = await api.POST('/api/datasets/{slug}/access', {
-    params: { path: { slug } },
+    params: { path: { slug }, ...(store.is_active ? {} : { query: { store: store.id } }) },
   })
   if (!data) {
     const detail = (error as { detail?: unknown } | undefined)?.detail
@@ -39,8 +44,9 @@ export async function openDatasetStores(
   slug: string,
   dataset: AdminDataset,
   datasource: AdminDatasource,
+  store: AdminStore,
 ): Promise<DatasetStores> {
-  const { url, overrides } = await datasetAccess(slug, dataset, datasource)
+  const { url, overrides } = await datasetAccess(slug, dataset, datasource, store)
   const adata = await AnnDataStore.open(url, overrides)
   const strata = await StrataStore.fromZarrStore(adata.zarrStore)
   return { strata, adata }

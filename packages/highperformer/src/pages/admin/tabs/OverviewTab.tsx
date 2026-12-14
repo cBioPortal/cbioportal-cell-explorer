@@ -5,6 +5,7 @@ import { AppConfigSchema } from '../../../config/schema'
 import { formatServerTime } from '../adminFormat'
 import RefreshMetadataButton from '../RefreshMetadataButton'
 import { AccessEditor, AddendumEditor, ConfigSwitch, DefaultViewEditor } from './ConfigControls'
+import type { AdminStore } from '../storesApi'
 import type { AdminDataset, AdminDatasource } from '../types'
 
 const { Text } = Typography
@@ -34,16 +35,18 @@ const list = (xs: string[] | undefined) => (xs && xs.length ? xs.join(', ') : DA
 interface Props {
   dataset: AdminDataset
   datasource: AdminDatasource | undefined
+  /** The store the page shows: Storage, Contents and Harvest describe it. */
+  store: AdminStore
 }
 
-export default function OverviewTab({ dataset, datasource }: Props) {
-  const md = dataset.metadata
+export default function OverviewTab({ dataset, datasource, store }: Props) {
+  const md = store.metadata
   const view = dataset.default_view as Record<string, unknown> | null
   const viewKeys = view ? VIEWER_KEYS.filter((k) => k in view) : []
   const format = [md?.zarr_version != null ? `zarr v${md.zarr_version}` : null, md?.x_dtype, md?.x_encoding]
     .filter(Boolean)
     .join(' · ')
-  const url = datasource ? `${datasource.base_url.replace(/\/+$/, '')}/${dataset.path}` : null
+  const url = datasource ? `${datasource.base_url.replace(/\/+$/, '')}/${store.path}` : null
 
   const access: Item[] = [
     {
@@ -69,7 +72,7 @@ export default function OverviewTab({ dataset, datasource }: Props) {
       children: url ? (
         <Text copyable style={{ wordBreak: 'break-all' }}>{url}</Text>
       ) : (
-        <Text copyable>{dataset.path}</Text>
+        <Text copyable>{store.path}</Text>
       ),
     },
     { key: 'format', label: 'Format', children: format || DASH },
@@ -103,7 +106,7 @@ export default function OverviewTab({ dataset, datasource }: Props) {
         <Section title="Contents" items={contents} />
       </Col>
       <Col xs={24} lg={12}>
-        <Section title="Harvest" items={harvest} extra={<RefreshMetadataButton dataset={dataset} />} />
+        <Section title="Harvest" items={harvest} extra={store.is_active ? <RefreshMetadataButton dataset={dataset} /> : undefined} />
       </Col>
       <Col span={24}>
         <Card size="small" title="Default view">

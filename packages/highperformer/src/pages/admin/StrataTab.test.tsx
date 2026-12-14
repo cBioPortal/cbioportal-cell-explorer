@@ -3,6 +3,7 @@ import { StrictMode } from 'react'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { openDatasetStores } from './openDatasetStores'
 import StrataTab from './tabs/StrataTab'
+import type { AdminStore } from './storesApi'
 import type { AdminDataset, AdminDatasource } from './types'
 
 vi.mock('./openDatasetStores', () => ({
@@ -20,6 +21,13 @@ beforeAll(() => {
 afterEach(cleanup)
 
 const datasource = { id: 'src', name: 'S', base_url: 'https://cdn.example' } as AdminDatasource
+
+const activeStore = { id: 'a', datasource_id: 'src', path: 'a.zarr', is_active: true } as unknown as AdminStore
+
+/** The tab's props: the store carries the summary. */
+function props(dataset: AdminDataset) {
+  return { dataset, datasource, store: { ...activeStore, metadata: dataset.metadata } as AdminStore }
+}
 
 function ds(strata: unknown): AdminDataset {
   return {
@@ -87,18 +95,18 @@ beforeEach(() => {
 
 describe('StrataTab', () => {
   it('shows unknown state', () => {
-    render(<StrataTab dataset={ds(null)} datasource={datasource} />)
+    render(<StrataTab {...props(ds(null))} />)
     expect(screen.getByText('Unknown: not harvested yet, or the strata read failed. Run a metadata refresh, then check the server logs.')).toBeTruthy()
   })
 
   it('shows none state', () => {
-    render(<StrataTab dataset={ds({ schema_version: '1.0', atomic: null, coarse: [] })} datasource={datasource} />)
+    render(<StrataTab {...props(ds({ schema_version: '1.0', atomic: null, coarse: [] }))} />)
     expect(screen.getByText('No strata tables. Grouped questions about this dataset scan the raw data.')).toBeTruthy()
   })
 
   it('titles its sections plainly', () => {
     vi.mocked(openDatasetStores).mockResolvedValue(mockStores() as never)
-    render(<StrataTab dataset={ds(both)} datasource={datasource} />)
+    render(<StrataTab {...props(ds(both))} />)
     expect(screen.getByText('Strata tables')).toBeTruthy()
     expect(screen.queryByText(/schema/)).toBeNull()
     expect(screen.getByText('Chat query performance')).toBeTruthy()
@@ -110,7 +118,7 @@ describe('StrataTab', () => {
 
   it('puts Groups right under the diagram that drives it, before Chat query performance', () => {
     vi.mocked(openDatasetStores).mockResolvedValue(mockStores() as never)
-    const { container } = render(<StrataTab dataset={ds(both)} datasource={datasource} />)
+    const { container } = render(<StrataTab {...props(ds(both))} />)
     const titles = Array.from(container.querySelectorAll('.ant-card-head-title')).map((t) => t.textContent ?? '')
     expect(titles.map((t) => t.replace(/^(Strata tables|Groups).*/, '$1'))).toEqual([
       'Strata tables',
@@ -121,7 +129,7 @@ describe('StrataTab', () => {
 
   it('shows the groups of the first grouping column on open, under StrictMode', async () => {
     vi.mocked(openDatasetStores).mockResolvedValue(mockStores() as never)
-    render(<StrictMode><StrataTab dataset={ds(both)} datasource={datasource} /></StrictMode>)
+    render(<StrictMode><StrataTab {...props(ds(both))} /></StrictMode>)
     await waitFor(() => expect(topRows()).toEqual([expect.stringContaining('B'), expect.stringContaining('T')]))
     expect(within(rowOf('B')).getByText('50')).toBeTruthy()
     expect(within(rowOf('T')).getByText('33')).toBeTruthy()
@@ -131,7 +139,7 @@ describe('StrataTab', () => {
     const stores = mockStores()
     vi.mocked(openDatasetStores).mockResolvedValue(stores as never)
     const withDonor = { ...both, coarse: [...both.coarse, { slug: 'donor', axes: ['donor'], n_strata: 2 }] }
-    render(<StrataTab dataset={ds(withDonor)} datasource={datasource} />)
+    render(<StrataTab {...props(ds(withDonor))} />)
     await waitFor(() => expect(topRows()[0]).toContain('B'))
     fireEvent.click(screen.getByRole('button', { name: 'Shortcut table donor, 2 rows' }))
     await waitFor(() => expect(topRows()[0]).toContain('d1'))
@@ -144,7 +152,7 @@ describe('StrataTab', () => {
 
   it('says in the Groups header which table it is showing', async () => {
     vi.mocked(openDatasetStores).mockResolvedValue(mockStores() as never)
-    render(<StrataTab dataset={ds(both)} datasource={datasource} />)
+    render(<StrataTab {...props(ds(both))} />)
     const source = () => screen.getByTestId('groups-source').textContent
     // Default: grouped by ct, which is a shortcut table here.
     expect(source()).toBe('Shortcut table · ct')
@@ -159,7 +167,7 @@ describe('StrataTab', () => {
   it('adds a looked-up gene’s mean and % above 0 to the groups, read from the raw data', async () => {
     const stores = mockStores()
     vi.mocked(openDatasetStores).mockResolvedValue(stores as never)
-    render(<StrataTab dataset={ds(both)} datasource={datasource} />)
+    render(<StrataTab {...props(ds(both))} />)
     await waitFor(() => expect(topRows()[0]).toContain('B'))
     await pickGene('MYC')
     await waitFor(() => expect(within(tree()).getByRole('columnheader', { name: 'MYCN mean' })).toBeTruthy())
@@ -181,7 +189,7 @@ describe('StrataTab', () => {
       .mockResolvedValueOnce(first)
       .mockReturnValueOnce(new Promise(() => {})) // the second gene never arrives
     vi.mocked(openDatasetStores).mockResolvedValue(stores as never)
-    render(<StrataTab dataset={ds(both)} datasource={datasource} />)
+    render(<StrataTab {...props(ds(both))} />)
     await waitFor(() => expect(topRows()[0]).toContain('B'))
     await pickGene('MYCN')
     await waitFor(() => expect(within(tree()).getByRole('columnheader', { name: 'MYCN mean' })).toBeTruthy())
@@ -191,14 +199,14 @@ describe('StrataTab', () => {
 
   it('has no Groups table without a grouping table, and says why', () => {
     vi.mocked(openDatasetStores).mockResolvedValue(mockStores() as never)
-    render(<StrataTab dataset={ds({ schema_version: '1.0', atomic: null, coarse: [{ slug: 'ct', axes: ['ct'], n_strata: 2 }] })} datasource={datasource} />)
+    render(<StrataTab {...props(ds({ schema_version: '1.0', atomic: null, coarse: [{ slug: 'ct', axes: ['ct'], n_strata: 2 }] }))} />)
     expect(screen.queryByTestId('strata-explorer')).toBeNull()
     expect(screen.getByText('Exploring groups and looking up genes needs the grouping table')).toBeTruthy()
   })
 
   it('says what picking a gene reads', async () => {
     vi.mocked(openDatasetStores).mockResolvedValue(mockStores() as never)
-    render(<StrataTab dataset={ds(both)} datasource={datasource} />)
+    render(<StrataTab {...props(ds(both))} />)
     expect(screen.getByText(/Pick a gene to add its mean and % of cells above 0\. It reads that gene for every cell\./)).toBeTruthy()
   })
 
@@ -206,7 +214,7 @@ describe('StrataTab', () => {
     const stores = mockStores()
     stores.adata.geneExpression = vi.fn(async () => new Float32Array(rawCells.length))
     vi.mocked(openDatasetStores).mockResolvedValue(stores as never)
-    render(<StrataTab dataset={ds(both)} datasource={datasource} />)
+    render(<StrataTab {...props(ds(both))} />)
     await waitFor(() => expect(topRows()[0]).toContain('B'))
     await pickGene('MYCN')
     expect(await screen.findByText('MYCN is 0 in every cell of this dataset; it may be marked as filtered out.')).toBeTruthy()
@@ -215,7 +223,7 @@ describe('StrataTab', () => {
 
   it('suggests nothing for a gene the dataset doesn’t have', async () => {
     vi.mocked(openDatasetStores).mockResolvedValue(mockStores() as never)
-    render(<StrataTab dataset={ds(both)} datasource={datasource} />)
+    render(<StrataTab {...props(ds(both))} />)
     const box = screen.getByRole('combobox', { name: 'Gene' })
     fireEvent.focus(box)
     fireEvent.change(box, { target: { value: 'NOPE' } })
@@ -228,7 +236,7 @@ describe('StrataTab', () => {
     vi.mocked(openDatasetStores)
       .mockRejectedValueOnce(new Error('credential mint failed'))
       .mockResolvedValue(mockStores() as never)
-    render(<StrataTab dataset={ds(both)} datasource={datasource} />)
+    render(<StrataTab {...props(ds(both))} />)
     await waitFor(() => expect(screen.getByText(/credential mint failed/)).toBeTruthy())
     expect(screen.getByText('Strata tables')).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'Retry' }))

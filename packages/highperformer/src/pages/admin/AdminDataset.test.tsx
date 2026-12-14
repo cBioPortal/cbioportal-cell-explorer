@@ -1,11 +1,13 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
-import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import AdminDataset from './AdminDataset'
 import { AdminDataContext, type AdminData } from './useAdminData'
 import type { AdminDataset as DatasetT } from './types'
 import { refreshMetadata } from './saveDataset'
+import { activateStore, listStores, preflightStore, type AdminStore } from './storesApi'
 
+vi.mock('./storesApi', () => ({ listStores: vi.fn(), preflightStore: vi.fn(), activateStore: vi.fn() }))
 vi.mock('./saveDataset', async (orig) => ({ ...(await orig<object>()), refreshMetadata: vi.fn() }))
 
 beforeAll(() => {
@@ -21,6 +23,18 @@ beforeAll(() => {
   })) as unknown as typeof window.matchMedia
 })
 
+const store = (o: Partial<AdminStore>): AdminStore => ({
+  id: 's', datasource_id: 'src', path: 'p.zarr', label: null, is_active: false,
+  created_at: '2026-12-01T00:00:00Z', metadata: null, explorable_problems: [], ...o,
+})
+const activeStore = store({ id: 'a', path: 'a/b.zarr', label: 'v1', is_active: true })
+const newStore = store({ id: 'b', path: 'new.zarr', label: 'v2' })
+
+beforeEach(() => {
+  vi.mocked(listStores).mockReset().mockResolvedValue({ data: [activeStore] })
+  vi.mocked(preflightStore).mockReset()
+  vi.mocked(activateStore).mockReset()
+})
 afterEach(cleanup)
 
 function dataset(overrides: Partial<DatasetT>): DatasetT {
@@ -45,11 +59,16 @@ function dataset(overrides: Partial<DatasetT>): DatasetT {
   }
 }
 
-function renderAt(url: string, datasets: DatasetT[], replaceDataset: (d: DatasetT) => void = () => {}) {
+function renderAt(
+  url: string,
+  datasets: DatasetT[],
+  replaceDataset: (d: DatasetT) => void = () => {},
+  reload: () => Promise<void> = async () => {},
+) {
   const value: AdminData = {
     status: 'ready',
     replaceDataset,
-    reload: async () => {},
+    reload,
     filters: [],
     saving: new Set<string>(),
     setSaving: () => {},
@@ -225,5 +244,70 @@ describe('AdminDataset', () => {
     renderAt('/admin/datasets/alpha', [dataset({ default_view: { embedding: 'X_umap', pointSize: 3 } })])
     expect(screen.getByText(/"embedding": "X_umap"/)).toBeTruthy()
     expect(screen.getByText('embedding')).toBeTruthy()
+  })
+
+  describe('stores', () => {
+    const twoStores = () => vi.mocked(listStores).mockResolvedValue({ data: [activeStore, newStore] })
+
+    it('selecting an inactive store shows Preview and Activate', async () => {
+      twoStores()
+      renderAt('/admin/datasets/alpha?store=b', [dataset({ metadata: metadata() })])
+      const preview = await screen.findByText('Preview')
+      expect(preview.closest('a')!.getAttribute('href')).toBe('/view?dataset=alpha&store=b')
+      expect(preview.closest('a')!.getAttribute('target')).toBe('_blank')
+      expect(screen.getByRole('button', { name: 'Activate' })).toBeTruthy()
+      expect(screen.getByText('v2 (inactive)')).toBeTruthy()
+    })
+
+    it('shows no Preview or Activate for the active store', async () => {
+      twoStores()
+      renderAt('/admin/datasets/alpha', [dataset({ metadata: metadata() })])
+      expect(await screen.findByText('v1 (active)')).toBeTruthy()
+      expect(screen.queryByText('Preview')).toBeNull()
+      expect(screen.queryByRole('button', { name: 'Activate' })).toBeNull()
+    })
+
+    it('unknown ?store falls back to active', async () => {
+      twoStores()
+      renderAt('/admin/datasets/alpha?store=nope', [dataset({ metadata: metadata() })])
+      expect(await screen.findByText('v1 (active)')).toBeTruthy()
+      expect(screen.queryByText('Preview')).toBeNull()
+    })
+
+    it('activate disabled with problems tooltip when not explorable', async () => {
+      vi.mocked(listStores).mockResolvedValue({ data: [activeStore, { ...newStore, explorable_problems: ['X is missing'] }] })
+      renderAt('/admin/datasets/alpha?store=b', [dataset({ metadata: metadata() })])
+      const button = (await screen.findByRole('button', { name: 'Activate' })) as HTMLButtonElement
+      expect(button.disabled).toBe(true)
+      fireEvent.mouseEnter(button.parentElement!)
+      expect(await screen.findByText('X is missing')).toBeTruthy()
+    })
+
+    it('activate shows preflight warnings then activates and reloads', async () => {
+      twoStores()
+      vi.mocked(preflightStore).mockResolvedValue({ data: { explorable_problems: [], warnings: ['No strata tables'] } })
+      vi.mocked(activateStore).mockResolvedValue({ data: dataset({}) })
+      const reload = vi.fn(async () => {})
+      renderAt('/admin/datasets/alpha?store=b', [dataset({ metadata: metadata() })], () => {}, reload)
+      fireEvent.click(await screen.findByRole('button', { name: 'Activate' }))
+      expect(await screen.findByText('No strata tables')).toBeTruthy()
+      expect(activateStore).not.toHaveBeenCalled()
+      vi.mocked(listStores).mockResolvedValue({ data: [{ ...activeStore, is_active: false }, { ...newStore, is_active: true }] })
+      const dialog = screen.getByRole('dialog')
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Activate' }))
+      await waitFor(() => expect(activateStore).toHaveBeenCalledWith('alpha', 'b'))
+      await waitFor(() => expect(reload).toHaveBeenCalled())
+      // The selector returns to the now-active store.
+      expect(await screen.findByText('v2 (active)')).toBeTruthy()
+      expect(screen.queryByText('Preview')).toBeNull()
+    })
+
+    it('keeps the selected store when changing tabs', async () => {
+      twoStores()
+      renderAt('/admin/datasets/alpha?store=b', [dataset({ metadata: metadata() })])
+      await screen.findByText('Preview')
+      fireEvent.click(screen.getByRole('tab', { name: 'Tags' }))
+      expect(await screen.findByText('v2 (inactive)')).toBeTruthy()
+    })
   })
 })

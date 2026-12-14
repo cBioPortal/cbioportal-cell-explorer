@@ -1,16 +1,19 @@
-import { Alert, Space, Tabs, Typography } from 'antd'
+import { useCallback, useEffect, useState, type ReactNode } from 'react'
+import { Alert, Button, Modal, Space, Tabs, Tooltip, Typography, message } from 'antd'
 import { ExportOutlined } from '@ant-design/icons'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { formatCount } from '../../utils/formatCount'
 import BackLink from './BackLink'
 import { collectionName, harvestState, relativeTime, strataState } from './adminFormat'
 import { displayName } from './datasetGroups'
+import StoreSelector from './StoreSelector'
+import { activateStore, listStores, preflightStore, type AdminStore, type Preflight } from './storesApi'
 import { Features, Harvest, PrivateIcon, Strata, plural, rolesText } from './statusIcons'
 import { DescriptionEditor, NameEditor } from './tabs/ConfigControls'
 import OverviewTab from './tabs/OverviewTab'
 import PerformanceTab from './tabs/PerformanceTab'
 import StorageTab from './tabs/StorageTab'
-import { StoresTabLoader } from './tabs/StoresTab'
+import StoresTab from './tabs/StoresTab'
 import StrataTab from './tabs/StrataTab'
 import TagsTab from './tabs/TagsTab'
 import type { AdminDataset as Dataset } from './types'
@@ -40,7 +43,84 @@ function StrataText({ d }: { d: Dataset }) {
   return <Text type="secondary">{plural((s.atomic ? 1 : 0) + s.coarse.length, 'strata table')}</Text>
 }
 
-function Header({ dataset, collection }: { dataset: Dataset; collection: string | null }) {
+/** The active store as the dataset itself describes it, until the stores load. */
+function activeFromDataset(d: Dataset): AdminStore {
+  return {
+    id: '',
+    datasource_id: d.datasource_id,
+    path: d.path,
+    label: null,
+    is_active: true,
+    created_at: '',
+    metadata: d.metadata ?? null,
+    explorable_problems: [],
+  }
+}
+
+/** Preview and Activate, shown while an inactive store is selected. */
+function InactiveStoreActions({ slug, store, onActivated }: { slug: string; store: AdminStore; onActivated: () => void }) {
+  const [busy, setBusy] = useState(false)
+  const [warnings, setWarnings] = useState<string[] | null>(null)
+  const problems = store.explorable_problems
+
+  const start = async () => {
+    setBusy(true)
+    const r = await preflightStore(slug, store.id)
+    setBusy(false)
+    if ('error' in r) message.error(r.error)
+    else setWarnings(r.data.warnings)
+  }
+  const confirm = async () => {
+    setBusy(true)
+    const r = await activateStore(slug, store.id)
+    setBusy(false)
+    setWarnings(null)
+    if ('error' in r) message.error(r.problems?.length ? `${r.error}: ${r.problems.join('; ')}` : r.error)
+    else onActivated()
+  }
+
+  return (
+    <Space size={8}>
+      <Link to={`/view?dataset=${encodeURIComponent(slug)}&store=${encodeURIComponent(store.id)}`} target="_blank">
+        <span>Preview</span> <ExportOutlined />
+      </Link>
+      <Tooltip title={problems.length ? problems.join('; ') : undefined}>
+        <span>
+          <Button size="small" type="primary" disabled={problems.length > 0} loading={busy} onClick={start}>
+            Activate
+          </Button>
+        </span>
+      </Tooltip>
+      <Modal
+        open={warnings != null}
+        title="Activate this store?"
+        okText="Activate"
+        confirmLoading={busy}
+        onOk={confirm}
+        onCancel={() => setWarnings(null)}
+      >
+        <p>Visitors will see this store.</p>
+        {warnings && warnings.length > 0 && (
+          <ul>
+            {warnings.map((w) => (
+              <li key={w}>{w}</li>
+            ))}
+          </ul>
+        )}
+      </Modal>
+    </Space>
+  )
+}
+
+function Header({
+  dataset,
+  collection,
+  storeBar,
+}: {
+  dataset: Dataset
+  collection: string | null
+  storeBar?: ReactNode
+}) {
   const md = dataset.metadata
   const harvested = harvestState(md).kind === 'ok'
   return (
@@ -71,6 +151,7 @@ function Header({ dataset, collection }: { dataset: Dataset; collection: string 
         <Text type="secondary" code copyable style={{ fontSize: 12 }}>
           {dataset.slug}
         </Text>
+        {storeBar}
       </Space>
       <div style={{ marginTop: 8 }}>
         <DescriptionEditor dataset={dataset} />
@@ -117,9 +198,29 @@ function Header({ dataset, collection }: { dataset: Dataset; collection: string 
 
 export default function AdminDataset() {
   const { slug } = useParams<{ slug: string }>()
-  const { datasets, collections, datasources } = useAdminContext()
+  const { datasets, collections, datasources, reload } = useAdminContext()
   const [params, setParams] = useSearchParams()
   const dataset = datasets.find((d) => d.slug === slug)
+
+  const [stores, setStores] = useState<AdminStore[] | null>(null)
+  const [storesError, setStoresError] = useState<string | null>(null)
+  const loadStores = useCallback(async () => {
+    if (!slug) return
+    const r = await listStores(slug)
+    if ('error' in r) setStoresError(r.error)
+    else {
+      setStoresError(null)
+      setStores(r.data)
+    }
+  }, [slug])
+  useEffect(() => {
+    setStores(null)
+    void loadStores()
+  }, [loadStores])
+  /** After a store changes: its list, and the dataset (the active store's summary shows in the header). */
+  const refreshAll = useCallback(async () => {
+    await Promise.allSettled([loadStores(), reload()])
+  }, [loadStores, reload])
 
   if (!dataset) {
     return (
@@ -134,37 +235,99 @@ export default function AdminDataset() {
   const mapped = OLD_TABS[requested] ?? requested
   const active = TAB_KEYS.includes(mapped) ? mapped : 'overview'
 
-  const datasource = datasources.find((d) => d.id === dataset.datasource_id)
+  // `?store=<id>`; absent or unknown means the active store.
+  const wanted = params.get('store')
+  const known = stores?.length ? stores : [activeFromDataset(dataset)]
+  const selected = known.find((x) => x.id === wanted) ?? known.find((x) => x.is_active) ?? known[0]
+  const selectStore = (id: string) =>
+    setParams(
+      (prev) => {
+        const next = new URLSearchParams(prev)
+        if (known.find((x) => x.id === id)?.is_active) next.delete('store')
+        else next.set('store', id)
+        return next
+      },
+      { replace: true },
+    )
+  const activated = async () => {
+    setParams(
+      (prev) => {
+        const next = new URLSearchParams(prev)
+        next.delete('store')
+        return next
+      },
+      { replace: true },
+    )
+    await refreshAll()
+  }
+
+  const datasource = datasources.find((d) => d.id === selected.datasource_id)
   const collection = collectionName(dataset.collection_id, collections)
   const harvest = harvestState(dataset.metadata)
 
+  // The tabs that open the store afresh when the selection changes.
+  const openedKey = `${selected.datasource_id}/${selected.path}`
+
+  const storeBar = stores && stores.length > 1 && (
+    <>
+      {SEP}
+      <StoreSelector stores={stores} selectedId={selected.id} onSelect={selectStore} />
+      {!selected.is_active && <InactiveStoreActions slug={dataset.slug} store={selected} onActivated={activated} />}
+    </>
+  )
+
   const items = [
-    { key: 'overview', label: 'Overview', children: <OverviewTab dataset={dataset} datasource={datasource} /> },
+    { key: 'overview', label: 'Overview', children: <OverviewTab dataset={dataset} datasource={datasource} store={selected} /> },
     { key: 'tags', label: 'Tags', children: <TagsTab dataset={dataset} /> },
     {
       key: 'strata',
       label: 'Strata',
-      children: datasource ? <StrataTab dataset={dataset} datasource={datasource} /> : <p>Datasource not found</p>,
+      children: datasource ? (
+        <StrataTab key={openedKey} dataset={dataset} datasource={datasource} store={selected} />
+      ) : (
+        <p>Datasource not found</p>
+      ),
     },
     {
       key: 'storage',
       label: 'Storage',
-      children: datasource ? <StorageTab dataset={dataset} datasource={datasource} /> : <p>Datasource not found</p>,
+      children: datasource ? (
+        <StorageTab key={openedKey} dataset={dataset} datasource={datasource} store={selected} />
+      ) : (
+        <p>Datasource not found</p>
+      ),
     },
-    { key: 'performance', label: 'Performance', children: <PerformanceTab dataset={dataset} /> },
-    { key: 'stores', label: 'Stores', children: <StoresTabLoader slug={dataset.slug} datasources={datasources} /> },
+    { key: 'performance', label: 'Performance', children: <PerformanceTab dataset={dataset} store={selected} /> },
+    {
+      key: 'stores',
+      label: 'Stores',
+      children: stores ? (
+        <StoresTab slug={dataset.slug} stores={stores} datasources={datasources} onChanged={refreshAll} onSelect={selectStore} />
+      ) : storesError ? (
+        <Alert type="error" showIcon title="Could not load stores" description={storesError} />
+      ) : null,
+    },
   ]
 
   return (
     <div>
-      <Header key={`header-${dataset.slug}`} dataset={dataset} collection={collection} />
+      <Header key={`header-${dataset.slug}`} dataset={dataset} collection={collection} storeBar={storeBar} />
       {harvest.kind === 'error' && (
         <Alert type="error" showIcon title="Harvest failed" description={harvest.error} style={{ margin: '12px 0' }} />
       )}
       <Tabs
         key={`tabs-${dataset.slug}`}
         activeKey={active}
-        onChange={(key) => setParams({ tab: key }, { replace: true })}
+        onChange={(key) =>
+          setParams(
+            (prev) => {
+              const next = new URLSearchParams(prev)
+              next.set('tab', key)
+              return next
+            },
+            { replace: true },
+          )
+        }
         items={items}
       />
     </div>

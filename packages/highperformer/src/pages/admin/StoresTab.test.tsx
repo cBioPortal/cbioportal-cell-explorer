@@ -95,6 +95,13 @@ describe('StoresTab', () => {
     expect(onSelect).toHaveBeenCalledWith('b')
   })
 
+  it('copying the path does not select the store', () => {
+    const onSelect = vi.fn()
+    render(<StoresTab slug="alpha" stores={[active, inactive]} datasources={datasources} onChanged={() => {}} onSelect={onSelect} />)
+    fireEvent.click(within(dataRows()[1]).getByRole('button', { name: /copy/i }))
+    expect(onSelect).not.toHaveBeenCalled()
+  })
+
   it('delete asks for confirmation then deletes', async () => {
     vi.mocked(deleteStore).mockResolvedValue({ data: null })
     const onChanged = vi.fn()

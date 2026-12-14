@@ -2,6 +2,7 @@ import { cleanup, fireEvent, render, screen, within } from '@testing-library/rea
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { getProfileHistory, type ProfileSession } from '@cbioportal-cell-explorer/profiler'
 import PerformanceTab, { sessionIsFor } from './tabs/PerformanceTab'
+import type { AdminStore } from './storesApi'
 import type { AdminDataset } from './types'
 
 beforeAll(() => {
@@ -18,6 +19,7 @@ beforeAll(() => {
 const STORAGE_KEY = 'czl:profileHistory'
 const dataset = { slug: 'alpha', path: 'scma/alpha.zarr', name: 'Alpha' } as unknown as AdminDataset
 
+const adminStore = { id: 's', path: 'scma/alpha.zarr', is_active: true } as AdminStore
 const entry = { id: 1, method: 'obsColumn', key: 'obsColumn:cell_type', cacheHit: false, startTime: 0, duration: 120, fetches: { requests: 4, bytes: 2048 } }
 const session = (url: string, timestamp: number): ProfileSession => ({ url, timestamp, nObs: 100, nVar: 50, entries: [entry] })
 
@@ -44,9 +46,15 @@ describe('sessionIsFor', () => {
 })
 
 describe('PerformanceTab', () => {
+  it('follows the selected store', () => {
+    store([older, newer, other])
+    render(<PerformanceTab dataset={dataset} store={{ ...adminStore, path: 'scma/beta.zarr' }} />)
+    expect(rows()).toHaveLength(1)
+  })
+
   it('lists only this dataset’s sessions', () => {
     store([older, newer, other])
-    render(<PerformanceTab dataset={dataset} />)
+    render(<PerformanceTab dataset={dataset} store={adminStore} />)
     expect(rows()).toHaveLength(2)
     expect(screen.queryByText('cdn.example')).toBeTruthy()
     expect(screen.getByText('localhost:8002')).toBeTruthy()
@@ -54,7 +62,7 @@ describe('PerformanceTab', () => {
 
   it('explains how to record a session, with a link to the viewer with profiling on', () => {
     store([other])
-    render(<PerformanceTab dataset={dataset} />)
+    render(<PerformanceTab dataset={dataset} store={adminStore} />)
     expect(screen.getByText(/No sessions saved for this dataset in this browser/)).toBeTruthy()
     expect(screen.getByRole('link', { name: /Open in viewer with profiling/ }).getAttribute('href')).toBe(
       '/view?dataset=alpha&profile=1',
@@ -64,14 +72,14 @@ describe('PerformanceTab', () => {
   it('deletes the session on the row clicked, whatever the sort order', () => {
     // Stored oldest first, shown newest first: the row position is not the stored position.
     store([older, newer, other])
-    render(<PerformanceTab dataset={dataset} />)
+    render(<PerformanceTab dataset={dataset} store={adminStore} />)
     fireEvent.click(within(rows()[0]).getByRole('button', { name: 'Delete session' }))
     expect(getProfileHistory().map((s) => s.timestamp)).toEqual([1_000, 3_000])
   })
 
   it('clears only this dataset’s sessions', async () => {
     store([older, newer, other])
-    render(<PerformanceTab dataset={dataset} />)
+    render(<PerformanceTab dataset={dataset} store={adminStore} />)
     fireEvent.click(screen.getByRole('button', { name: /Clear/ }))
     fireEvent.click(await screen.findByRole('button', { name: 'OK' }))
     expect(getProfileHistory()).toEqual([other])
