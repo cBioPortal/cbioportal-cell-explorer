@@ -226,6 +226,12 @@ export default function AdminDataset() {
     await Promise.allSettled([loadStores(), reload()])
   }, [loadStores, reload])
 
+  /** A descriptor change returns the store: swap it in, and reload the dataset (the header summary). */
+  const storeChanged = (updated: AdminStore) => {
+    setStores((prev) => prev && prev.map((x) => (x.id === updated.id ? updated : x)))
+    void reload()
+  }
+
   if (!dataset) {
     return (
       <div>
@@ -284,7 +290,7 @@ export default function AdminDataset() {
   )
 
   const items = [
-    { key: 'overview', label: 'Overview', children: <OverviewTab dataset={dataset} datasource={datasource} store={selected} /> },
+    { key: 'overview', label: 'Overview', children: <OverviewTab dataset={dataset} datasource={datasource} store={selected} onStoreChanged={storeChanged} /> },
     { key: 'tags', label: 'Tags', children: <TagsTab dataset={dataset} /> },
     {
       key: 'strata',

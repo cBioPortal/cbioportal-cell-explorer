@@ -3,6 +3,7 @@ import { Card, Col, Collapse, Descriptions, Row, Typography } from 'antd'
 import { Link } from 'react-router-dom'
 import { AppConfigSchema } from '../../../config/schema'
 import { formatServerTime } from '../adminFormat'
+import DescriptorsCard from '../DescriptorsCard'
 import RefreshMetadataButton from '../RefreshMetadataButton'
 import { AccessEditor, AddendumEditor, ConfigSwitch, DefaultViewEditor } from './ConfigControls'
 import type { AdminStore } from '../storesApi'
@@ -37,9 +38,11 @@ interface Props {
   datasource: AdminDatasource | undefined
   /** The store the page shows: Storage, Contents and Harvest describe it. */
   store: AdminStore
+  /** Called with the updated store after a descriptor change. */
+  onStoreChanged?: (store: AdminStore) => void
 }
 
-export default function OverviewTab({ dataset, datasource, store }: Props) {
+export default function OverviewTab({ dataset, datasource, store, onStoreChanged }: Props) {
   const md = store.metadata
   const view = dataset.default_view as Record<string, unknown> | null
   const viewKeys = view ? VIEWER_KEYS.filter((k) => k in view) : []
@@ -107,6 +110,9 @@ export default function OverviewTab({ dataset, datasource, store }: Props) {
       </Col>
       <Col xs={24} lg={12}>
         <Section title="Harvest" items={harvest} extra={store.is_active ? <RefreshMetadataButton dataset={dataset} /> : undefined} />
+      </Col>
+      <Col span={24}>
+        <DescriptorsCard slug={dataset.slug} store={store} onChanged={(s) => onStoreChanged?.(s)} />
       </Col>
       <Col span={24}>
         <Card size="small" title="Default view">

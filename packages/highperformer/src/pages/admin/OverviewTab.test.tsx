@@ -35,4 +35,17 @@ describe('OverviewTab', () => {
     expect(screen.getByText('https://cdn.example/new.zarr')).toBeTruthy()
     expect(screen.queryByRole('button', { name: /Refresh metadata/ })).toBeNull()
   })
+
+  it('shows the descriptors card for the selected store', () => {
+    const store = {
+      id: 'b', datasource_id: 'src', path: 'new.zarr', is_active: false,
+      metadata: md({ var_columns: ['feature_name'] }),
+      descriptors: {
+        detected: null, overrides: {},
+        effective: { x_value_type: 'unknown', gene_symbol_column: 'feature_name', gene_id_type: 'unknown', gene_reference: 'unknown' },
+      },
+    } as unknown as AdminStore
+    render(<MemoryRouter><OverviewTab dataset={dataset} datasource={datasource} store={store} /></MemoryRouter>)
+    expect(screen.getByText('Gene symbol column')).toBeTruthy()
+  })
 })
