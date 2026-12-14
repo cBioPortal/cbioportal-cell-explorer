@@ -22,4 +22,18 @@ describe('StoreSelector', () => {
     fireEvent.click(screen.getByText('new.zarr (inactive)'))
     expect(onSelect).toHaveBeenCalledWith('b')
   })
+
+  it('names an unlabelled store by its last path segment, full path as tooltip', () => {
+    const nested = store({ id: 'c', path: 'atlases/crc/2026-12/crc_v2.zarr' })
+    render(<StoreSelector stores={[active, nested]} selectedId="a" onSelect={() => {}} />)
+    fireEvent.mouseDown(screen.getByRole('combobox'))
+    const option = screen.getByText('crc_v2.zarr (inactive)')
+    expect(option.closest('[title]')?.getAttribute('title')).toBe('atlases/crc/2026-12/crc_v2.zarr')
+    expect(screen.queryByText(/atlases\/crc/)).toBeNull()
+  })
+
+  it('keeps the selector narrow', () => {
+    const { container } = render(<StoreSelector stores={[active, inactive]} selectedId="a" onSelect={() => {}} />)
+    expect((container.querySelector('.ant-select') as HTMLElement).style.maxWidth).toBe('320px')
+  })
 })
