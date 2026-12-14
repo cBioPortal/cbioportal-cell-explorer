@@ -2,6 +2,7 @@ import type { ReactNode } from 'react'
 import { Card, Col, Collapse, Descriptions, Row, Typography } from 'antd'
 import { AppConfigSchema } from '../../../config/schema'
 import { AccessEditor, AddendumEditor, ConfigSwitch, DefaultViewEditor } from './ConfigControls'
+import RemoveDataset from '../RemoveDataset'
 import type { AdminDataset } from '../types'
 
 const { Text } = Typography
@@ -64,6 +65,11 @@ export default function ConfigTab({ dataset }: { dataset: AdminDataset }) {
               />
             </>
           )}
+        </Card>
+      </Col>
+      <Col span={24}>
+        <Card size="small" title="Remove dataset">
+          <RemoveDataset dataset={dataset} />
         </Card>
       </Col>
     </Row>

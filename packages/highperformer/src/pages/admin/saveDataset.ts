@@ -40,3 +40,9 @@ export async function createDataset(body: components['schemas']['DatasetCreate']
   if (!response?.ok || !data) fail(error, response)
   return data
 }
+
+/** Remove a dataset from the catalogue (its store records go with it; files are never touched). */
+export async function deleteDataset(slug: string): Promise<void> {
+  const { error, response } = await api.DELETE('/api/admin/datasets/{slug}', { params: { path: { slug } } })
+  if (!response?.ok) fail(error, response)
+}

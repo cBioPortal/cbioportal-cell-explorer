@@ -4,11 +4,11 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite
 import AdminDataset, { resolveTab } from './AdminDataset'
 import { AdminDataContext, type AdminData } from './useAdminData'
 import type { AdminDataset as DatasetT } from './types'
-import { refreshMetadata } from './saveDataset'
+import { refreshMetadata, deleteDataset } from './saveDataset'
 import { activateStore, listStores, preflightStore, refreshStore, type AdminStore } from './storesApi'
 
 vi.mock('./storesApi', () => ({ listStores: vi.fn(), preflightStore: vi.fn(), activateStore: vi.fn(), refreshStore: vi.fn() }))
-vi.mock('./saveDataset', async (orig) => ({ ...(await orig<object>()), refreshMetadata: vi.fn() }))
+vi.mock('./saveDataset', async (orig) => ({ ...(await orig<object>()), refreshMetadata: vi.fn(), deleteDataset: vi.fn() }))
 
 beforeAll(() => {
   window.matchMedia = ((query: string) => ({
@@ -82,6 +82,7 @@ function renderAt(
       <AdminDataContext.Provider value={value}>
         <Routes>
           <Route path="/admin/datasets/:slug" element={<AdminDataset />} />
+          <Route path="/admin" element={<div>dataset list</div>} />
         </Routes>
       </AdminDataContext.Provider>
     </MemoryRouter>,
@@ -424,5 +425,28 @@ describe('AdminDataset', () => {
       fireEvent.click(screen.getByRole('tab', { name: 'Fields' }))
       expect(await screen.findByText('v2 (inactive)')).toBeTruthy()
     })
+  })
+
+  it('removing a dataset needs its slug typed', async () => {
+    vi.mocked(deleteDataset).mockResolvedValue(undefined)
+    const reload = vi.fn(async () => {})
+    renderAt('/admin/datasets/alpha?tab=config', [dataset({ metadata: metadata() })], () => {}, reload)
+    fireEvent.click(screen.getByRole('button', { name: 'Remove dataset…' }))
+    const dialog = await screen.findByRole('dialog')
+    const remove = within(dialog).getByRole('button', { name: 'Remove' }) as HTMLButtonElement
+    expect(remove.disabled).toBe(true)
+    fireEvent.change(within(dialog).getByRole('textbox'), { target: { value: 'alph' } })
+    expect(remove.disabled).toBe(true)
+    fireEvent.change(within(dialog).getByRole('textbox'), { target: { value: 'alpha' } })
+    expect(remove.disabled).toBe(false)
+    fireEvent.click(remove)
+    await screen.findByText('dataset list')
+    expect(deleteDataset).toHaveBeenCalledWith('alpha')
+    expect(reload).toHaveBeenCalled()
+  })
+
+  it('the remove card says files are kept', () => {
+    renderAt('/admin/datasets/alpha?tab=config', [dataset({ metadata: metadata() })])
+    expect(screen.getByText('Removes this dataset from the catalogue. Files in the datasource are not touched.')).toBeTruthy()
   })
 })
