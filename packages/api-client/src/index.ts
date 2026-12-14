@@ -1763,8 +1763,11 @@ export interface components {
             key: string;
             /** Label */
             label: string;
-            /** Kind */
-            kind: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "schema" | "custom";
             /** Canonical */
             canonical: string;
             /** Suggested */
@@ -1827,7 +1830,10 @@ export interface components {
             canonical?: string | null;
             /** Suggested */
             suggested?: string[] | null;
-            /** Description */
+            /**
+             * Description
+             * @description Omit to keep. Send "" to clear; null is rejected (422).
+             */
             description?: string | null;
         };
         /** FilterAdd */
