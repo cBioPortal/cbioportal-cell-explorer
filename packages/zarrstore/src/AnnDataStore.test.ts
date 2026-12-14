@@ -366,6 +366,24 @@ describe("AnnDataStore gene symbol column", () => {
     expect(await labelOfFirstGene((a) => a.setGeneSymbolColumn("gene_symbols"))).toBe("gene_symbols:0");
   });
 
+  it("a column change does not leave the old label on cache hits", async () => {
+    const adata = await AnnDataStore.open(TEST_URL);
+    const [gene] = await adata.varNames();
+    const names = await adata.varNames();
+    vi.spyOn(adata, "varColumns").mockResolvedValue(["feature_name", "gene_symbols"]);
+    vi.spyOn(adata, "varColumn").mockImplementation(async (col: string) => names.map((_, i) => `${col}:${i}`));
+    const labels = () =>
+      performance
+        .getEntriesByType("measure")
+        .map((e) => (e as PerformanceMeasure).detail as { key?: string; label?: string } | undefined)
+        .filter((d) => d?.key === `geneExpression:${gene}`);
+    adata.setGeneSymbolColumn("feature_name");
+    await adata.geneExpression(String(gene));
+    adata.setGeneSymbolColumn("gene_symbols");
+    await adata.geneExpression(String(gene));
+    expect(labels().at(-1)?.label).not.toBe("feature_name:0");
+  });
+
   it("gives no label when the column is null or never set (the var index is the name)", async () => {
     expect(await labelOfFirstGene((a) => a.setGeneSymbolColumn(null))).toBeUndefined();
     expect(await labelOfFirstGene(() => {})).toBeUndefined();

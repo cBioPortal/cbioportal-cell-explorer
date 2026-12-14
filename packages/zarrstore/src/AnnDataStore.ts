@@ -305,6 +305,7 @@ export class AnnDataStore {
    */
   setGeneSymbolColumn(column: string | null): void {
     this.#geneSymbolColumn = column;
+    this.#labelCache.clear();
   }
 
   /**

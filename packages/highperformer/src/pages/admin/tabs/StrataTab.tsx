@@ -53,7 +53,7 @@ export default function StrataTab({ dataset: activeDataset, datasource, store }:
 
   const getStores = (): Promise<DatasetStores> => {
     if (!storesRef.current) {
-      const p = openDatasetStores(dataset.slug, dataset, datasource, store)
+      const p = openDatasetStores(dataset.slug, dataset, datasource, store, symbolColumn)
       storesRef.current = p
       p.catch(() => {
         if (storesRef.current === p) storesRef.current = null
