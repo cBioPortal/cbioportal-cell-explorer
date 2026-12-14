@@ -24,6 +24,7 @@ export default function CollectionEditor({ dataset, collection }: { dataset: Adm
         loading={saving}
         value={dataset.collection_id ?? null}
         style={{ minWidth: 220 }}
+        popupMatchSelectWidth={false}
         options={[{ value: null, label: 'No collection' }, ...collections.map((c) => ({ value: c.id, label: c.name }))]}
         onChange={async (id: string | null) => {
           if ((await save({ collection_id: id })) == null) setPicking(false)
