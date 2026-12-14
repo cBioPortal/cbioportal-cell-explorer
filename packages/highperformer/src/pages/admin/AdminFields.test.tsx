@@ -63,6 +63,7 @@ function renderPage(url = '/admin/fields?tab=mapping') {
     replaceDataset: () => {},
     reload: async () => {},
     filters: [],
+    fields: [],
     saving: new Set<string>(),
     setSaving: () => {},
   } as unknown as AdminData
@@ -80,12 +81,23 @@ const rowOf = (text: string) => screen.getByText(text).closest('tr')!
 describe('AdminFields tabs', () => {
   afterEach(cleanup)
 
-  it('opens on Filters, with the main filter list, ahead of Mapping and Columns', () => {
+  it('opens on Fields, with the field list, ahead of Filters, Mapping and Columns', () => {
     renderPage('/admin/fields')
     expect(screen.getByRole('heading', { name: 'Fields' })).toBeTruthy()
-    expect(screen.getAllByRole('tab').map((t) => t.textContent)).toEqual(['Filters', 'Mapping', 'Columns'])
+    expect(screen.getAllByRole('tab').map((t) => t.textContent)).toEqual(['Fields', 'Filters', 'Mapping', 'Columns'])
+    expect(screen.getByRole('tab', { name: 'Fields', selected: true })).toBeTruthy()
+    expect(screen.getByText('All fields')).toBeTruthy()
+  })
+
+  it('still opens the Filters tab from ?tab=filters', () => {
+    renderPage('/admin/fields?tab=filters')
     expect(screen.getByRole('tab', { name: 'Filters', selected: true })).toBeTruthy()
     expect(screen.getByText('Main filters')).toBeTruthy()
+  })
+
+  it('falls back to Fields for an unknown tab', () => {
+    renderPage('/admin/fields?tab=nope')
+    expect(screen.getByRole('tab', { name: 'Fields', selected: true })).toBeTruthy()
   })
 })
 

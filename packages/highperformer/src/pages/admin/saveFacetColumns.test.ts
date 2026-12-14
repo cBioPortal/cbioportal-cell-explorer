@@ -43,7 +43,7 @@ describe('useAdminData.replaceDataset', () => {
     const ok = (key: string, items: unknown[]) => ({ data: { [key]: items }, response: { status: 200 } })
     getMock.mockImplementation(async (path: string) => {
       if (path === '/api/admin/datasets') return ok('datasets', [ds(1), ds(2)])
-      if (path.endsWith('definitions')) return ok('facets', [])
+      if (path === '/api/admin/fields') return ok('fields', [])
       return ok(path.split('/').pop()!, [])
     })
     const { result } = renderHook(() => useAdminData())
@@ -56,14 +56,14 @@ describe('useAdminData.replaceDataset', () => {
 })
 
 describe('useAdminData filters + reload', () => {
-  it('loads all filters and reload refetches datasets, facets and filters', async () => {
+  it('loads all filters and reload refetches datasets, fields and filters', async () => {
     const ok = (key: string, items: unknown[]) => ({ data: { [key]: items }, response: { status: 200 } })
     let filters = [{ key: 'a' }]
     getMock.mockReset()
     getMock.mockImplementation(async (path: string) => {
       if (path === '/api/admin/filters') return ok('filters', filters)
       if (path === '/api/admin/datasets') return ok('datasets', [])
-      if (path.endsWith('definitions')) return ok('facets', [])
+      if (path === '/api/admin/fields') return ok('fields', [])
       return ok(path.split('/').pop()!, [])
     })
     const { result } = renderHook(() => useAdminData())
@@ -74,9 +74,13 @@ describe('useAdminData filters + reload', () => {
     await act(async () => { await result.current.reload() })
     expect(result.current.filters).toHaveLength(2)
     const paths = getMock.mock.calls.map((c) => c[0])
-    expect(paths).toEqual(expect.arrayContaining(['/api/admin/datasets', '/api/admin/facets/definitions', '/api/admin/filters']))
+    expect(paths).toEqual(expect.arrayContaining(['/api/admin/datasets', '/api/admin/fields', '/api/admin/filters']))
   })
 })
+
+const FIELD = {
+  key: 'f', label: 'F', kind: 'custom', canonical: 'f', suggested: [], description: null, filter: { order: 5, enabled: true },
+}
 
 describe('useAdminData.reload', () => {
   const ok = (key: string, items: unknown[]) => ({ data: { [key]: items }, response: { status: 200 } })
@@ -86,7 +90,7 @@ describe('useAdminData.reload', () => {
       if (opts.fail?.() && path === '/api/admin/filters') return { error: {}, response: { status: 500 } }
       if (path === '/api/admin/filters') return ok('filters', opts.filters)
       if (path === '/api/admin/datasets') return ok('datasets', opts.datasets)
-      if (path.endsWith('definitions')) return ok('facets', [{ key: 'f' }])
+      if (path === '/api/admin/fields') return ok('fields', [FIELD])
       return ok(path.split('/').pop()!, [])
     })
   }
@@ -102,7 +106,8 @@ describe('useAdminData.reload', () => {
     })
     expect(result.current.status).toBe('ready')
     expect(result.current.datasets).toHaveLength(1)
-    expect(result.current.facets).toEqual([{ key: 'f' }])
+    expect(result.current.fields).toEqual([FIELD])
+    expect(result.current.facets).toEqual([{ key: 'f', label: 'F', canonical: 'f', suggested: [], order: 5 }])
     expect(result.current.filters).toEqual([{ key: 'a' }])
   })
 

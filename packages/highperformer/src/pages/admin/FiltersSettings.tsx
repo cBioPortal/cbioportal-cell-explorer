@@ -1,8 +1,8 @@
 import { useState, type ReactNode } from 'react'
-import { Button, Form, Input, Modal, Select, Space, Switch, Table, Tooltip, Typography, message } from 'antd'
+import { Button, Modal, Select, Space, Switch, Table, Tooltip, Typography, message } from 'antd'
 import { ArrowDownOutlined, ArrowUpOutlined, PlusOutlined } from '@ant-design/icons'
-import { addFilter, reorderFilters, updateFilter } from './filtersApi'
-import { filterState } from './filterMapping'
+import { addFilter, reorderFilters, setFilterEnabled } from './filtersApi'
+import { errorText } from './fieldFormat'
 import { plural } from './statusIcons'
 import type { AdminDataset, AdminFilter } from './types'
 import { useAdminContext } from './useAdminData'
@@ -10,27 +10,19 @@ import { useAdminContext } from './useAdminData'
 const { Text, Title } = Typography
 
 const SAVED = 'Saved · live for visitors on next page load'
-const KEY_PATTERN = /^[a-z][a-z0-9_]{0,39}$/
-const RESERVED = ['order', 'q', 'tab']
 const MONO = { fontFamily: 'monospace' }
 
-const errorText = (e: unknown) => (e instanceof Error ? e.message : String(e))
-
-/** "Tumor grade" → "tumor_grade"; a leading digit gets an "f_" prefix so the key stays valid. */
-function keyFromLabel(label: string): string {
-  const key = label.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '')
-  return (/^[0-9]/.test(key) ? `f_${key}` : key).slice(0, 40).replace(/_+$/, '')
-}
-
-const isFed = (d: AdminDataset, f: AdminFilter) => {
-  const kind = filterState(d, f).kind
-  return kind === 'auto' || kind === 'set'
+/** Whether the dataset has something (a column or a constant) feeding the field. */
+const isFed = (d: AdminDataset, field: string) => {
+  const b = d.bindings?.find((x) => x.field === field)
+  if (!b || b.state === 'none' || b.problem) return false
+  return b.state === 'constant' ? b.constant != null : b.column != null
 }
 
 /** Datasets that only the given filter feeds: turning it off leaves them with no main filter. */
 function orphanedBy(datasets: AdminDataset[], filters: AdminFilter[], target: AdminFilter): number {
   const others = filters.filter((f) => f.enabled && f.key !== target.key)
-  return datasets.filter((d) => isFed(d, target) && !others.some((f) => isFed(d, f))).length
+  return datasets.filter((d) => isFed(d, target.key) && !others.some((f) => isFed(d, f.key))).length
 }
 
 interface Confirm {
@@ -41,25 +33,16 @@ interface Confirm {
   onOk: () => Promise<unknown>
 }
 
-interface FormValues {
-  label: string
-  key: string
-  canonical: string
-  suggested: string[]
-}
-
-const sameList = (a: string[], b: string[]) => a.length === b.length && a.every((x, i) => x === b[i])
-
+/** Which fields the homepage bar filters by, in what order. Field details live on the Fields tab. */
 export default function FiltersSettings() {
-  const { datasets, filters, reload } = useAdminContext()
+  const { datasets, fields, filters, reload } = useAdminContext()
   const [busy, setBusy] = useState(false)
   const [confirm, setConfirm] = useState<Confirm | null>(null)
-  // null: closed; 'new': Add; otherwise the filter being edited.
-  const [editing, setEditing] = useState<AdminFilter | 'new' | null>(null)
-  const [keyTouched, setKeyTouched] = useState(false)
-  const [form] = Form.useForm<FormValues>()
+  const [adding, setAdding] = useState(false)
+  const [pick, setPick] = useState<string | undefined>()
 
   const enabledCount = filters.filter((f) => f.enabled).length
+  const candidates = fields.filter((f) => f.filter == null)
 
   /** Run a save, then reload; resolves true when the save itself succeeded. */
   const save = async (work: () => Promise<unknown>): Promise<boolean> => {
@@ -95,7 +78,7 @@ export default function FiltersSettings() {
 
   const toggle = (f: AdminFilter, on: boolean) => {
     if (on) {
-      void save(() => updateFilter(f.key, { enabled: true }))
+      void save(() => setFilterEnabled(f.key, true))
       return
     }
     const n = orphanedBy(datasets, filters, f)
@@ -112,67 +95,23 @@ export default function FiltersSettings() {
           {n > 0 && <p>{plural(n, 'dataset')} would have no main filter and move to Unannotated on the homepage.</p>}
         </>
       ),
-      onOk: () => save(() => updateFilter(f.key, { enabled: false })),
+      onOk: () => save(() => setFilterEnabled(f.key, false)),
     })
   }
 
-  const openEditor = (target: AdminFilter | 'new') => {
-    form.resetFields()
-    if (target !== 'new') {
-      form.setFieldsValue({ label: target.label, key: target.key, canonical: target.canonical, suggested: target.suggested })
-    }
-    setKeyTouched(false)
-    setEditing(target)
+  const closeAdd = () => {
+    setAdding(false)
+    setPick(undefined)
   }
 
-  const submit = async () => {
-    let values: FormValues
-    try {
-      values = await form.validateFields()
-    } catch {
-      return
-    }
-    const label = values.label.trim()
-    const canonical = values.canonical.trim()
-    const suggested = (values.suggested ?? []).map((s) => s.trim()).filter(Boolean)
-
-    if (editing === 'new') {
-      if (await save(() => addFilter({ key: values.key, label, canonical, suggested }))) setEditing(null)
-      return
-    }
-    if (!editing) return
-    // Only changed fields: the server treats an explicit null as an error, and unchanged fields are noise.
-    const patch: { label?: string; canonical?: string; suggested?: string[] } = {}
-    if (label !== editing.label) patch.label = label
-    if (canonical !== editing.canonical) patch.canonical = canonical
-    if (!sameList(suggested, editing.suggested)) patch.suggested = suggested
-    if (Object.keys(patch).length === 0) {
-      setEditing(null)
-      return
-    }
-    const key = editing.key
-    const run = async () => {
-      if (await save(() => updateFilter(key, patch))) setEditing(null)
-    }
-    if (patch.canonical === undefined) {
-      await run()
-      return
-    }
-    setConfirm({
-      title: 'Change canonical column?',
-      okText: 'Change',
-      body: (
-        <p>
-          Auto will use <code>{canonical}</code> instead of <code>{editing.canonical}</code> for every dataset.
-        </p>
-      ),
-      onOk: run,
-    })
+  const submitAdd = async () => {
+    if (!pick) return
+    if (await save(() => addFilter(pick))) closeAdd()
   }
 
   const columns = [
     {
-      title: 'Label',
+      title: 'Field',
       key: 'label',
       render: (_: unknown, f: AdminFilter) => (
         <Space orientation="vertical" size={0}>
@@ -180,23 +119,6 @@ export default function FiltersSettings() {
           <Text type="secondary" style={{ ...MONO, fontSize: 12 }}>{f.key}</Text>
         </Space>
       ),
-    },
-    {
-      title: 'Canonical column',
-      key: 'canonical',
-      render: (_: unknown, f: AdminFilter) => <code>{f.canonical}</code>,
-    },
-    {
-      title: 'Suggested names',
-      key: 'suggested',
-      render: (_: unknown, f: AdminFilter) =>
-        f.suggested.length ? (
-          <Space size={4} wrap>
-            {f.suggested.map((s) => <code key={s}>{s}</code>)}
-          </Space>
-        ) : (
-          <Text type="secondary">—</Text>
-        ),
     },
     {
       title: 'On',
@@ -236,15 +158,10 @@ export default function FiltersSettings() {
             disabled={busy || i === filters.length - 1}
             onClick={() => move(i, 1)}
           />
-          <Button size="small" aria-label={`Edit ${f.label}`} disabled={busy} onClick={() => openEditor(f)}>
-            Edit
-          </Button>
         </Space>
       ),
     },
   ]
-
-  const adding = editing === 'new'
 
   return (
     <div>
@@ -252,64 +169,35 @@ export default function FiltersSettings() {
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 12 }}>
           <div>
             <Title level={5} style={{ margin: 0 }}>Main filters</Title>
-            <Text type="secondary">The filters on the homepage sidebar and the Fields pages, in this order.</Text>
+            <Text type="secondary">
+              The fields the homepage sidebar filters by, in this order. Edit a field on the Fields tab.
+            </Text>
           </div>
-          <Button icon={<PlusOutlined />} disabled={busy} onClick={() => openEditor('new')}>Add filter</Button>
+          <Button icon={<PlusOutlined />} disabled={busy || candidates.length === 0} onClick={() => setAdding(true)}>
+            Add a field as filter
+          </Button>
         </div>
         <Table<AdminFilter> rowKey="key" size="small" pagination={false} dataSource={filters} columns={columns} />
       </Space>
 
       <Modal
-        open={editing !== null}
-        title={adding ? 'Add filter' : editing ? `Edit ${editing.label}` : ''}
-        okText={adding ? 'Add' : 'Save'}
+        open={adding}
+        title="Add a field as filter"
+        okText="Add"
+        okButtonProps={{ disabled: !pick }}
         confirmLoading={busy}
-        onOk={() => void submit()}
-        onCancel={() => setEditing(null)}
-        forceRender
+        onOk={() => void submitAdd()}
+        onCancel={closeAdd}
+        destroyOnHidden
       >
-        <Form
-          form={form}
-          layout="vertical"
-          name="filter"
-          onValuesChange={(changed: Partial<FormValues>) => {
-            if ('key' in changed) setKeyTouched(true)
-            else if (adding && !keyTouched && 'label' in changed) form.setFieldsValue({ key: keyFromLabel(changed.label ?? '') })
-          }}
-        >
-          <Form.Item name="label" label="Label" rules={[{ required: true, whitespace: true, message: 'Enter a label' }, { max: 60 }]}>
-            <Input />
-          </Form.Item>
-          <Form.Item
-            name="key"
-            label="Key"
-            extra={adding ? 'Used in homepage links. It cannot change later.' : 'The key cannot change.'}
-            rules={adding ? [{
-              validator: (_, v: string | undefined) => {
-                if (!v) return Promise.reject(new Error('Enter a key'))
-                if (!KEY_PATTERN.test(v)) {
-                  return Promise.reject(new Error('Lowercase letters, digits and _, starting with a letter (up to 40)'))
-                }
-                if (RESERVED.includes(v)) return Promise.reject(new Error(`${v} is reserved`))
-                if (filters.some((f) => f.key === v)) return Promise.reject(new Error(`${v} is already used`))
-                return Promise.resolve()
-              },
-            }] : []}
-          >
-            <Input disabled={!adding} style={MONO} />
-          </Form.Item>
-          <Form.Item
-            name="canonical"
-            label="Canonical column"
-            extra="Auto uses a column with exactly this name."
-            rules={[{ required: true, whitespace: true, message: 'Enter a column name' }]}
-          >
-            <Input style={MONO} />
-          </Form.Item>
-          <Form.Item name="suggested" label="Suggested names" extra="Other column names to suggest to admins.">
-            <Select mode="tags" open={false} suffixIcon={null} tokenSeparators={[',']} />
-          </Form.Item>
-        </Form>
+        <Select
+          style={{ width: '100%' }}
+          placeholder="Choose a field"
+          aria-label="Field"
+          value={pick}
+          onChange={setPick}
+          options={candidates.map((f) => ({ value: f.key, label: f.label, title: f.label }))}
+        />
       </Modal>
 
       <Modal

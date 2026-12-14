@@ -4,9 +4,9 @@ const postMock = vi.hoisted(() => vi.fn())
 const putMock = vi.hoisted(() => vi.fn())
 vi.mock('../../api', () => ({ api: { POST: postMock, PUT: putMock } }))
 
-import { addFilter, reorderFilters, updateFilter } from './filtersApi'
+import { addFilter, reorderFilters, setFilterEnabled } from './filtersApi'
 
-const filter = { key: 'tissue', label: 'Tissue', order: 0, canonical: '', suggested: [], enabled: true }
+const filter = { key: 'tissue', label: 'Tissue', order: 0, enabled: true }
 
 describe('filtersApi', () => {
   beforeEach(() => {
@@ -14,16 +14,15 @@ describe('filtersApi', () => {
     putMock.mockReset()
   })
 
-  it('addFilter POSTs the body and returns the filter', async () => {
+  it('addFilter POSTs the field key and returns the filter', async () => {
     postMock.mockResolvedValue({ data: filter, response: { ok: true, status: 201 } })
-    const body = { key: 'tissue', label: 'Tissue', canonical: '', suggested: [] }
-    await expect(addFilter(body)).resolves.toBe(filter)
-    expect(postMock).toHaveBeenCalledWith('/api/admin/filters', { body })
+    await expect(addFilter('tissue')).resolves.toBe(filter)
+    expect(postMock).toHaveBeenCalledWith('/api/admin/filters', { body: { field: 'tissue' } })
   })
 
-  it('updateFilter PUTs only the given fields', async () => {
+  it('setFilterEnabled PUTs enabled', async () => {
     putMock.mockResolvedValue({ data: filter, response: { ok: true, status: 200 } })
-    await expect(updateFilter('tissue', { enabled: false })).resolves.toBe(filter)
+    await expect(setFilterEnabled('tissue', false)).resolves.toBe(filter)
     expect(putMock).toHaveBeenCalledWith('/api/admin/filters/{key}', {
       params: { path: { key: 'tissue' } },
       body: { enabled: false },
@@ -37,12 +36,12 @@ describe('filtersApi', () => {
   })
 
   it('throws the detail on errors', async () => {
-    postMock.mockResolvedValue({ error: { detail: 'duplicate key' }, response: { ok: false, status: 422 } })
-    await expect(addFilter({ key: 'x', label: 'X', canonical: '', suggested: [] })).rejects.toThrow('duplicate key')
+    putMock.mockResolvedValue({ error: { detail: 'at least one filter must stay on' }, response: { ok: false, status: 422 } })
+    await expect(setFilterEnabled('x', false)).rejects.toThrow('at least one filter must stay on')
   })
 
   it('falls back to a status message', async () => {
-    putMock.mockResolvedValue({ error: {}, response: { ok: false, status: 500 } })
-    await expect(updateFilter('x', { label: 'Y' })).rejects.toThrow('Save failed (500)')
+    postMock.mockResolvedValue({ error: {}, response: { ok: false, status: 500 } })
+    await expect(addFilter('x')).rejects.toThrow('Save failed (500)')
   })
 })
