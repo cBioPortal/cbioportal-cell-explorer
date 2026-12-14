@@ -129,10 +129,14 @@ describe('AdminRoles', () => {
 })
 
 describe('admin nav', () => {
-  it('has Roles after Users, then Logs last', () => {
-    const keys = ADMIN_NAV.map((i) => i.key)
-    expect(keys.indexOf('roles')).toBe(keys.indexOf('users') + 1)
-    expect(keys.indexOf('logs')).toBe(keys.indexOf('roles') + 1)
-    expect(keys.at(-1)).toBe('logs')
+  it('groups Catalogue, Access, then System, with Roles after Users', () => {
+    expect(ADMIN_NAV.map((i) => [i.group, i.key])).toEqual([
+      ['Catalogue', 'datasets'],
+      ['Catalogue', 'fields'],
+      ['Access', 'users'],
+      ['Access', 'roles'],
+      ['System', 'datasources'],
+      ['System', 'logs'],
+    ])
   })
 })
