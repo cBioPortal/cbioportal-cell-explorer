@@ -31,7 +31,7 @@ const datasources = [
 
 const store = (o: Partial<AdminStore>): AdminStore => ({
   id: 's', datasource_id: 'src', path: 'p.zarr', label: null, is_active: false,
-  created_at: '2026-12-01T00:00:00Z', metadata: null, explorable_problems: [], ...o,
+  created_at: '2026-12-01T00:00:00Z', metadata: null, explorable_problems: [], descriptors: null, ...o,
 })
 const active = store({ id: 'a', path: 'active.zarr', label: 'v1', is_active: true, metadata: { status: 'ok', last_harvested_at: '2026-12-01T00:00:00Z' } as unknown as AdminStore['metadata'] })
 const inactive = store({ id: 'b', path: 'new.zarr', explorable_problems: ['X is missing', 'obs has no index'] })

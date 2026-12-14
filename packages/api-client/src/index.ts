@@ -744,6 +744,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/datasets/{slug}/stores/{store_id}/descriptors/{name}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Put Descriptor */
+        put: operations["put_descriptor_api_admin_datasets__slug__stores__store_id__descriptors__name__put"];
+        post?: never;
+        /** Delete Descriptor */
+        delete: operations["delete_descriptor_api_admin_datasets__slug__stores__store_id__descriptors__name__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/datasets/{slug}/stores/{store_id}/preflight": {
         parameters: {
             query?: never;
@@ -1546,6 +1564,7 @@ export interface components {
             x_dtype: string | null;
             /** X Encoding */
             x_encoding: string | null;
+            descriptors: components["schemas"]["Descriptors"];
             /**
              * Fetched At
              * Format: date-time
@@ -1653,6 +1672,22 @@ export interface components {
             internal_base_url?: string | null;
             /** Credential Ref */
             credential_ref?: string | null;
+        };
+        /** DescriptorValue */
+        DescriptorValue: {
+            /** Value */
+            value: unknown;
+        };
+        /** Descriptors */
+        Descriptors: {
+            /** X Value Type */
+            x_value_type: string;
+            /** Gene Symbol Column */
+            gene_symbol_column: string | null;
+            /** Gene Id Type */
+            gene_id_type: string;
+            /** Gene Reference */
+            gene_reference: string;
         };
         /** FacetDefinitionListResponse */
         FacetDefinitionListResponse: {
@@ -1985,6 +2020,15 @@ export interface components {
             /** Label */
             label?: string | null;
         };
+        /** StoreDescriptors */
+        StoreDescriptors: {
+            detected: components["schemas"]["Descriptors"] | null;
+            /** Overrides */
+            overrides: {
+                [key: string]: unknown;
+            };
+            effective: components["schemas"]["Descriptors"];
+        };
         /** StoreListResponse */
         StoreListResponse: {
             /** Stores */
@@ -2010,6 +2054,7 @@ export interface components {
             metadata: components["schemas"]["DatasetMetadataAdminResponse"] | null;
             /** Explorable Problems */
             explorable_problems: string[];
+            descriptors: components["schemas"]["StoreDescriptors"] | null;
         };
         /** StrataSummary */
         StrataSummary: {
@@ -3668,6 +3713,76 @@ export interface operations {
             path: {
                 slug: string;
                 store_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StoreResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    put_descriptor_api_admin_datasets__slug__stores__store_id__descriptors__name__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: string;
+                store_id: string;
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DescriptorValue"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StoreResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_descriptor_api_admin_datasets__slug__stores__store_id__descriptors__name__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: string;
+                store_id: string;
+                name: string;
             };
             cookie?: never;
         };

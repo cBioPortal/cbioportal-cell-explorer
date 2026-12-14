@@ -1,5 +1,5 @@
 import { create } from 'zustand'
-import { AnnDataStore, GENE_SYMBOL_COLUMNS } from '@cbioportal-cell-explorer/zarrstore'
+import { AnnDataStore } from '@cbioportal-cell-explorer/zarrstore'
 import type { ArrayResult } from '@cbioportal-cell-explorer/zarrstore'
 import { WorkerPool } from '../pool/WorkerPool'
 import { flushSummaryQueue } from '../hooks/summaryScheduler'
@@ -237,6 +237,8 @@ export interface AppState {
       n_obs: number
       n_vars: number
       obs_columns?: ObsColumn[]
+      /** Null `gene_symbol_column` means genes are named by the var index. */
+      descriptors?: { gene_symbol_column: string | null }
     } | null
     /**
      * Facet values, keyed by facet. Three states: null means ingestion has not
@@ -685,6 +687,9 @@ const useAppStore = create<AppState>((set, get) => ({
         set({ loadingError: { kind: 'files_failed', slug, name: dataset.name, detail: failure.detail } })
         return false
       }
+      // The API's recorded gene column (null = the var index) replaces the
+      // raw-URL default; before the default view, which may pick its own.
+      get().setGeneLabelColumn(dataset.metadata?.descriptors?.gene_symbol_column ?? null)
       set({ datasetSlug: slug })
       const dv = dataset.default_view
       if (dv) {
@@ -1314,6 +1319,9 @@ const useAppStore = create<AppState>((set, get) => ({
     })
     try {
       const adata = await AnnDataStore.open(url, overrides)
+      // A raw URL has no recorded gene column: genes show by var index until
+      // the user picks a label column (openCatalogDataset applies the API's).
+      adata.setGeneSymbolColumn(null)
       const obsmKeys = adata.obsmKeys()
       const umap = obsmKeys.find((k) => /umap/i.test(k))
       const defaultKey = umap ?? obsmKeys[0] ?? null
@@ -1332,20 +1340,7 @@ const useAppStore = create<AppState>((set, get) => ({
         if (get().adata !== adata) return
         const varNames = varNamesRaw.map((v) => String(v ?? ''))
 
-        // Auto-detect gene label column
-        const colsLower = varCols.map((c) => c.toLowerCase())
-        let detectedCol: string | null = null
-        for (const candidate of GENE_SYMBOL_COLUMNS) {
-          // Exact match first
-          const exactIdx = varCols.indexOf(candidate)
-          if (exactIdx !== -1) { detectedCol = varCols[exactIdx]; break }
-          // Case-insensitive fallback
-          const lowerIdx = colsLower.indexOf(candidate.toLowerCase())
-          if (lowerIdx !== -1) { detectedCol = varCols[lowerIdx]; break }
-        }
-
-        set({ obsColumnNames, varNames, varColumns: varCols, geneLabelColumn: detectedCol })
-        if (detectedCol) get()._resolveGeneLabels()
+        set({ obsColumnNames, varNames, varColumns: varCols })
       })
       if (defaultKey) get().fetchEmbedding(defaultKey)
     } catch (err) {
@@ -1623,6 +1618,7 @@ const useAppStore = create<AppState>((set, get) => ({
   },
 
   setGeneLabelColumn: (col) => {
+    get().adata?.setGeneSymbolColumn(col)
     set({ geneLabelColumn: col, geneLabelMap: null })
     if (col) {
       get()._resolveGeneLabels()
