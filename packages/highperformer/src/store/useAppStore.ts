@@ -75,6 +75,8 @@ export interface AppState {
   // Dataset
   datasetUrl: string | null
   datasetSlug: string | null
+  /** The dataset's name during an admin store preview (from the preview GET). */
+  previewDatasetName: string | null
   adata: AnnDataStore | null
   loading: boolean
 
@@ -248,7 +250,7 @@ export interface AppState {
   /** Filterable fields, as declared by the backend. Empty until it declares any. */
   facetDefs: FacetDef[]
   fetchCatalog: () => Promise<void>
-  openCatalogDataset: (slug: string) => Promise<void>
+  openCatalogDataset: (slug: string, opts?: { store?: string }) => Promise<void>
   /** Stop renewing a private dataset's CloudFront signed cookies. */
   cancelAccessRefresh: () => void
 
@@ -383,7 +385,7 @@ const DEBOUNCE_MS = 150
 const ACCESS_RENEW_MARGIN_MS = 2 * 60_000
 let accessRefreshTimer: ReturnType<typeof setTimeout> | null = null
 
-function scheduleAccessRefresh(get: () => AppState, slug: string, expiresAt: string) {
+function scheduleAccessRefresh(get: () => AppState, slug: string, expiresAt: string, store?: string) {
   get().cancelAccessRefresh()
   const delay = new Date(expiresAt).getTime() - Date.now() - ACCESS_RENEW_MARGIN_MS
   if (!Number.isFinite(delay)) return
@@ -393,12 +395,12 @@ function scheduleAccessRefresh(get: () => AppState, slug: string, expiresAt: str
     try {
       const { api } = await import('../api')
       const { data } = await api.POST('/api/datasets/{slug}/access', {
-        params: { path: { slug } },
+        params: { path: { slug }, ...(store ? { query: { store } } : {}) },
       })
       // A refusal (role removed, session ended) stops renewal; the next chunk
       // fetch then fails visibly instead of being retried in the background.
       if (data?.credential_type === 'signed_cookies' && data.expires_at && get().datasetSlug === slug) {
-        scheduleAccessRefresh(get, slug, data.expires_at as string)
+        scheduleAccessRefresh(get, slug, data.expires_at as string, store)
       }
     } catch {
       // Network failure: stop renewing, as above.
@@ -411,6 +413,7 @@ const useAppStore = create<AppState>((set, get) => ({
   // Dataset
   datasetUrl: null,
   datasetSlug: null,
+  previewDatasetName: null,
   adata: null,
   loading: false,
 
@@ -638,14 +641,18 @@ const useAppStore = create<AppState>((set, get) => ({
     accessRefreshTimer = null
   },
 
-  openCatalogDataset: async (slug) => {
+  openCatalogDataset: async (slug, opts) => {
+    const store = opts?.store
+    const storeQuery = store ? { query: { store } } : {}
     get().cancelAccessRefresh()
-    set({ loadingError: null })
+    set({ loadingError: null, previewDatasetName: null })
     // Read before any request: the api client's 401 middleware clears `user`
     // before we see the response, and a 401 for someone who was signed in
     // means their session ended rather than that they never signed in.
     const wasSignedIn = get().user !== null
-    let dataset = get().catalogDatasets.find((d) => d.slug === slug)
+    // An admin preview of a store never uses (or fills) the catalog cache,
+    // which describes the active store.
+    let dataset = store ? undefined : get().catalogDatasets.find((d) => d.slug === slug)
 
     // If not in local catalog yet (e.g., cold start from a shared link),
     // fetch the dataset directly from the API
@@ -653,10 +660,11 @@ const useAppStore = create<AppState>((set, get) => ({
       try {
         const { api } = await import('../api')
         const { data, error, response } = await api.GET('/api/datasets/{slug}', {
-          params: { path: { slug } },
+          params: { path: { slug }, ...storeQuery },
         })
         if (data) {
           dataset = data
+          if (store) set({ previewDatasetName: data.name })
         } else {
           set({ loadingError: classifyHttpFailure({ status: response?.status, body: error, slug, name: null, wasSignedIn }) })
           return
@@ -696,7 +704,7 @@ const useAppStore = create<AppState>((set, get) => ({
     try {
       const { api } = await import('../api')
       const { data, error, response } = await api.POST('/api/datasets/{slug}/access', {
-        params: { path: { slug } },
+        params: { path: { slug }, ...storeQuery },
       })
 
       if (!data) {
@@ -715,7 +723,7 @@ const useAppStore = create<AppState>((set, get) => ({
         // `/access` set the CloudFront cookies on the CDN's domain; chunk
         // fetches are cross-origin, so they only carry them when told to.
         const opened = await openAndFinish(data.url as string, { credentials: 'include' })
-        if (opened && data.expires_at) scheduleAccessRefresh(get, slug, data.expires_at as string)
+        if (opened && data.expires_at) scheduleAccessRefresh(get, slug, data.expires_at as string, store)
         return
       }
 

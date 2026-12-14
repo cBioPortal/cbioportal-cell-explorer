@@ -5,6 +5,7 @@ import { ZarrStore } from '@cbioportal-cell-explorer/zarrstore'
 import ChunkShapeViz from '../../../components/ChunkShapeViz'
 import { fetchShardIndex, type ShardIndex } from '../../../utils/shardIndex'
 import { datasetAccess, type DatasetAccess } from '../openDatasetStores'
+import type { AdminStore } from '../storesApi'
 import type { AdminDataset, AdminDatasource } from '../types'
 import { parseConsolidated, type NodeMeta } from '../storeNodes'
 import { outlineStore, type OutlineEntry } from '../storeOutline'
@@ -87,7 +88,9 @@ function buildMetadataMap(nodes: TreeNode[]): Map<string, Record<string, unknown
 
 interface Props {
   dataset: AdminDataset
+  /** The datasource of `store`. */
   datasource: AdminDatasource
+  store: AdminStore
 }
 
 /**
@@ -96,7 +99,7 @@ interface Props {
  * Zarr Inspector (/zarr_view), opened with the admin's access to the dataset
  * so private datasets work too.
  */
-export default function StorageTab({ dataset, datasource }: Props) {
+export default function StorageTab({ dataset, datasource, store: dsStore }: Props) {
   const [access, setAccess] = useState<DatasetAccess | null>(null)
   const url = access?.url ?? null
   const init = access?.overrides
@@ -144,7 +147,7 @@ export default function StorageTab({ dataset, datasource }: Props) {
     setStore(null)
     setSelectedKey(null)
 
-    datasetAccess(dataset.slug, dataset, datasource)
+    datasetAccess(dataset.slug, dataset, datasource, dsStore)
       .then(async (a) => {
         const s = await ZarrStore.open(a.url, a.overrides)
         if (!cancelled) {
@@ -161,7 +164,7 @@ export default function StorageTab({ dataset, datasource }: Props) {
       })
 
     return () => { cancelled = true }
-    // The page keys this tab by dataset; reopen only when the slug changes.
+    // The page keys this tab by the store's location; reopen only when the slug changes.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [dataset.slug])
 

@@ -1,6 +1,7 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Alert, Button, Card, Space, Tag, Typography } from 'antd'
 import { openDatasetStores, type DatasetStores } from '../openDatasetStores'
+import type { AdminStore } from '../storesApi'
 import RefreshMetadataButton from '../RefreshMetadataButton'
 import StrataExplorer, { type GeneSums } from './StrataExplorer'
 import StrataGuide from './StrataGuide'
@@ -13,7 +14,9 @@ const { Text } = Typography
 
 interface Props {
   dataset: AdminDataset
+  /** The datasource of `store`. */
   datasource: AdminDatasource
+  store: AdminStore
 }
 
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e))
@@ -26,7 +29,9 @@ const sameColumns = (a: string[], b: string[]) => a.length === b.length && a.eve
  * table's groups are sums of its rows. A looked-up gene is read from the raw
  * data (its column plus the grouping columns) and summed into the same rows.
  */
-export default function StrataTab({ dataset, datasource }: Props) {
+export default function StrataTab({ dataset: activeDataset, datasource, store }: Props) {
+  // The dataset as the selected store describes it (summary, strata).
+  const dataset = useMemo(() => ({ ...activeDataset, metadata: store.metadata, path: store.path }), [activeDataset, store])
   const strata = dataset.metadata?.strata ?? null
   const atomic = strata?.atomic ?? null
 
@@ -46,7 +51,7 @@ export default function StrataTab({ dataset, datasource }: Props) {
 
   const getStores = (): Promise<DatasetStores> => {
     if (!storesRef.current) {
-      const p = openDatasetStores(dataset.slug, dataset, datasource)
+      const p = openDatasetStores(dataset.slug, dataset, datasource, store)
       storesRef.current = p
       p.catch(() => {
         if (storesRef.current === p) storesRef.current = null
@@ -131,8 +136,11 @@ export default function StrataTab({ dataset, datasource }: Props) {
   if (strata == null) {
     return (
       <>
-        <p>Unknown: not harvested yet, or the strata read failed. Run a metadata refresh, then check the server logs.</p>
-        <RefreshMetadataButton dataset={dataset} size="middle" />
+        <p>
+          Unknown: not harvested yet, or the strata read failed.{' '}
+          {store.is_active ? 'Run a metadata refresh' : 'Refresh this store from the Stores tab'}, then check the server logs.
+        </p>
+        {store.is_active && <RefreshMetadataButton dataset={dataset} size="middle" />}
       </>
     )
   }

@@ -2,7 +2,8 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 
 // POST /api/datasets/{slug}/access, as the store sees it.
 const postMock = vi.fn()
-vi.mock('../api', () => ({ api: { POST: postMock, GET: vi.fn() } }))
+const getMock = vi.fn()
+vi.mock('../api', () => ({ api: { POST: postMock, GET: getMock } }))
 
 import useAppStore from './useAppStore'
 
@@ -98,5 +99,53 @@ describe('openCatalogDataset with private datasets', () => {
     expect(postMock).toHaveBeenCalledTimes(2)
     await vi.advanceTimersByTimeAsync(60 * 60_000)
     expect(postMock).toHaveBeenCalledTimes(2)
+  })
+
+  describe('previewing a store', () => {
+    it('passes store to the dataset and access requests, skipping the catalog cache', async () => {
+      getMock.mockReset()
+      getMock.mockResolvedValue({ data: PRIVATE, response: { status: 200 } })
+      postMock.mockResolvedValue(signedCookieAccess(30 * 60_000))
+      await useAppStore.getState().openCatalogDataset('priv', { store: 'st2' })
+      expect(getMock).toHaveBeenCalledWith('/api/datasets/{slug}', {
+        params: { path: { slug: 'priv' }, query: { store: 'st2' } },
+      })
+      expect(postMock).toHaveBeenCalledWith('/api/datasets/{slug}/access', {
+        params: { path: { slug: 'priv' }, query: { store: 'st2' } },
+      })
+      // The previewed store's dataset is not written to the catalog cache.
+      expect(useAppStore.getState().catalogDatasets).toEqual([PRIVATE])
+      // Its name is kept for the preview banner, and dropped by a normal open.
+      expect(useAppStore.getState().previewDatasetName).toBe('Private')
+      await useAppStore.getState().openCatalogDataset('priv')
+      expect(useAppStore.getState().previewDatasetName).toBeNull()
+    })
+
+    it('renews signed cookies for the same store', async () => {
+      getMock.mockReset()
+      getMock.mockResolvedValue({ data: PRIVATE, response: { status: 200 } })
+      postMock.mockImplementation(async () => signedCookieAccess(30 * 60_000))
+      await useAppStore.getState().openCatalogDataset('priv', { store: 'st2' })
+      await vi.advanceTimersByTimeAsync(29 * 60_000)
+      expect(postMock).toHaveBeenCalledTimes(2)
+      expect(postMock).toHaveBeenLastCalledWith('/api/datasets/{slug}/access', {
+        params: { path: { slug: 'priv' }, query: { store: 'st2' } },
+      })
+    })
+
+    it('reports a refused preview instead of falling back to the active store', async () => {
+      getMock.mockReset()
+      getMock.mockResolvedValue({ data: undefined, error: { detail: 'Insufficient permissions' }, response: { status: 403 } })
+      await useAppStore.getState().openCatalogDataset('priv', { store: 'st2' })
+      expect(useAppStore.getState().loadingError).not.toBeNull()
+      expect(openDataset).not.toHaveBeenCalled()
+      expect(postMock).not.toHaveBeenCalled()
+    })
+
+    it('without store sends no store query', async () => {
+      postMock.mockResolvedValue(signedCookieAccess(30 * 60_000))
+      await useAppStore.getState().openCatalogDataset('priv')
+      expect(postMock).toHaveBeenCalledWith('/api/datasets/{slug}/access', { params: { path: { slug: 'priv' } } })
+    })
   })
 })

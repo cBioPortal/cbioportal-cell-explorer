@@ -1,6 +1,6 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams, Link } from 'react-router-dom'
-import { Layout, Tabs, Typography, Spin, message, notification } from 'antd'
+import { Alert, Layout, Tabs, Typography, Spin, message, notification } from 'antd'
 import { BgColorsOutlined, DatabaseOutlined, DotChartOutlined, HolderOutlined, LeftOutlined, RightOutlined, SettingOutlined } from '@ant-design/icons'
 import { DeckGL } from '@deck.gl/react'
 import { OrthographicView } from '@deck.gl/core'
@@ -681,6 +681,8 @@ function View() {
   const configParam = searchParams.get('config')
   const urlParam = searchParams.get('url')
   const datasetParam = searchParams.get('dataset')
+  // Admin preview of a non-active store (?dataset=<slug>&store=<id>).
+  const storeParam = searchParams.get('store')
   // Profile bar visibility — session-only, resets on reload. The bar reserves
   // bottom padding for content; when hidden we remove that padding so layout
   // reflows into the freed area.
@@ -699,6 +701,9 @@ function View() {
   )
   const backendInfo = useAppStore((s) => s.backendInfo)
   const datasetUrl = useAppStore((s) => s.datasetUrl)
+  const previewDatasetName = useAppStore((s) => s.previewDatasetName)
+  // The previewed store, named by its path's last segment once it has opened.
+  const previewStore = storeParam && datasetSlug === datasetParam && datasetUrl ? urlLabel(datasetUrl) : null
   const narrow = useNarrowLayout()
   // The open chat thread, so the other layout's chat can reopen it when the
   // page crosses the narrow/wide threshold (a tablet rotating, a window resized).
@@ -769,8 +774,9 @@ function View() {
   // Skipped when ?config= was used (applyConfig handles dataset loading)
   useEffect(() => {
     if (configParam || !datasetParam || !readyForCatalog) return
-    openCatalogDataset(datasetParam)
-  }, [datasetParam, configParam, readyForCatalog, openCatalogDataset])
+    if (storeParam) openCatalogDataset(datasetParam, { store: storeParam })
+    else openCatalogDataset(datasetParam)
+  }, [datasetParam, storeParam, configParam, readyForCatalog, openCatalogDataset])
 
   // Handle ?url= param. A direct URL has no access rules, so it does not wait
   // for the auth check.
@@ -794,6 +800,7 @@ function View() {
           // `/access` grants alongside it.
           const config = configParam ? parseConfig(configParam) : null
           if (config) applyLinkConfig(config)
+          else if (datasetParam && storeParam) openCatalogDataset(datasetParam, { store: storeParam })
           else if (datasetParam) openCatalogDataset(datasetParam)
           else if (urlParam) openDataset(urlParam)
         }}
@@ -801,7 +808,8 @@ function View() {
     )
   }
 
-  const chatAvailable = !!(datasetSlug && backendInfo?.chat_enabled && dataset?.chat_enabled)
+  // Chat always answers about the active store, so it is off while previewing another.
+  const chatAvailable = !!(datasetSlug && backendInfo?.chat_enabled && dataset?.chat_enabled && !storeParam)
 
   if (narrow) {
     return (
@@ -824,6 +832,15 @@ function View() {
 
   return (
     <Layout style={{ height: '100vh', background: '#fff' }}>
+      {storeParam && (
+        <Alert
+          type="info"
+          banner
+          message={`Admin preview of ${previewStore ? `store ${previewStore}` : 'an inactive store'} of ${
+            previewDatasetName ?? datasetParam
+          } — chat is off; visitors still see the active store.`}
+        />
+      )}
       <Layout style={{ flex: 1, overflow: 'hidden', paddingBottom: profilerVisible ? PROFILE_BAR_HEIGHT : 0 }}>
         <Sider
           width={LEFT_SIDEBAR_WIDTH}

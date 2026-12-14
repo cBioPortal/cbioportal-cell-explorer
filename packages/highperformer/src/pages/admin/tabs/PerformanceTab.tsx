@@ -22,6 +22,7 @@ import {
   type ProfileSession,
 } from "@cbioportal-cell-explorer/profiler";
 import { formatBytes } from "../../../utils/shardIndex";
+import type { AdminStore } from "../storesApi";
 import type { AdminDataset } from "../types";
 
 const { Text } = Typography;
@@ -455,11 +456,13 @@ function SessionDetail({ record }: { record: ProfileSession }) {
 
 interface Props {
   dataset: AdminDataset;
+  /** Sessions are filtered to this store's path. */
+  store: AdminStore;
 }
 
-export default function PerformanceTab({ dataset }: Props) {
+export default function PerformanceTab({ dataset, store }: Props) {
   const [all, setAll] = useState(() => getProfileHistory());
-  const history = useMemo(() => all.filter((s) => sessionIsFor(s, dataset.path)), [all, dataset.path]);
+  const history = useMemo(() => all.filter((s) => sessionIsFor(s, store.path)), [all, store.path]);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const refresh = () => setAll(getProfileHistory());
 

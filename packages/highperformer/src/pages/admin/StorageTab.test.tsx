@@ -3,6 +3,7 @@ import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import { ZarrStore } from '@cbioportal-cell-explorer/zarrstore'
 import { datasetAccess } from './openDatasetStores'
 import StorageTab from './tabs/StorageTab'
+import type { AdminStore } from './storesApi'
 import type { AdminDataset, AdminDatasource } from './types'
 
 vi.mock('./openDatasetStores', () => ({ datasetAccess: vi.fn() }))
@@ -49,19 +50,20 @@ const store = {
   },
 }
 
+const dsStore = { id: 'b', datasource_id: 'src', path: 'new.zarr', is_active: false } as AdminStore
 const access = { url: 'https://signed.example/a.zarr', overrides: { headers: { Authorization: 'Bearer t' } } }
 
 async function renderTab() {
   vi.mocked(datasetAccess).mockResolvedValue(access)
   vi.mocked(ZarrStore.open).mockResolvedValue(store as unknown as ZarrStore)
-  render(<StorageTab dataset={dataset} datasource={datasource} />)
+  render(<StorageTab dataset={dataset} datasource={datasource} store={dsStore} />)
   return screen.findByText('Outline')
 }
 
 describe('StorageTab', () => {
   it('opens the store with the admin’s access to the dataset, credentials included', async () => {
     await renderTab()
-    expect(datasetAccess).toHaveBeenCalledWith('alpha', dataset, datasource)
+    expect(datasetAccess).toHaveBeenCalledWith('alpha', dataset, datasource, dsStore)
     expect(ZarrStore.open).toHaveBeenCalledWith(access.url, access.overrides)
   })
 
@@ -159,7 +161,7 @@ describe('StorageTab', () => {
 
   it('shows why the store could not be opened', async () => {
     vi.mocked(datasetAccess).mockRejectedValue(new Error('Dataset access was refused'))
-    render(<StorageTab dataset={dataset} datasource={datasource} />)
+    render(<StorageTab dataset={dataset} datasource={datasource} store={dsStore} />)
     expect(await screen.findByText('Dataset access was refused')).toBeTruthy()
   })
 })
