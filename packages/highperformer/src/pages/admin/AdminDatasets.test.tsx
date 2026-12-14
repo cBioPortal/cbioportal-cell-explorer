@@ -204,6 +204,21 @@ describe('AdminDatasets', () => {
     expect(screen.getByText('Beta Set')).toBeTruthy()
   })
 
+  it('an active problem shows its help', () => {
+    renderPage()
+    expect(screen.queryByText(/Only admins and the listed roles can open these/)).toBeNull()
+    fireEvent.click(screen.getByText('Private'))
+    expect(screen.getByText("Only admins and the listed roles can open these. Change access on the dataset's Visitors tab.")).toBeTruthy()
+  })
+
+  it('names link to the fixing tab while a problem is on', () => {
+    renderPage()
+    fireEvent.click(screen.getByText('Private'))
+    expect(screen.getByText('Beta Set').closest('a')!.getAttribute('href')).toBe('/admin/datasets/beta-slug?tab=visitors')
+    fireEvent.click(screen.getByText('Private'))
+    expect(screen.getByText('Beta Set').closest('a')!.getAttribute('href')).toBe('/admin/datasets/beta-slug')
+  })
+
   it('links names to the detail page', () => {
     renderPage()
     expect(screen.getByText('Alpha Atlas').closest('a')!.getAttribute('href')).toBe('/admin/datasets/alpha')

@@ -14,7 +14,9 @@ import { formatCount } from '../../utils/formatCount'
 import CollectionGroupedTable, { type GroupedRow } from './CollectionGroupedTable'
 import {
   PROBLEMS,
+  PROBLEM_HELP,
   asItemGroups,
+  datasetHref,
   displayName,
   groupDatasets,
   problemCounts,
@@ -92,7 +94,7 @@ function FilterMarker({ d, facets }: { d: AdminDataset; facets: AdminField[] }) 
   )
 }
 
-function NameCell({ d, collection, facets }: { d: AdminDataset; collection: string | null; facets: AdminField[] }) {
+function NameCell({ d, collection, facets, problem }: { d: AdminDataset; collection: string | null; facets: AdminField[]; problem: Problem | null }) {
   const tip = (
     <div>
       <div>{d.name}</div>
@@ -103,7 +105,7 @@ function NameCell({ d, collection, facets }: { d: AdminDataset; collection: stri
     <div style={{ display: 'flex', alignItems: 'center', gap: 6, minWidth: 0 }}>
       <Tooltip title={tip} placement="topLeft">
         <Link
-          to={`/admin/datasets/${d.slug}`}
+          to={datasetHref(d.slug, problem)}
           style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', minWidth: 0 }}
         >
           {displayName(d.name, collection)}
@@ -138,7 +140,7 @@ export default function AdminDatasets() {
       key: 'name',
       ellipsis: true,
       // Heading rows show groupHeading (passed as `heading` below).
-      render: (_, r) => (r.kind === 'item' ? <NameCell d={r.item.dataset} collection={r.group.name} facets={facets} /> : null),
+      render: (_, r) => (r.kind === 'item' ? <NameCell d={r.item.dataset} collection={r.group.name} facets={facets} problem={problem} /> : null),
     },
     {
       title: 'Cells',
@@ -192,20 +194,22 @@ export default function AdminDatasets() {
           {activeProblems.length > 0 && (
             <Space size={[4, 4]} wrap>
               {activeProblems.map((p) => (
-                <Button
-                  key={p}
-                  size="small"
-                  icon={PROBLEM_ICONS[p]}
-                  danger={p === 'harvest-error'}
-                  type={problem === p ? 'primary' : 'default'}
-                  aria-pressed={problem === p}
-                  onClick={() => setProblem(problem === p ? null : p)}
-                >
-                  <span>{PROBLEM_LABELS[p]}</span> <strong>{counts[p]}</strong>
-                </Button>
+                <Tooltip key={p} title={PROBLEM_HELP[p]}>
+                  <Button
+                    size="small"
+                    icon={PROBLEM_ICONS[p]}
+                    danger={p === 'harvest-error'}
+                    type={problem === p ? 'primary' : 'default'}
+                    aria-pressed={problem === p}
+                    onClick={() => setProblem(problem === p ? null : p)}
+                  >
+                    <span>{PROBLEM_LABELS[p]}</span> <strong>{counts[p]}</strong>
+                  </Button>
+                </Tooltip>
               ))}
             </Space>
           )}
+          {problem && <Text type="secondary">{PROBLEM_HELP[problem]}</Text>}
         </Space>
         <Input.Search
           placeholder="Search name, slug or collection"
