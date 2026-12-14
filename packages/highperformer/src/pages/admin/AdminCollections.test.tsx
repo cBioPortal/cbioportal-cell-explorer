@@ -78,6 +78,18 @@ describe('AdminCollections', () => {
     await waitFor(() => expect(reload).toHaveBeenCalled())
   })
 
+  it("refuses a slug that links can't carry", async () => {
+    vi.mocked(createCollection).mockClear()
+    renderPage()
+    fireEvent.click(screen.getByRole('button', { name: 'Add collection' }))
+    const dialog = await screen.findByRole('dialog')
+    fireEvent.change(within(dialog).getByLabelText('Name'), { target: { value: 'New Pub' } })
+    fireEvent.change(within(dialog).getByLabelText('Slug'), { target: { value: 'new/pub' } })
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }))
+    expect(await within(dialog).findByText('Use lowercase letters, numbers, dashes and underscores.')).toBeTruthy()
+    expect(createCollection).not.toHaveBeenCalled()
+  })
+
   it('only empty collections can be deleted', async () => {
     vi.mocked(deleteCollection).mockResolvedValue(undefined)
     renderPage()

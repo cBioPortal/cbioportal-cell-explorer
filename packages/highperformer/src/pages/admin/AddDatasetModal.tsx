@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Alert, Form, Input, Modal, Select, Typography } from 'antd'
 import { createDataset } from './saveDataset'
-import { slugify } from './slugify'
+import { SLUG_RULE, slugify } from './slugify'
 import { useAdminContext } from './useAdminData'
 
 const { Text } = Typography
@@ -76,7 +76,7 @@ export default function AddDatasetModal({ open, onClose }: { open: boolean; onCl
         <Form.Item label="Name" name="name" rules={[{ required: true, message: 'Name is required' }]}>
           <Input />
         </Form.Item>
-        <Form.Item label="Slug" name="slug" extra="Used in links. It can't be changed later." rules={[{ required: true, message: 'Slug is required' }]}>
+        <Form.Item label="Slug" name="slug" extra="Used in links. It can't be changed later." rules={[{ required: true, message: 'Slug is required' }, SLUG_RULE]}>
           <Input />
         </Form.Item>
         <Form.Item label="Collection" name="collection_id">

@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Alert, Form, Input, Modal } from 'antd'
 import { createCollection, updateCollection } from './collectionsApi'
-import { slugify } from './slugify'
+import { SLUG_RULE, slugify } from './slugify'
 import type { AdminCollection } from './types'
 import { useAdminContext } from './useAdminData'
 
@@ -77,7 +77,7 @@ export default function CollectionModal({ collection, open, onClose }: { collect
             key={k}
             label={label}
             name={k}
-            rules={k === 'name' || k === 'slug' ? [{ required: true, message: `${label} is required` }] : undefined}
+            rules={k === 'name' ? [{ required: true, message: `${label} is required` }] : k === 'slug' ? [{ required: true, message: `${label} is required` }, SLUG_RULE] : undefined}
           >
             {k === 'description' || k === 'publication_citation' || k === 'attribution_note' ? <Input.TextArea autoSize={{ minRows: 1 }} /> : <Input />}
           </Form.Item>

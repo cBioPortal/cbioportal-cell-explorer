@@ -275,6 +275,18 @@ describe('AdminDatasets', () => {
       expect((screen.getByLabelText('Slug') as HTMLInputElement).value).toBe('custom')
     })
 
+    it("refuses a slug that links can't carry", async () => {
+      vi.mocked(createDataset).mockClear()
+      renderPage()
+      fireEvent.click(screen.getByRole('button', { name: 'Add dataset' }))
+      fill('Name', 'Lung Atlas')
+      fill('Path', 'lung.zarr')
+      fill('Slug', 'lung/atlas')
+      fireEvent.click(screen.getByRole('button', { name: 'Add' }))
+      expect(await screen.findByText('Use lowercase letters, numbers, dashes and underscores.')).toBeTruthy()
+      expect(createDataset).not.toHaveBeenCalled()
+    })
+
     it('a refused add keeps the form and shows why', async () => {
       vi.mocked(createDataset).mockRejectedValue(new Error('Dataset with this slug already exists'))
       renderPage()
