@@ -177,11 +177,9 @@ export default function MappingGrid({ datasets, collections, fields }: Props) {
   const applyColumn = params.get('column')
   const applySlugs = useMemo(() => (params.get('datasets') ?? '').split(',').filter(Boolean), [params])
   const applying = only != null && applyColumn != null && applySlugs.length > 0
-  const applyTo = useMemo(() => (applying ? datasets.filter((d) => applySlugs.includes(d.slug)) : []), [applying, datasets, applySlugs])
   const [unticked, setUnticked] = useState<Set<string>>(new Set())
   const [busy, setBusy] = useState(false)
   const [failures, setFailures] = useState<string[]>([])
-  const ticked = applyTo.filter((d) => !unticked.has(d.slug))
 
   const setParam = (key: string, value: string | null) =>
     setParams(
@@ -206,6 +204,11 @@ export default function MappingGrid({ datasets, collections, fields }: Props) {
       })
       .filter((r) => r.kind === 'group' && r.children.length > 0)
   }, [datasets, collections, filters, ordered, query, onlyAttention, applying, applySlugs])
+
+  // Apply writes only to rows on screen: a search or "Only needs attention" hides the rest.
+  const ticked = applying
+    ? rows.flatMap((r) => (r.kind === 'group' ? r.children : [])).flatMap((c) => (c.kind === 'dataset' && !unticked.has(c.dataset.slug) ? [c.dataset] : []))
+    : []
 
   const expandedRowKeys = rows.map((r) => r.key).filter((k) => !collapsed.has(k))
   const toggle = (key: string) =>
@@ -305,13 +308,13 @@ export default function MappingGrid({ datasets, collections, fields }: Props) {
     if (!only || !applyColumn) return
     setBusy(true)
     const failed: string[] = []
-    const kept = new Set(applyTo.filter((d) => unticked.has(d.slug)).map((d) => d.slug))
+    const saved = new Set<string>()
     for (const d of ticked) {
       try {
         await setBinding(d.slug, only.key, { state: 'column', column: applyColumn })
+        saved.add(d.slug)
       } catch (e) {
         failed.push(`${d.name}: ${e instanceof Error ? e.message : String(e)}`)
-        kept.add(d.slug)
       }
     }
     try {
@@ -322,7 +325,8 @@ export default function MappingGrid({ datasets, collections, fields }: Props) {
     if (failed.length < ticked.length) message.success('Saved · live for visitors on next page load')
     setFailures(failed)
     setBusy(false)
-    setParam('datasets', kept.size ? applySlugs.filter((s) => kept.has(s)).join(',') : null)
+    const remaining = applySlugs.filter((s) => !saved.has(s))
+    setParam('datasets', remaining.length ? remaining.join(',') : null)
   }
 
   return (

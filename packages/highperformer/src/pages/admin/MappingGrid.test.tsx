@@ -115,5 +115,17 @@ describe('MappingGrid apply mode', () => {
     expect(reload).toHaveBeenCalledTimes(1)
     await waitFor(() => expect(screen.getByTestId('location').textContent).toContain('datasets=b'))
   })
+
+  it('applies only to the rows a search leaves showing', async () => {
+    vi.mocked(setBinding).mockResolvedValue({} as never)
+    renderGrid(APPLY)
+    fireEvent.change(screen.getByPlaceholderText('Search datasets'), { target: { value: 'a' } })
+    await waitFor(() => expect(screen.queryByText('B')).toBeNull())
+    expect(screen.getByText('Set Tissue to column tissue_type for 1 dataset.')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Apply to all shown' }))
+    await waitFor(() => expect(reload).toHaveBeenCalledTimes(1))
+    expect(setBinding).toHaveBeenCalledTimes(1)
+    expect(setBinding).toHaveBeenCalledWith('a', 'tissue', { state: 'column', column: 'tissue_type' })
+  })
 })
 
