@@ -1,5 +1,5 @@
 import { NOT_ANNOTATED, isDiscriminating } from '../../utils/facets'
-import { filterState } from './filterMapping'
+import { bindingFor, filterState } from './filterMapping'
 import { plural } from './statusIcons'
 import type { AdminDataset, AdminField } from './types'
 
@@ -10,6 +10,9 @@ export type HomepageState =
 
 /** The values a dataset offers a field: its column's recorded values, or its constant. */
 export function fieldValues(d: AdminDataset, f: AdminField): string[] {
+  // A constant needs no harvest: the public filter values count it either way.
+  const b = bindingFor(d, f.key)
+  if (b?.state === 'constant' && b.constant != null && b.problem == null) return [b.constant]
   const s = filterState(d, f)
   if (s.kind === 'auto' || s.kind === 'set') return s.column.values ?? []
   if (s.kind === 'constant') return [s.value]

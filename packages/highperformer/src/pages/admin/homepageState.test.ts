@@ -38,4 +38,12 @@ describe('homepageState', () => {
     expect(s).toEqual({ kind: 'no-values' })
     expect(homepageText(s)).toBe('Hidden: no dataset has values')
   })
+
+  it('a constant counts even before the dataset is harvested, as the public filter values do', () => {
+    const ds = [
+      dataset('a', null, { state: 'constant', constant: 'Homo sapiens', values: ['Homo sapiens'] }),
+      dataset('b', [col('organism', ['Mus musculus'])], { column: 'organism', values: ['Mus musculus'] }),
+    ]
+    expect(homepageState(ds, tissue)).toEqual({ kind: 'shown', values: 2, datasets: 2 })
+  })
 })
