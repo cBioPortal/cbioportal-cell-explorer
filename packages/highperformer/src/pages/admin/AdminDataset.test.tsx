@@ -357,6 +357,26 @@ describe('AdminDataset', () => {
       expect(screen.getByText('v2 (inactive)')).toBeTruthy()
     })
 
+    it('an inactive store shows the previewing banner', async () => {
+      twoStores()
+      vi.mocked(preflightStore).mockResolvedValue({ data: { explorable_problems: [], warnings: [] } })
+      renderAt('/admin/datasets/alpha?store=b', [dataset({ metadata: metadata() })])
+      expect(await screen.findByText('Previewing v2: not live')).toBeTruthy()
+      expect(screen.getByText('Visitors see v1. Every tab shows this store.')).toBeTruthy()
+      fireEvent.click(screen.getByRole('button', { name: 'Compare' }))
+      expect(screen.getByRole('tab', { name: 'Stores', selected: true })).toBeTruthy()
+      fireEvent.click(screen.getByRole('button', { name: 'Back to active' }))
+      expect(await screen.findByText('v1 (active)')).toBeTruthy()
+      expect(screen.queryByText('Previewing v2: not live')).toBeNull()
+    })
+
+    it('the active store shows no previewing banner', async () => {
+      twoStores()
+      renderAt('/admin/datasets/alpha', [dataset({ metadata: metadata() })])
+      expect(await screen.findByText('v1 (active)')).toBeTruthy()
+      expect(screen.queryByText(/^Previewing/)).toBeNull()
+    })
+
     it('shows no Preview or Activate for the active store', async () => {
       twoStores()
       renderAt('/admin/datasets/alpha', [dataset({ metadata: metadata() })])
@@ -409,7 +429,7 @@ describe('AdminDataset', () => {
       expect(within(header).getByText(/52K cells/)).toBeTruthy()
       expect(within(header).getByText(/9K genes/)).toBeTruthy()
       expect(within(header).queryByText(/373K cells/)).toBeNull()
-      expect(within(screen.getByRole('alert')).getByText('Harvest failed')).toBeTruthy()
+      expect(screen.getAllByRole('alert').some((a) => a.textContent?.includes('Harvest failed'))).toBe(true)
       expect(screen.getByText('store unreachable')).toBeTruthy()
       // Access stays the dataset's.
       expect(within(header).getByText('Private · lab')).toBeTruthy()

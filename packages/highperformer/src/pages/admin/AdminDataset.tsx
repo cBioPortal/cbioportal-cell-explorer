@@ -6,7 +6,7 @@ import { formatCount } from '../../utils/formatCount'
 import BackLink from './BackLink'
 import { collectionName, harvestState, relativeTime, strataState } from './adminFormat'
 import { displayName } from './datasetGroups'
-import StoreSelector from './StoreSelector'
+import StoreSelector, { storeShortName } from './StoreSelector'
 import StoreRefreshButton from './StoreRefreshButton'
 import CollectionEditor from './CollectionEditor'
 import { listStores, type AdminStore } from './storesApi'
@@ -220,7 +220,8 @@ export default function AdminDataset() {
   // `?store=<id>`; absent or unknown means the active store.
   const wanted = params.get('store')
   const known = stores?.length ? stores : [activeFromDataset(dataset)]
-  const selected = known.find((x) => x.id === wanted) ?? known.find((x) => x.is_active) ?? known[0]
+  const activeStore = known.find((x) => x.is_active)
+  const selected = known.find((x) => x.id === wanted) ?? activeStore ?? known[0]
   const selectStore = (id: string) =>
     setParams(
       (prev) => {
@@ -308,6 +309,25 @@ export default function AdminDataset() {
         storeBar={storeBar}
         actions={<StoreRefreshButton dataset={dataset} store={selected} onRefreshed={() => void loadStores()} />}
       />
+      {!selected.is_active && (
+        <Alert
+          type="warning"
+          showIcon
+          title={`Previewing ${storeShortName(selected)}: not live`}
+          description={`Visitors see ${activeStore ? storeShortName(activeStore) : 'the active store'}. Every tab shows this store.`}
+          action={
+            <Space size={8}>
+              <Button size="small" onClick={() => openTab('stores')}>
+                Compare
+              </Button>
+              <Button size="small" onClick={() => activeStore && selectStore(activeStore.id)}>
+                Back to active
+              </Button>
+            </Space>
+          }
+          style={{ margin: '12px 0' }}
+        />
+      )}
       {harvest.kind === 'error' && (
         <Alert
           type="error"
