@@ -19,6 +19,9 @@ const vm = vi.hoisted(() => ({
   setValues: vi.fn(),
   confirmSuggestions: vi.fn(),
   valueHistory: vi.fn(),
+  listMapHistory: vi.fn(),
+  undoBatch: vi.fn(),
+  restoreMap: vi.fn(),
   searchTerms: vi.fn(),
 }))
 vi.mock('./valueMapApi', () => vm)
@@ -40,6 +43,7 @@ beforeEach(() => {
   setBinding.mockReset()
   for (const f of Object.values(vm)) f.mockReset()
   vm.getValueMap.mockResolvedValue({ fields: [], recorded: true })
+  vm.listMapHistory.mockResolvedValue([])
   vm.runSuggestions.mockResolvedValue({ batch_id: 'b1', applied: 8, skipped: [] })
   vm.confirmSuggestions.mockResolvedValue({ batch_id: 'b1', applied: 3, skipped: [] })
   refreshMetadata.mockReset()
@@ -340,6 +344,14 @@ describe('FieldsTab value map', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Confirm 3 suggestions' }))
     await waitFor(() => expect(vm.getValueMap).toHaveBeenCalledTimes(2))
     expect(vm.confirmSuggestions).toHaveBeenCalledWith('alpha', 'disease', null)
+    await waitFor(() => expect(vm.listMapHistory).toHaveBeenCalledTimes(2))
+  })
+
+  it('shows the map history card below the fields', async () => {
+    vm.getValueMap.mockResolvedValue(crcMap)
+    renderTab(crc())
+    expect(await screen.findByText('Map history')).toBeTruthy()
+    expect(vm.listMapHistory).toHaveBeenCalledWith('alpha')
   })
 
   it('suggests for every field from the card header, then reloads the map', async () => {

@@ -78,6 +78,22 @@ describe('FieldsList', () => {
     expect(within(rowOf('Is primary data')).getByText('is_primary_data')).toBeTruthy()
   })
 
+  it('shows ontologies and release for schema fields, a dash otherwise', () => {
+    renderPage([
+      field('cell_type', 'Cell type', { ontologies: ['CL'], release: 'CL v2026-03-26' }),
+      field('sex', 'Sex'),
+      CUSTOM,
+    ])
+    expect(screen.getByRole('columnheader', { name: 'Ontology' })).toBeTruthy()
+    const cell = rowOf('Cell type')
+    expect(within(cell).getByText('CL')).toBeTruthy()
+    expect(within(cell).getByText('CL v2026-03-26')).toBeTruthy()
+    for (const label of ['Sex', 'Tumor grade']) {
+      const cells = within(rowOf(label)).getAllByRole('cell')
+      expect(cells[4].textContent).toBe('—')
+    }
+  })
+
   it('create modal posts key, label, canonical and suggested', async () => {
     const { reload } = renderPage()
     fireEvent.click(screen.getByRole('button', { name: /Add custom field/ }))

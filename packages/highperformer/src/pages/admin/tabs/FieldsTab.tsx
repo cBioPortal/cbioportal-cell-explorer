@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type HTMLAttributes 
 import { Button, Card, Checkbox, Input, Space, Table, Tag, Typography, message } from 'antd'
 import BindingPicker from '../BindingPicker'
 import { bindingState, isHarvested, usedBy } from '../filterMapping'
+import MapHistoryCard from '../MapHistoryCard'
 import { DANGER, plural } from '../statusIcons'
 import StoreRefreshButton from '../StoreRefreshButton'
 import { otherColumns } from '../tagMapping'
@@ -147,6 +148,8 @@ export default function FieldsTab({ dataset }: { dataset: AdminDataset }) {
   const [valueMap, setValueMap] = useState<ValueMap | null>(null)
   const [mapError, setMapError] = useState<string | null>(null)
   const [suggesting, setSuggesting] = useState(false)
+  // Bumps after a value save, so the history card reloads.
+  const [historyTick, setHistoryTick] = useState(0)
 
   // Only the newest load may land.
   const latestLoad = useRef(0)
@@ -161,6 +164,10 @@ export default function FieldsTab({ dataset }: { dataset: AdminDataset }) {
       if (latestLoad.current === id) setMapError(e instanceof Error ? e.message : String(e))
     }
   }, [dataset.slug])
+  const mapChanged = useCallback(async () => {
+    await loadMap()
+    setHistoryTick((n) => n + 1)
+  }, [loadMap])
   // A binding change or metadata refresh hands over a new dataset: its map may differ.
   useEffect(() => {
     void loadMap()
@@ -175,7 +182,7 @@ export default function FieldsTab({ dataset }: { dataset: AdminDataset }) {
     setSuggesting(true)
     try {
       await runSuggestions(dataset.slug, null)
-      await loadMap()
+      await mapChanged()
     } catch (e) {
       message.error(e instanceof Error ? e.message : String(e))
     } finally {
@@ -242,7 +249,7 @@ export default function FieldsTab({ dataset }: { dataset: AdminDataset }) {
             rowExpandable: (r) => maps.has(r.field.key),
             expandedRowRender: (r) => {
               const map = maps.get(r.field.key)
-              return map ? <ValueMapTable slug={dataset.slug} map={map} onChanged={loadMap} /> : null
+              return map ? <ValueMapTable slug={dataset.slug} map={map} onChanged={mapChanged} /> : null
             },
           }}
           columns={[
@@ -281,6 +288,15 @@ export default function FieldsTab({ dataset }: { dataset: AdminDataset }) {
           ]}
         />
       </Card>
+
+      {valueMap?.recorded && (
+        <MapHistoryCard
+          slug={dataset.slug}
+          fields={rows.filter((r) => maps.has(r.field.key)).map((r) => ({ key: r.field.key, label: r.field.label }))}
+          refresh={historyTick}
+          onChanged={loadMap}
+        />
+      )}
 
       <Card
         size="small"
