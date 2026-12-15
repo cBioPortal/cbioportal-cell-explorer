@@ -1,9 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { Alert, Button, Card, Space, Typography, message } from 'antd'
-import { formatCount } from '../../../utils/formatCount'
 import MapHistoryCard from '../MapHistoryCard'
-import { plural } from '../statusIcons'
 import StoreRefreshButton from '../StoreRefreshButton'
 import { useAdminContext } from '../useAdminData'
 import ValueMapTable from '../ValueMapTable'
@@ -41,15 +39,13 @@ function Dot({ testId }: { testId: string }) {
   )
 }
 
+/** Where the field's values come from, and the ontology release; the value count is on the table. */
 function Source({ map }: { map: FieldMap }) {
-  const cells = map.values.reduce((n, v) => n + (v.cells ?? 0), 0)
-  const hasCells = map.values.some((v) => v.cells != null)
-  const parts = [plural(map.values.length, 'value'), hasCells ? `${formatCount(cells)} cells` : null, map.release].filter(Boolean)
   return (
     <Text type="secondary" style={{ fontSize: 12 }}>
       {map.constant != null ? 'constant ' : 'from column '}
       <Text code>{map.constant ?? map.column}</Text>
-      {` · ${parts.join(' · ')}`}
+      {map.release && ` · ${map.release}`}
     </Text>
   )
 }
@@ -124,7 +120,11 @@ export default function OntologyTab({ dataset, onOpen }: Props) {
   const listed = mappable(valueMap)
   const waiting = valueMap.fields.filter((m) => !listed.includes(m))
   const inMap = new Set(valueMap.fields.map((m) => m.field))
-  const unbound = fields.filter((f) => f.kind === 'schema' && !inMap.has(f.key))
+  // A field bound to a column that is missing or can't be used is bound, just not mappable.
+  const problems = new Map((dataset.bindings ?? []).filter((b) => b.problem).map((b) => [b.field, b.problem]))
+  const schemaOut = fields.filter((f) => f.kind === 'schema' && !inMap.has(f.key))
+  const broken = schemaOut.filter((f) => problems.has(f.key))
+  const unbound = schemaOut.filter((f) => !problems.has(f.key))
   const selected = pickField(valueMap, params.get('field'))
   const shown = listed.find((m) => m.field === selected) ?? null
 
@@ -154,7 +154,7 @@ export default function OntologyTab({ dataset, onOpen }: Props) {
       {mapError && <Text type="danger">{`Value map: ${mapError}`}</Text>}
 
       <div style={{ display: 'flex', gap: 14, alignItems: 'flex-start' }}>
-        <Card size="small" style={{ width: 230, flex: 'none' }} styles={{ body: { padding: '4px 0' } }}>
+        <Card size="small" style={{ width: 220, flex: 'none' }} styles={{ body: { padding: '4px 0' } }}>
           <Text type="secondary" style={GROUP}>Bound fields</Text>
           {listed.map((m) => {
             const on = m.field === selected
@@ -166,7 +166,7 @@ export default function OntologyTab({ dataset, onOpen }: Props) {
                 onClick={() => select(m.field)}
                 style={{ ...ITEM, cursor: 'pointer', background: on ? '#e6f4ff' : undefined, borderLeftColor: on ? '#1677ff' : 'transparent' }}
               >
-                <Text strong={on}>{labelOf(m.field)}</Text>
+                <Text strong={on} style={{ wordBreak: 'normal', overflowWrap: 'normal' }}>{labelOf(m.field)}</Text>
                 <Text type="secondary" style={{ fontSize: 12, whiteSpace: 'nowrap' }}>
                   {`${m.counts.mapped}/${m.values.length}`}
                   {m.counts.suggested > 0 && ` · ${m.counts.suggested} sugg.`}
@@ -179,6 +179,12 @@ export default function OntologyTab({ dataset, onOpen }: Props) {
             <div key={m.field} data-testid={`ontology-field-${m.field}`} style={ITEM}>
               <Text type="secondary">{labelOf(m.field)}</Text>
               <Text type="secondary" style={{ fontSize: 12 }}>values not recorded</Text>
+            </div>
+          ))}
+          {broken.map((f) => (
+            <div key={f.key} data-testid={`ontology-field-${f.key}`} style={ITEM}>
+              <Text type="secondary">{f.label}</Text>
+              <Text type="warning" style={{ fontSize: 12 }}>{problems.get(f.key) === 'missing' ? 'column missing' : "column can't be used"}</Text>
             </div>
           ))}
           {unbound.length > 0 && <Text type="secondary" style={GROUP}>Not bound</Text>}

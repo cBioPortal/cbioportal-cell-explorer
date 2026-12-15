@@ -89,7 +89,7 @@ function Location() {
   return <div data-testid="location">{useLocation().search}</div>
 }
 
-function renderTab(search = '', onOpen = vi.fn(), replaceDataset = vi.fn()) {
+function renderTab(search = '', onOpen = vi.fn(), replaceDataset = vi.fn(), bindings: AdminDataset['bindings'] = []) {
   const value = {
     status: 'ready', replaceDataset, reload: vi.fn(), filters: [], saving: new Set<string>(), setSaving: () => {},
     datasets: [dataset], collections: [], datasources: [], fields,
@@ -102,7 +102,7 @@ function renderTab(search = '', onOpen = vi.fn(), replaceDataset = vi.fn()) {
       </AdminDataContext.Provider>
     </MemoryRouter>
   )
-  const { rerender } = render(ui(dataset))
+  const { rerender } = render(ui({ ...dataset, bindings }))
   return { onOpen, replaceDataset, rerender: (d: AdminDataset) => rerender(ui(d)) }
 }
 
@@ -262,6 +262,27 @@ describe('OntologyTab', () => {
     expect(await heading()).toBe('Tissue')
     // The older map listed Disease as bound; the newer one has it unbound.
     expect(item('disease').textContent).toContain('set on Fields tab')
+  })
+
+  it('lists a field bound to an unusable column as bound, not "Not bound"', async () => {
+    vm.getValueMap.mockResolvedValue(crcMap)
+    renderTab('', vi.fn(), vi.fn(), [
+      { field: 'organism', state: 'column', column: 'gone', constant: null, values: null, problem: 'missing' },
+      { field: 'is_primary', state: 'none', column: null, constant: null, values: null, problem: null },
+    ])
+    await waitFor(() => expect(item('organism').textContent).toContain('column missing'))
+    expect(item('organism').textContent).not.toContain('set on Fields tab')
+    expect(item('is_primary').textContent).toContain('set on Fields tab')
+    const notBound = screen.getByText('Not bound')
+    expect(notBound.compareDocumentPosition(item('organism')) & Node.DOCUMENT_POSITION_PRECEDING).toBeTruthy()
+  })
+
+  it('states the value count once', async () => {
+    vm.getValueMap.mockResolvedValue(crcMap)
+    renderTab()
+    expect(await heading()).toBe('Disease')
+    expect(screen.getAllByText(/3 values/)).toHaveLength(1)
+    expect(screen.getByText(/MONDO v2026-05-05/)).toBeTruthy()
   })
 
   it('says when the map fails to load', async () => {
