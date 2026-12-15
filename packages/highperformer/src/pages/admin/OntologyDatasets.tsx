@@ -87,7 +87,7 @@ function RawValues({ values }: { values: string[] }) {
 }
 
 /** The picker for up to 5 terms: a search over every ontology term. */
-function TermPicker({ ids, labels, onAdd, onRemove }: {
+function TermSearchPicker({ ids, labels, onAdd, onRemove }: {
   ids: string[]
   labels: Record<string, string>
   onAdd: (id: string, label: string | null) => void
@@ -340,12 +340,21 @@ export default function OntologyDatasets() {
     },
   ]
 
-  const waiting = ids.length > 0 ? loading || (!result && !error) : coverage === null && !coverageError
+  const waiting = (coverage === null && !coverageError) || (ids.length > 0 && (loading || (!result && !error)))
+
+  let emptyText = 'No datasets match'
+  if (ids.length > 0) {
+    if (hideDerived && (result?.datasets.length ?? 0) > 0) {
+      emptyText = 'All matching datasets are derived. Turn off Hide derived to see them.'
+    } else if (!includeSuggested) {
+      emptyText = `No datasets have a confirmed mapping to ${ids.length === 1 ? 'this term' : 'these terms'}. Turn on Include suggestions to count suggested ones too.`
+    }
+  }
 
   return (
     <div>
       <Card style={{ marginBottom: 16 }}>
-        <TermPicker
+        <TermSearchPicker
           ids={ids}
           labels={labels}
           onAdd={(id, label) => {
@@ -408,10 +417,10 @@ export default function OntologyDatasets() {
         size="small"
         loading={waiting}
         columns={columns}
-        dataSource={shown}
+        dataSource={waiting ? [] : shown}
         scroll={{ x: 900 }}
         pagination={{ pageSize: PAGE_SIZE, hideOnSinglePage: true, showSizeChanger: false }}
-        locale={{ emptyText: waiting || coverageError || error ? ' ' : 'No datasets match' }}
+        locale={{ emptyText: waiting || coverageError || error ? ' ' : emptyText }}
         onRow={(r) => ({
           style: { cursor: 'pointer' },
           onClick: () => {

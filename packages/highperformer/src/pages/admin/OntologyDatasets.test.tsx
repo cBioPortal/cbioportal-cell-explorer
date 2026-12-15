@@ -285,23 +285,41 @@ describe('OntologyDatasets, terms chosen', () => {
     expect(screen.queryByText('No matching terms')).toBeNull()
   })
 
-  it('says No datasets match when the search finds none, and not before it arrives', async () => {
+  it('says nothing about no matches before the search result arrives', async () => {
     termSearch.mockReturnValue(new Promise(() => {}))
     renderIt(`/admin/ontology?term=${MAC}`)
-    expect(screen.queryByText('No datasets match')).toBeNull()
-    cleanup()
+    await waitFor(() => expect(termSearch).toHaveBeenCalled())
+    expect(screen.queryByText(/No datasets/)).toBeNull()
+  })
+
+  it('empty state follows Include suggestions, for one term and for several', async () => {
     termSearch.mockResolvedValue({ terms: response.terms, datasets: [] })
     renderIt(`/admin/ontology?term=${MAC}`)
+    expect(await screen.findByText('No datasets have a confirmed mapping to this term. Turn on Include suggestions to count suggested ones too.')).toBeTruthy()
+    cleanup()
+    renderIt(both)
+    expect(await screen.findByText('No datasets have a confirmed mapping to these terms. Turn on Include suggestions to count suggested ones too.')).toBeTruthy()
+    fireEvent.click(screen.getByRole('switch', { name: 'Include suggestions' }))
     expect(await screen.findByText('No datasets match')).toBeTruthy()
     expect(slugs()).toEqual([])
   })
 
-  it('says No datasets match when Hide derived hides every row', async () => {
+  it('says all matching datasets are derived when Hide derived hides every row', async () => {
     termSearch.mockResolvedValue({ ...response, datasets: [response.datasets[1]] })
     renderIt(`/admin/ontology?term=${MAC}`)
     await screen.findByText('Macrophages')
     fireEvent.click(screen.getByRole('switch', { name: 'Hide derived' }))
-    expect(await screen.findByText('No datasets match')).toBeTruthy()
+    expect(await screen.findByText('All matching datasets are derived. Turn off Hide derived to see them.')).toBeTruthy()
+  })
+
+  it('waits for coverage before showing a count, rows or an empty state', async () => {
+    getCoverage.mockReturnValue(new Promise(() => {}))
+    renderIt(both)
+    await waitFor(() => expect(termSearch).toHaveBeenCalled())
+    await new Promise((r) => setTimeout(r, 20))
+    expect(screen.queryByText(/datasets? (have|has)/)).toBeNull()
+    expect(screen.queryByText(/No datasets/)).toBeNull()
+    expect(slugs()).toEqual([])
   })
 
   it('shows a term search error', async () => {
