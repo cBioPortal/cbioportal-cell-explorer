@@ -34,21 +34,24 @@ const renderAt = (url: string) =>
   )
 
 describe('AdminOntology', () => {
-  it('opens on Search', () => {
+  it('has Datasets then Sources, and opens on Datasets', () => {
     renderAt('/admin/ontology')
-    expect(screen.getByRole('tab', { name: 'Search', selected: true })).toBeTruthy()
+    expect(screen.getAllByRole('tab').map((t) => t.textContent)).toEqual(['Datasets', 'Sources'])
+    expect(screen.getByRole('tab', { name: 'Datasets', selected: true })).toBeTruthy()
     expect(screen.getByText(/Add a term/)).toBeTruthy()
+    expect(screen.getByText("Our datasets' ontology mapping, and the reference ontologies it uses.")).toBeTruthy()
   })
 
-  it('opens the tab named in the URL', () => {
-    renderAt('/admin/ontology?tab=coverage')
-    expect(screen.getByRole('tab', { name: 'Coverage', selected: true })).toBeTruthy()
+  it.each(['search', 'coverage', 'bogus'])('?tab=%s opens Datasets', (tab) => {
+    renderAt(`/admin/ontology?tab=${tab}`)
+    expect(screen.getByRole('tab', { name: 'Datasets', selected: true })).toBeTruthy()
   })
 
-  it('switches tabs', () => {
-    renderAt('/admin/ontology')
-    fireEvent.click(screen.getByRole('tab', { name: 'Coverage' }))
-    expect(screen.getByRole('tab', { name: 'Coverage', selected: true })).toBeTruthy()
+  it('opens Sources from the URL and switches tabs', () => {
+    renderAt('/admin/ontology?tab=sources')
+    expect(screen.getByRole('tab', { name: 'Sources', selected: true })).toBeTruthy()
+    fireEvent.click(screen.getByRole('tab', { name: 'Datasets' }))
+    expect(screen.getByRole('tab', { name: 'Datasets', selected: true })).toBeTruthy()
   })
 
   it('switching tabs keeps the search terms', () => {
@@ -58,8 +61,8 @@ describe('AdminOntology', () => {
         <Where />
       </MemoryRouter>,
     )
-    fireEvent.click(screen.getByRole('tab', { name: 'Coverage' }))
+    fireEvent.click(screen.getByRole('tab', { name: 'Sources' }))
     expect(screen.getByTestId('where').textContent).toContain('term=CL%3A1&term=CL%3A2')
-    expect(screen.getByTestId('where').textContent).toContain('tab=coverage')
+    expect(screen.getByTestId('where').textContent).toContain('tab=sources')
   })
 })

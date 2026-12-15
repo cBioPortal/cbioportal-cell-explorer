@@ -1,22 +1,22 @@
 import { Tabs, Typography } from 'antd'
 import { useSearchParams } from 'react-router-dom'
-import OntologyCoverage from './OntologyCoverage'
-import OntologySearch from './OntologySearch'
+import OntologyDatasets from './OntologyDatasets'
 import OntologySources from './OntologySources'
 
-const TAB_KEYS = ['search', 'coverage', 'sources']
+const TAB_KEYS = ['datasets', 'sources']
 
-/** Find datasets by ontology term, and see how much of each dataset is mapped. */
+/** Our datasets' ontology state, and the reference ontologies behind it. */
 export default function AdminOntology() {
   const [params, setParams] = useSearchParams()
-  const requested = params.get('tab') ?? 'search'
-  const active = TAB_KEYS.includes(requested) ? requested : 'search'
+  const requested = params.get('tab') ?? 'datasets'
+  // The old ?tab=search and ?tab=coverage links land on Datasets too.
+  const active = TAB_KEYS.includes(requested) ? requested : 'datasets'
 
   return (
     <div>
       <Typography.Title level={4} style={{ marginTop: 0 }}>Ontology</Typography.Title>
       <Typography.Paragraph type="secondary">
-        Find datasets by ontology term and see how much of each dataset is mapped.
+        Our datasets' ontology mapping, and the reference ontologies it uses.
       </Typography.Paragraph>
       <Tabs
         activeKey={active}
@@ -26,8 +26,7 @@ export default function AdminOntology() {
           setParams(next, { replace: true })
         }}
         items={[
-          { key: 'search', label: 'Search', children: <OntologySearch /> },
-          { key: 'coverage', label: 'Coverage', children: <OntologyCoverage /> },
+          { key: 'datasets', label: 'Datasets', children: <OntologyDatasets /> },
           { key: 'sources', label: 'Sources', children: <OntologySources /> },
         ]}
       />

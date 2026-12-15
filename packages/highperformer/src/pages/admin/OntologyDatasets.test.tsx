@@ -1,0 +1,361 @@
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { MemoryRouter, useLocation } from 'react-router-dom'
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import OntologyDatasets from './OntologyDatasets'
+import type { CoverageRow } from './ontologyApi'
+import { AdminDataContext, type AdminData } from './useAdminData'
+
+const getCoverage = vi.hoisted(() => vi.fn())
+const termSearch = vi.hoisted(() => vi.fn())
+const searchAnyTerms = vi.hoisted(() => vi.fn())
+vi.mock('./ontologyApi', () => ({ getCoverage, termSearch, searchAnyTerms }))
+
+beforeAll(() => {
+  window.matchMedia = ((query: string) => ({
+    matches: true, media: query, onchange: null,
+    addListener: () => {}, removeListener: () => {},
+    addEventListener: () => {}, removeEventListener: () => {},
+    dispatchEvent: () => false,
+  })) as unknown as typeof window.matchMedia
+})
+afterEach(cleanup)
+
+const MAC = 'CL:0000235'
+const NB = 'MONDO:0005072'
+
+const fc = (field: string, label: string, x: Partial<CoverageRow['fields'][number]> = {}) => ({
+  field, label, bound: true, total: 10, mapped: 10, suggested: 0, unmapped: 0, flagged: 0, orphaned: 0, ...x,
+})
+const core = (x: Record<string, Partial<CoverageRow['fields'][number]>> = {}) => [
+  fc('cell_type', 'Cell type', x.cell_type),
+  fc('tissue', 'Tissue', x.tissue),
+  fc('disease', 'Disease', x.disease),
+  fc('assay', 'Assay', x.assay),
+  fc('organism', 'Organism', x.organism),
+]
+const row = (slug: string, x: Partial<CoverageRow> = {}): CoverageRow => ({
+  slug, name: slug.toUpperCase(), collection: null, primary_status: 'primary', derived_from: [],
+  level: 'harmonised', fields: core(), unconfirmed: 0, last_change: null, missing: [], ...x,
+})
+
+const rows: CoverageRow[] = [
+  row('crc', {
+    name: 'CRC atlas', collection: 'Colorectal', level: 'described', unconfirmed: 84,
+    last_change: new Date().toISOString(),
+    fields: core({
+      cell_type: { mapped: 0, total: 58, suggested: 58 },
+      disease: { mapped: 0, total: 9, suggested: 8, unmapped: 1 },
+      tissue: { mapped: 0, total: 12, suggested: 12 },
+    }),
+  }),
+  row('mac', {
+    name: 'Macrophages', collection: 'HTAN', primary_status: 'derived', derived_from: ['all'], level: 'described',
+    unconfirmed: 2, last_change: new Date(Date.now() - 3 * 86400_000).toISOString(),
+    fields: core({ cell_type: { mapped: 1, total: 3, suggested: 2 } }),
+  }),
+  row('all', { name: 'All Cells', collection: 'HTAN' }),
+  row('pbmc', {
+    name: 'PBMC', level: 'not_explorable', primary_status: 'primary',
+    missing: [{ text: 'Bind a field', tab: 'fields', field: null }],
+    fields: [
+      fc('cell_type', 'Cell type', { total: null, mapped: 0 }),
+      ...['tissue', 'disease', 'assay', 'organism'].map((f) => fc(f, f, { bound: false, total: null, mapped: 0 })),
+    ],
+  } as Partial<CoverageRow>),
+]
+
+// Term search lists them in its own order: all, mac, crc.
+const hit = (slug: string, name: string, collection: string, primary_status: string, derived_from: string[], level: string, per_term: object) => ({
+  slug, name, collection, is_public: true, primary_status, derived_from, level, per_term,
+})
+const response = {
+  terms: [{ term_id: MAC, label: 'macrophage' }, { term_id: NB, label: 'neuroblastoma' }],
+  datasets: [
+    hit('all', 'All Cells', 'HTAN', 'primary', [], 'harmonised', {
+      [MAC]: { cells: 14344, values: ['Macrophage'], suggested: false },
+      [NB]: { cells: 372619, values: ['Neuroblastoma'], suggested: false },
+    }),
+    hit('mac', 'Macrophages', 'HTAN', 'derived', ['all'], 'described', {
+      [MAC]: { cells: 212, values: ['Macrophage', 'Mac_C1QC', 'Mac_SPP1', 'Mac_X'], suggested: true },
+      [NB]: { cells: null, values: [], suggested: false },
+    }),
+    hit('crc', 'CRC atlas', 'Colorectal', 'primary', [], 'described', {
+      [MAC]: { cells: 5, values: ['mac'], suggested: false },
+      [NB]: { cells: 6, values: ['nb'], suggested: false },
+    }),
+  ],
+}
+
+function Where() {
+  const l = useLocation()
+  return <div data-testid="where">{l.pathname + l.search}</div>
+}
+function renderIt(url = '/admin/ontology', datasets: { slug: string; name: string }[] = []) {
+  return render(
+    <AdminDataContext.Provider value={{ datasets } as unknown as AdminData}>
+      <MemoryRouter initialEntries={[url]}>
+        <OntologyDatasets />
+        <Where />
+      </MemoryRouter>
+    </AdminDataContext.Provider>,
+  )
+}
+const slugs = () => Array.from(document.querySelectorAll('tbody tr[data-row-key]')).map((r) => r.getAttribute('data-row-key'))
+const tr = (slug: string) => document.querySelector(`tr[data-row-key="${slug}"]`) as HTMLElement
+const box = () => screen.getByRole('combobox', { name: 'Terms' })
+const both = `/admin/ontology?term=${MAC}&term=${NB}`
+
+beforeEach(() => {
+  getCoverage.mockReset()
+  termSearch.mockReset()
+  searchAnyTerms.mockReset()
+  getCoverage.mockResolvedValue(rows)
+  termSearch.mockResolvedValue(response)
+  searchAnyTerms.mockResolvedValue([{ term_id: MAC, label: 'macrophage', ontology: 'CL', matched: null }])
+})
+
+describe('OntologyDatasets, no term chosen', () => {
+  it('lists every coverage row, most work first, with its coverage cells', async () => {
+    renderIt()
+    await screen.findByText('CRC atlas')
+    expect(slugs()).toEqual(['crc', 'mac', 'all', 'pbmc'])
+    expect(termSearch).not.toHaveBeenCalled()
+    const crc = tr('crc')
+    expect(within(crc).getByText('0/58')).toBeTruthy()
+    expect(within(crc).getByText('8 sugg. · 1 unmapped')).toBeTruthy()
+    expect(within(crc).getByText('84')).toBeTruthy()
+    expect(within(crc).getByText('today')).toBeTruthy()
+    const mac = tr('mac')
+    expect(within(mac).getByText('derived from All Cells')).toBeTruthy()
+    expect(within(mac).getByText('HTAN')).toBeTruthy()
+    expect(within(mac).getByText('3 days ago')).toBeTruthy()
+    expect(screen.getByRole('columnheader', { name: 'Cell type' })).toBeTruthy()
+  })
+
+  it('shows the one info line and no cross-link', async () => {
+    renderIt()
+    await screen.findByText('CRC atlas')
+    expect(screen.getByText(
+      'Terms match themselves or anything under them. Only confirmed mappings count unless Include suggestions is on. Cells are counted per dataset, not added up.',
+    )).toBeTruthy()
+    expect(screen.queryByText(/See which datasets still need mapping/)).toBeNull()
+    expect(screen.queryByText(/Only confirmed mappings are searchable/)).toBeNull()
+  })
+
+  it('tags a derived dataset even with no parents, and names parents from the dataset list', async () => {
+    getCoverage.mockResolvedValue([
+      row('orphan', { primary_status: 'derived', derived_from: [] }),
+      row('kid', { primary_status: 'derived', derived_from: ['parent'] }),
+    ])
+    renderIt('/admin/ontology', [{ slug: 'parent', name: 'Parent Atlas' }])
+    await screen.findByText('ORPHAN')
+    expect(within(tr('orphan')).getByText('derived')).toBeTruthy()
+    expect(within(tr('kid')).getByText('derived from Parent Atlas')).toBeTruthy()
+  })
+
+  it('filters by level', async () => {
+    renderIt()
+    await screen.findByText('CRC atlas')
+    fireEvent.mouseDown(screen.getByLabelText('Level'))
+    fireEvent.click(await screen.findByTitle('Harmonised'))
+    expect(slugs()).toEqual(['all'])
+  })
+
+  it('filters by collection', async () => {
+    renderIt()
+    await screen.findByText('CRC atlas')
+    fireEvent.mouseDown(screen.getByLabelText('Collection'))
+    fireEvent.click(await screen.findByTitle('HTAN'))
+    expect(slugs()).toEqual(['mac', 'all'])
+  })
+
+  it('shows only datasets with suggestions to confirm', async () => {
+    renderIt()
+    await screen.findByText('CRC atlas')
+    fireEvent.click(screen.getByRole('switch', { name: 'Has suggestions to confirm' }))
+    expect(slugs()).toEqual(['crc', 'mac'])
+  })
+
+  it('hide derived filters rows', async () => {
+    renderIt()
+    await screen.findByText('Macrophages')
+    fireEvent.click(screen.getByRole('switch', { name: 'Hide derived' }))
+    expect(slugs()).toEqual(['crc', 'all', 'pbmc'])
+  })
+
+  it('says not recorded and not bound', async () => {
+    renderIt()
+    await screen.findByText('PBMC')
+    const r = tr('pbmc')
+    expect(within(r).getByText('not recorded')).toBeTruthy()
+    expect(within(r).getAllByText('not bound')).toHaveLength(4)
+    expect(within(r).getAllByText('—').length).toBeGreaterThanOrEqual(2)
+  })
+
+  it('explains the level on hover', async () => {
+    renderIt()
+    await screen.findByText('PBMC')
+    fireEvent.mouseEnter(within(tr('pbmc')).getByText('Not explorable'))
+    expect(await screen.findByText('Bind a field')).toBeTruthy()
+  })
+
+  it('row opens the dataset Ontology tab at the busiest field', async () => {
+    renderIt()
+    await screen.findByText('CRC atlas')
+    fireEvent.click(tr('crc'))
+    await waitFor(() =>
+      expect(screen.getByTestId('where').textContent).toBe('/admin/datasets/crc?tab=ontology&field=cell_type'),
+    )
+  })
+
+  it('leaves out the field when nothing is left to do', async () => {
+    renderIt()
+    await screen.findByText('All Cells')
+    fireEvent.click(tr('all'))
+    await waitFor(() => expect(screen.getByTestId('where').textContent).toBe('/admin/datasets/all?tab=ontology'))
+  })
+
+  it('says when coverage fails to load', async () => {
+    getCoverage.mockRejectedValue(new Error('boom'))
+    renderIt()
+    expect(await screen.findByText('boom')).toBeTruthy()
+  })
+})
+
+describe('OntologyDatasets, terms chosen', () => {
+  it('searches when a term is picked, narrowing the list to the result in its order', async () => {
+    termSearch.mockResolvedValue({ ...response, terms: [response.terms[0]] })
+    renderIt()
+    await screen.findByText('CRC atlas')
+    fireEvent.mouseDown(box())
+    fireEvent.change(box(), { target: { value: 'macro' } })
+    const opt = await screen.findByText('CL:0000235 — macrophage')
+    expect(searchAnyTerms).toHaveBeenCalledWith('macro')
+    fireEvent.click(opt)
+    await waitFor(() => expect(termSearch).toHaveBeenCalledWith([MAC], false))
+    await waitFor(() => expect(slugs()).toEqual(['all', 'mac', 'crc']))
+    expect(screen.getByTestId('where').textContent).toContain(`term=${encodeURIComponent(MAC)}`)
+  })
+
+  it('adds a column per term, right after Level, with cells and matched values, and keeps coverage columns', async () => {
+    renderIt(both)
+    await waitFor(() => expect(slugs()).toEqual(['all', 'mac', 'crc']))
+    const heads = screen.getAllByRole('columnheader').map((h) => h.textContent)
+    expect(heads.slice(0, 4)).toEqual(['Dataset', 'Level', 'macrophage', 'neuroblastoma'])
+    expect(heads).toContain('Cell type')
+    expect(heads.slice(-3)).toEqual(['To confirm', 'Flagged', 'Last change'])
+    const all = tr('all')
+    expect(within(all).getByText('14,344')).toBeTruthy()
+    expect(within(all).getByText('372,619')).toBeTruthy()
+    expect(within(all).getByText('Neuroblastoma')).toBeTruthy()
+    expect(within(all).getByText('Harmonised')).toBeTruthy()
+    expect(within(all).getAllByText('10/10').length).toBeGreaterThan(0)
+    const link = within(all).getByText('All Cells').closest('a')
+    expect(link?.getAttribute('href')).toBe('/admin/datasets/all?tab=ontology')
+    const mac = tr('mac')
+    expect(within(mac).getByText('derived from All Cells')).toBeTruthy()
+    expect(within(mac).getByText('—')).toBeTruthy()
+    expect(within(mac).getByText('+1 more')).toBeTruthy()
+    expect(within(mac).getByText('incl. suggestions')).toBeTruthy()
+    expect(within(mac).getByText('1/3')).toBeTruthy()
+  })
+
+  it('terms come from the URL', async () => {
+    renderIt(both)
+    await waitFor(() => expect(termSearch).toHaveBeenCalledWith([MAC, NB], false))
+    await screen.findByText('All Cells')
+    expect(document.querySelector('.ant-tag-close-icon')?.closest('.ant-tag')?.textContent).toContain('macrophage')
+    expect(screen.getByRole('columnheader', { name: 'macrophage' })).toBeTruthy()
+    expect(screen.getByRole('columnheader', { name: 'neuroblastoma' })).toBeTruthy()
+  })
+
+  it('include suggestions refetches', async () => {
+    renderIt(`/admin/ontology?term=${MAC}`)
+    await waitFor(() => expect(termSearch).toHaveBeenCalledWith([MAC], false))
+    fireEvent.click(screen.getByRole('switch', { name: 'Include suggestions' }))
+    await waitFor(() => expect(termSearch).toHaveBeenCalledWith([MAC], true))
+  })
+
+  it('says Searching while a term search is in flight', async () => {
+    searchAnyTerms.mockReturnValue(new Promise(() => {}))
+    renderIt()
+    fireEvent.mouseDown(box())
+    fireEvent.change(box(), { target: { value: 'macro' } })
+    expect(await screen.findByText('Searching…')).toBeTruthy()
+    expect(screen.queryByText('No matching terms')).toBeNull()
+  })
+
+  it('says No datasets match when the search finds none, and not before it arrives', async () => {
+    termSearch.mockReturnValue(new Promise(() => {}))
+    renderIt(`/admin/ontology?term=${MAC}`)
+    expect(screen.queryByText('No datasets match')).toBeNull()
+    cleanup()
+    termSearch.mockResolvedValue({ terms: response.terms, datasets: [] })
+    renderIt(`/admin/ontology?term=${MAC}`)
+    expect(await screen.findByText('No datasets match')).toBeTruthy()
+    expect(slugs()).toEqual([])
+  })
+
+  it('says No datasets match when Hide derived hides every row', async () => {
+    termSearch.mockResolvedValue({ ...response, datasets: [response.datasets[1]] })
+    renderIt(`/admin/ontology?term=${MAC}`)
+    await screen.findByText('Macrophages')
+    fireEvent.click(screen.getByRole('switch', { name: 'Hide derived' }))
+    expect(await screen.findByText('No datasets match')).toBeTruthy()
+  })
+
+  it('shows a term search error', async () => {
+    termSearch.mockRejectedValue(new Error('search broke'))
+    renderIt(`/admin/ontology?term=${MAC}`)
+    expect(await screen.findByText('search broke')).toBeTruthy()
+  })
+
+  describe('filters still apply', () => {
+    it('Level', async () => {
+      renderIt(both)
+      await waitFor(() => expect(slugs()).toEqual(['all', 'mac', 'crc']))
+      fireEvent.mouseDown(screen.getByLabelText('Level'))
+      fireEvent.click(await screen.findByTitle('Described'))
+      expect(slugs()).toEqual(['mac', 'crc'])
+    })
+
+    it('Collection', async () => {
+      renderIt(both)
+      await waitFor(() => expect(slugs()).toEqual(['all', 'mac', 'crc']))
+      fireEvent.mouseDown(screen.getByLabelText('Collection'))
+      fireEvent.click(await screen.findByTitle('HTAN'))
+      expect(slugs()).toEqual(['all', 'mac'])
+    })
+
+    it('Has suggestions to confirm', async () => {
+      renderIt(both)
+      await waitFor(() => expect(slugs()).toEqual(['all', 'mac', 'crc']))
+      fireEvent.click(screen.getByRole('switch', { name: 'Has suggestions to confirm' }))
+      expect(slugs()).toEqual(['mac', 'crc'])
+    })
+
+    it('Hide derived', async () => {
+      renderIt(both)
+      await waitFor(() => expect(slugs()).toEqual(['all', 'mac', 'crc']))
+      fireEvent.click(screen.getByRole('switch', { name: 'Hide derived' }))
+      expect(slugs()).toEqual(['all', 'crc'])
+    })
+  })
+
+  it('ignores a late response for an older selection', async () => {
+    let late!: (v: unknown) => void
+    termSearch.mockImplementation((ids: string[]) =>
+      ids.length === 1 ? new Promise((r) => { late = r }) : Promise.resolve({ ...response, datasets: [response.datasets[0]] }),
+    )
+    searchAnyTerms.mockResolvedValue([{ term_id: NB, label: 'neuroblastoma', ontology: 'MONDO', matched: null }])
+    renderIt(`/admin/ontology?term=${MAC}`)
+    await waitFor(() => expect(termSearch).toHaveBeenCalledWith([MAC], false))
+    fireEvent.mouseDown(box())
+    fireEvent.change(box(), { target: { value: 'neuro' } })
+    fireEvent.click(await screen.findByText('MONDO:0005072 — neuroblastoma'))
+    await waitFor(() => expect(slugs()).toEqual(['all']))
+    late({ ...response, terms: [response.terms[0]], datasets: [response.datasets[1]] })
+    await new Promise((r) => setTimeout(r, 20))
+    expect(slugs()).toEqual(['all'])
+  })
+})
