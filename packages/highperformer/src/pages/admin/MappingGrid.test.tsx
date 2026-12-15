@@ -1,6 +1,7 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter, useLocation } from 'react-router-dom'
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
+import { setBinding } from './bindingsApi'
 import MappingGrid from './MappingGrid'
 import type { AdminDataset, AdminField } from './types'
 import { AdminDataContext, type AdminData } from './useAdminData'
@@ -79,3 +80,40 @@ describe('MappingGrid fields shown', () => {
     await waitFor(() => expect(fieldHeaders()).toEqual(['Tissue', 'Assay']))
   })
 })
+
+describe('MappingGrid apply mode', () => {
+  const APPLY = '?tab=mapping&field=tissue&column=tissue_type&datasets=a,b,gone'
+  const box = (name: string) => screen.getByRole('checkbox', { name: `Include ${name}` }) as HTMLInputElement
+
+  it('apply mode lists the named datasets, ticked', () => {
+    renderGrid(APPLY, [ds('a', 'A'), ds('b', 'B'), ds('c', 'C')])
+    expect(screen.queryByText('C')).toBeNull()
+    expect(box('A').checked).toBe(true)
+    expect(box('B').checked).toBe(true)
+    expect(screen.getByText('Set Tissue to column tissue_type for 2 datasets.')).toBeTruthy()
+  })
+
+  it('Apply to all shown sets each ticked dataset', async () => {
+    vi.mocked(setBinding).mockResolvedValue({} as never)
+    renderGrid(APPLY)
+    fireEvent.click(box('B'))
+    fireEvent.click(screen.getByRole('button', { name: 'Apply to all shown' }))
+    await waitFor(() => expect(reload).toHaveBeenCalledTimes(1))
+    expect(setBinding).toHaveBeenCalledTimes(1)
+    expect(setBinding).toHaveBeenCalledWith('a', 'tissue', { state: 'column', column: 'tissue_type' })
+  })
+
+  it('a failed dataset is named and the rest still save', async () => {
+    vi.mocked(setBinding).mockImplementation(async (slug) => {
+      if (slug === 'b') throw new Error('Column has no values')
+      return {} as never
+    })
+    renderGrid(APPLY)
+    fireEvent.click(screen.getByRole('button', { name: 'Apply to all shown' }))
+    expect(await screen.findByText('B: Column has no values')).toBeTruthy()
+    expect(setBinding).toHaveBeenCalledWith('a', 'tissue', { state: 'column', column: 'tissue_type' })
+    expect(reload).toHaveBeenCalledTimes(1)
+    await waitFor(() => expect(screen.getByTestId('location').textContent).toContain('datasets=b'))
+  })
+})
+

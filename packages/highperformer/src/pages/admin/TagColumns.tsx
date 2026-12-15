@@ -2,6 +2,8 @@ import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Checkbox, Input, Space, Table, Typography } from 'antd'
 import { listUnboundColumns } from './bindingsApi'
+import { mappingHref } from './MappingGrid'
+import { plural } from './statusIcons'
 import { nearMisses, unboundIn, type ColumnSummary, type NearMiss } from './tagMapping'
 import type { AdminDataset, AdminField, UnboundColumn } from './types'
 
@@ -81,6 +83,19 @@ export default function TagColumns({ datasets, fields }: Props) {
               { title: 'Column', key: 'name', render: (_, r) => <Text code>{r.name}</Text> },
               { title: 'Suggested for', key: 'field', render: (_, r) => r.fieldLabel },
               { title: 'Datasets', key: 'count', width: 100, align: 'right', render: (_, r) => r.datasets.length },
+              {
+                title: '',
+                key: 'use',
+                width: 160,
+                render: (_, r) => (
+                  <Link
+                    to={mappingHref({ field: r.fieldKey, column: r.name, datasets: r.datasets.map((d) => d.slug) })}
+                    onClick={(e) => e.stopPropagation()}
+                  >
+                    Use for {plural(r.datasets.length, 'dataset')}
+                  </Link>
+                ),
+              },
             ]}
           />
         </div>

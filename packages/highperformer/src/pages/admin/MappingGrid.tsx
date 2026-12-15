@@ -1,8 +1,9 @@
 import { useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
-import { Button, Checkbox, Input, Popover, Segmented, Space, Table, Tag, Tooltip, Typography } from 'antd'
+import { Alert, Button, Checkbox, Input, Popover, Segmented, Space, Table, Tag, Tooltip, Typography, message } from 'antd'
 import type { ColumnsType } from 'antd/es/table'
 import { displayName, groupDatasets, type DatasetGroup } from './datasetGroups'
+import { setBinding } from './bindingsApi'
 import BindingPicker from './BindingPicker'
 import { bindingFor, enabledFilters, filterCoverage, filterState, needsAttention, type FilterCoverage, type FilterState } from './filterMapping'
 import { DANGER, WARN, plural } from './statusIcons'
@@ -170,6 +171,18 @@ export default function MappingGrid({ datasets, collections, fields }: Props) {
     return [...filters, ...rest]
   }, [only, showAll, filters, fields])
   const coverage = useMemo(() => filterCoverage(datasets, ordered), [datasets, ordered])
+  const { reload } = useAdminContext()
+
+  // Apply mode (from Columns → "Use for N datasets"): one field, one column, the named datasets.
+  const applyColumn = params.get('column')
+  const applySlugs = useMemo(() => (params.get('datasets') ?? '').split(',').filter(Boolean), [params])
+  const applying = only != null && applyColumn != null && applySlugs.length > 0
+  const applyTo = useMemo(() => (applying ? datasets.filter((d) => applySlugs.includes(d.slug)) : []), [applying, datasets, applySlugs])
+  const [unticked, setUnticked] = useState<Set<string>>(new Set())
+  const [busy, setBusy] = useState(false)
+  const [failures, setFailures] = useState<string[]>([])
+  const ticked = applyTo.filter((d) => !unticked.has(d.slug))
+
   const setParam = (key: string, value: string | null) =>
     setParams(
       (prev) => {
@@ -186,12 +199,13 @@ export default function MappingGrid({ datasets, collections, fields }: Props) {
     return groups
       .map((g): Row => {
         const children: Row[] = g.datasets
+          .filter((d) => !applying || applySlugs.includes(d.slug))
           .filter((d) => !onlyAttention || needsAttention(d, ordered))
           .map((d) => ({ key: d.id, kind: 'dataset' as const, dataset: d, collection: g.name }))
         return { key: `group:${g.id ?? 'none'}`, kind: 'group', group: g, children }
       })
       .filter((r) => r.kind === 'group' && r.children.length > 0)
-  }, [datasets, collections, filters, ordered, query, onlyAttention])
+  }, [datasets, collections, filters, ordered, query, onlyAttention, applying, applySlugs])
 
   const expandedRowKeys = rows.map((r) => r.key).filter((k) => !collapsed.has(k))
   const toggle = (key: string) =>
@@ -210,7 +224,7 @@ export default function MappingGrid({ datasets, collections, fields }: Props) {
       fixed: 'left',
       ellipsis: true,
       // Collection names run across the whole row instead of being cut at 280px.
-      onCell: (r) => (r.kind === 'group' ? { colSpan: ordered.length + 1 } : {}),
+      onCell: (r) => (r.kind === 'group' ? { colSpan: ordered.length + 1 + (applying ? 1 : 0) } : {}),
       render: (_, r) => {
         if (r.kind === 'group') {
           return (
@@ -235,6 +249,32 @@ export default function MappingGrid({ datasets, collections, fields }: Props) {
         )
       },
     },
+    ...(applying
+      ? [
+          {
+            title: 'Apply',
+            key: 'apply',
+            width: 64,
+            onCell: (r: Row) => (r.kind === 'group' ? { colSpan: 0 } : {}),
+            render: (_: unknown, r: Row) =>
+              r.kind === 'dataset' ? (
+                <Checkbox
+                  aria-label={`Include ${r.dataset.name}`}
+                  checked={!unticked.has(r.dataset.slug)}
+                  onClick={(e) => e.stopPropagation()}
+                  onChange={(e) =>
+                    setUnticked((prev) => {
+                      const next = new Set(prev)
+                      if (e.target.checked) next.delete(r.dataset.slug)
+                      else next.add(r.dataset.slug)
+                      return next
+                    })
+                  }
+                />
+              ) : null,
+          },
+        ]
+      : []),
     ...ordered.map((f) => {
       const c = coverage[f.key]
       // Blocked is a choice, not a gap: only missing or broken datasets warn.
@@ -260,8 +300,59 @@ export default function MappingGrid({ datasets, collections, fields }: Props) {
     }),
   ]
 
+  /** Set the column on each ticked dataset in turn; failures are named, saved ones leave the list. */
+  const apply = async () => {
+    if (!only || !applyColumn) return
+    setBusy(true)
+    const failed: string[] = []
+    const kept = new Set(applyTo.filter((d) => unticked.has(d.slug)).map((d) => d.slug))
+    for (const d of ticked) {
+      try {
+        await setBinding(d.slug, only.key, { state: 'column', column: applyColumn })
+      } catch (e) {
+        failed.push(`${d.name}: ${e instanceof Error ? e.message : String(e)}`)
+        kept.add(d.slug)
+      }
+    }
+    try {
+      await reload()
+    } catch (e) {
+      failed.push(`Saved, but the page could not refresh: ${e instanceof Error ? e.message : String(e)}`)
+    }
+    if (failed.length < ticked.length) message.success('Saved · live for visitors on next page load')
+    setFailures(failed)
+    setBusy(false)
+    setParam('datasets', kept.size ? applySlugs.filter((s) => kept.has(s)).join(',') : null)
+  }
+
   return (
     <Space orientation="vertical" size="middle" style={{ width: '100%' }}>
+      {applying && only && (
+        <Alert
+          type="info"
+          showIcon
+          title={`Set ${only.label} to column ${applyColumn} for ${plural(ticked.length, 'dataset')}.`}
+          description="Untick any dataset to leave it as it is."
+          action={
+            <Space orientation="vertical" size={4} align="end">
+              <Button type="primary" size="small" loading={busy} disabled={ticked.length === 0} onClick={() => void apply()}>
+                Apply to all shown
+              </Button>
+              <Link to={mappingHref({ field: only.key })}>Done</Link>
+            </Space>
+          }
+        />
+      )}
+      {failures.length > 0 && (
+        <Alert
+          type="error"
+          showIcon
+          closable
+          onClose={() => setFailures([])}
+          title="Some datasets were not changed"
+          description={failures.map((f) => <div key={f}>{f}</div>)}
+        />
+      )}
       <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
         {only ? (
           <Space>
@@ -307,7 +398,7 @@ export default function MappingGrid({ datasets, collections, fields }: Props) {
         dataSource={rows}
         pagination={false}
         indentSize={12}
-        scroll={{ x: 280 + ordered.length * 150 }}
+        scroll={{ x: 280 + ordered.length * 150 + (applying ? 64 : 0) }}
         expandable={{ expandedRowKeys, expandRowByClick: true, onExpand: (_, r) => toggle(r.key) }}
         onRow={(r) => (r.kind === 'group' ? { style: { background: '#fafafa', cursor: 'pointer' } } : {})}
       />

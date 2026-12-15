@@ -18,6 +18,7 @@ export interface ColumnSummary {
 export interface NearMiss extends ColumnSummary {
   /** The field it is suggested for. */
   fieldLabel: string
+  fieldKey: string
 }
 
 /** Columns a dataset's bindings use. A binding with a problem feeds nothing, so holds nothing here. */
@@ -64,7 +65,7 @@ export function nearMisses(datasets: AdminDataset[], fields: AdminField[]): Near
   const out: NearMiss[] = []
   for (const s of summaries(datasets, (d, c) => suggested.get(d)!.has(c.name))) {
     const f = suggested.get(s.datasets[0])!.get(s.name)!
-    out.push({ ...s, fieldLabel: f.label })
+    out.push({ ...s, fieldLabel: f.label, fieldKey: f.key })
   }
   return out.sort((a, b) => a.fieldLabel.localeCompare(b.fieldLabel) || a.name.localeCompare(b.name))
 }
