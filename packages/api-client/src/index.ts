@@ -504,6 +504,168 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/datasets/{slug}/value-map": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Value Map
+         * @description Each bound schema field's recorded values with their entries, orphaned entries and flags.
+         */
+        get: operations["get_value_map_api_admin_datasets__slug__value_map_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/datasets/{slug}/value-map/{field}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set Values
+         * @description Set (confirmed) or clear entries, as one batch of `set` and `clear` rows.
+         */
+        put: operations["set_values_api_admin_datasets__slug__value_map__field__put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/datasets/{slug}/value-map/{field}/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Confirm Suggestions
+         * @description Confirm the field's suggested entries (all, or those named); other entries are left alone.
+         *
+         *     A suggested target no longer allowed (e.g. after a release upgrade) is skipped and reported.
+         */
+        post: operations["confirm_suggestions_api_admin_datasets__slug__value_map__field__confirm_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/datasets/{slug}/value-map/suggest": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Suggest Values
+         * @description Suggest targets for the recorded values of one field or every listed field, as one batch.
+         */
+        post: operations["suggest_values_api_admin_datasets__slug__value_map_suggest_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/datasets/{slug}/value-map/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get History
+         * @description The dataset's map batches, newest first; page with `before` = the last batch's `at`.
+         */
+        get: operations["get_history_api_admin_datasets__slug__value_map_history_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/datasets/{slug}/value-map/{field}/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Value History
+         * @description Every change to one value's entry, newest first.
+         */
+        get: operations["get_value_history_api_admin_datasets__slug__value_map__field__history_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/datasets/{slug}/value-map/undo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Undo
+         * @description Undo a batch; entries changed since are skipped and reported.
+         */
+        post: operations["undo_api_admin_datasets__slug__value_map_undo_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/datasets/{slug}/value-map/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Restore
+         * @description Make the map (or one field of it) what it was at `at`, as a new batch.
+         */
+        post: operations["restore_api_admin_datasets__slug__value_map_restore_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/users": {
         parameters: {
             query?: never;
@@ -846,6 +1008,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/terms": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Search Field Terms */
+        get: operations["search_field_terms_api_admin_terms_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/reference": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Reference */
+        get: operations["get_reference_api_admin_reference_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/health": {
         parameters: {
             query?: never;
@@ -1168,6 +1364,15 @@ export interface components {
             /** Total */
             total: number;
         };
+        /** BatchResponse */
+        BatchResponse: {
+            /** Batch Id */
+            batch_id: string | null;
+            /** Applied */
+            applied: number;
+            /** Skipped */
+            skipped: components["schemas"]["SkippedEntry"][];
+        };
         /** BindingUpdate */
         BindingUpdate: {
             /**
@@ -1384,6 +1589,11 @@ export interface components {
             source_url?: string | null;
             /** Attribution Note */
             attribution_note?: string | null;
+        };
+        /** ConfirmRequest */
+        ConfirmRequest: {
+            /** Values */
+            values?: string[] | null;
         };
         /** ContextResponse */
         ContextResponse: {
@@ -1731,6 +1941,31 @@ export interface components {
             gene_id_type: string;
             /** Gene Reference */
             gene_reference: string;
+            ensembl_resolved_share?: components["schemas"]["ResolvedShare"] | null;
+        };
+        /** Entry */
+        Entry: {
+            /** Target */
+            target: string;
+            /** Label */
+            label: string | null;
+            /** Status */
+            status: string;
+            /** Source */
+            source: string | null;
+            /** Release */
+            release: string | null;
+            /** Flag */
+            flag: ("deprecated" | "older_release") | null;
+            /** Replaced By */
+            replaced_by: string | null;
+            /** Updated By */
+            updated_by: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
         };
         /** FeedbackRequest */
         FeedbackRequest: {
@@ -1775,6 +2010,10 @@ export interface components {
             /** Description */
             description: string | null;
             filter: components["schemas"]["FieldFilterInfo"] | null;
+            /** Ontologies */
+            ontologies: string[];
+            /** Release */
+            release: string | null;
         };
         /** FieldBindingResponse */
         FieldBindingResponse: {
@@ -1821,6 +2060,41 @@ export interface components {
         FieldListAdmin: {
             /** Fields */
             fields: components["schemas"]["FieldAdminResponse"][];
+        };
+        /** FieldMap */
+        FieldMap: {
+            /** Field */
+            field: string;
+            /** Column */
+            column: string | null;
+            /** Constant */
+            constant: string | null;
+            /** Ontologies */
+            ontologies: string[];
+            /** Release */
+            release: string | null;
+            /** Placeholders */
+            placeholders: string[];
+            /** Values */
+            values: components["schemas"]["ValueRow"][];
+            /** Orphaned */
+            orphaned: components["schemas"]["ValueRow"][];
+            counts: components["schemas"]["MapCounts"];
+        };
+        /** FieldReferenceResponse */
+        FieldReferenceResponse: {
+            /** Field */
+            field: string;
+            /** Ontologies */
+            ontologies: string[];
+            /** Root */
+            root: string | null;
+            /** Only */
+            only: string[];
+            /** Extra */
+            extra: string[];
+            /** Placeholders */
+            placeholders: string[];
         };
         /** FieldUpdate */
         FieldUpdate: {
@@ -1891,6 +2165,63 @@ export interface components {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
         };
+        /** HistoryBatch */
+        HistoryBatch: {
+            /**
+             * Batch Id
+             * Format: uuid
+             */
+            batch_id: string;
+            /** Action */
+            action: string;
+            /** Actor */
+            actor: string;
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /** Field Keys */
+            field_keys: string[];
+            /** Count */
+            count: number;
+            /** Rows */
+            rows: components["schemas"]["HistoryRow"][];
+        };
+        /** HistoryResponse */
+        HistoryResponse: {
+            /** Batches */
+            batches: components["schemas"]["HistoryBatch"][];
+        };
+        /** HistoryRow */
+        HistoryRow: {
+            /**
+             * Batch Id
+             * Format: uuid
+             */
+            batch_id: string;
+            /** Field */
+            field: string;
+            /** Value */
+            value: string;
+            /** Old Target */
+            old_target: string | null;
+            /** Old Status */
+            old_status: string | null;
+            /** New Target */
+            new_target: string | null;
+            /** New Status */
+            new_status: string | null;
+            /** Action */
+            action: string;
+            /** Actor */
+            actor: string;
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+        };
         /** InfoResponse */
         InfoResponse: {
             /** Version */
@@ -1925,6 +2256,20 @@ export interface components {
             oldest: string | null;
             /** Searched To */
             searched_to: string | null;
+        };
+        /**
+         * MapCounts
+         * @description Over `values` only: mapped + suggested + unmapped = len(values); flagged is a subset.
+         */
+        MapCounts: {
+            /** Mapped */
+            mapped: number;
+            /** Suggested */
+            suggested: number;
+            /** Unmapped */
+            unmapped: number;
+            /** Flagged */
+            flagged: number;
         };
         /** McpGrant */
         McpGrant: {
@@ -2026,6 +2371,13 @@ export interface components {
             /** Warnings */
             warnings: string[];
         };
+        /** ReferenceResponse */
+        ReferenceResponse: {
+            /** Releases */
+            releases: components["schemas"]["ReleaseResponse"][];
+            /** Fields */
+            fields: components["schemas"]["FieldReferenceResponse"][];
+        };
         /** RefreshResult */
         RefreshResult: {
             /** Slug */
@@ -2034,6 +2386,41 @@ export interface components {
             status: string;
             /** Error */
             error?: string | null;
+        };
+        /** ReleaseResponse */
+        ReleaseResponse: {
+            /** Kind */
+            kind: string;
+            /** Name */
+            name: string;
+            /** Organism */
+            organism: string | null;
+            /** Version */
+            version: string;
+            /** Active */
+            active: boolean;
+        };
+        /** ResolvedShare */
+        ResolvedShare: {
+            /** Share */
+            share: number;
+            /**
+             * Organism
+             * @enum {string}
+             */
+            organism: "human" | "mouse";
+            /** Release */
+            release: string;
+        };
+        /** RestoreRequest */
+        RestoreRequest: {
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /** Field */
+            field?: string | null;
         };
         /** RevokedResponse */
         RevokedResponse: {
@@ -2092,6 +2479,15 @@ export interface components {
         RolesResponse: {
             /** Roles */
             roles: string[];
+        };
+        /** SkippedEntry */
+        SkippedEntry: {
+            /** Field */
+            field: string;
+            /** Value */
+            value: string;
+            /** Reason */
+            reason: string;
         };
         /** StoreCreate */
         StoreCreate: {
@@ -2155,6 +2551,29 @@ export interface components {
             axes: string[];
             /** N Strata */
             n_strata: number;
+        };
+        /** SuggestRequest */
+        SuggestRequest: {
+            /** Field */
+            field?: string | null;
+        };
+        /** TermResult */
+        TermResult: {
+            /** Term Id */
+            term_id: string;
+            /** Label */
+            label: string;
+            /** Ontology */
+            ontology: string;
+            /** Matched */
+            matched: string | null;
+        };
+        /** TermSearchResponse */
+        TermSearchResponse: {
+            /** Field */
+            field: string;
+            /** Results */
+            results: components["schemas"]["TermResult"][];
         };
         /** ThreadDetailResponse */
         ThreadDetailResponse: {
@@ -2248,6 +2667,14 @@ export interface components {
         UnboundColumnsResponse: {
             /** Columns */
             columns: components["schemas"]["UnboundColumn"][];
+        };
+        /** UndoRequest */
+        UndoRequest: {
+            /**
+             * Batch Id
+             * Format: uuid
+             */
+            batch_id: string;
         };
         /**
          * User
@@ -2378,6 +2805,44 @@ export interface components {
             input?: unknown;
             /** Context */
             ctx?: Record<string, never>;
+        };
+        /** ValueChange */
+        ValueChange: {
+            /** Value */
+            value: string;
+            /** Target */
+            target: string | null;
+            /**
+             * Status
+             * @default confirmed
+             * @constant
+             */
+            status: "confirmed";
+        };
+        /** ValueChanges */
+        ValueChanges: {
+            /** Changes */
+            changes: components["schemas"]["ValueChange"][];
+        };
+        /** ValueHistoryResponse */
+        ValueHistoryResponse: {
+            /** Rows */
+            rows: components["schemas"]["HistoryRow"][];
+        };
+        /** ValueMapResponse */
+        ValueMapResponse: {
+            /** Fields */
+            fields: components["schemas"]["FieldMap"][];
+            /** Recorded */
+            recorded: boolean;
+        };
+        /** ValueRow */
+        ValueRow: {
+            /** Value */
+            value: string;
+            /** Cells */
+            cells: number | null;
+            entry: components["schemas"]["Entry"] | null;
         };
     };
     responses: never;
@@ -3355,6 +3820,282 @@ export interface operations {
             };
         };
     };
+    get_value_map_api_admin_datasets__slug__value_map_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ValueMapResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_values_api_admin_datasets__slug__value_map__field__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: string;
+                field: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ValueChanges"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BatchResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    confirm_suggestions_api_admin_datasets__slug__value_map__field__confirm_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: string;
+                field: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConfirmRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BatchResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    suggest_values_api_admin_datasets__slug__value_map_suggest_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SuggestRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BatchResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_history_api_admin_datasets__slug__value_map_history_get: {
+        parameters: {
+            query?: {
+                limit?: number;
+                before?: string | null;
+            };
+            header?: never;
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HistoryResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_value_history_api_admin_datasets__slug__value_map__field__history_get: {
+        parameters: {
+            query: {
+                value: string;
+            };
+            header?: never;
+            path: {
+                slug: string;
+                field: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ValueHistoryResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    undo_api_admin_datasets__slug__value_map_undo_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UndoRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BatchResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    restore_api_admin_datasets__slug__value_map_restore_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RestoreRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BatchResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     list_users_api_admin_users_get: {
         parameters: {
             query?: {
@@ -4087,6 +4828,59 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    search_field_terms_api_admin_terms_get: {
+        parameters: {
+            query: {
+                field: string;
+                q: string;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TermSearchResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_reference_api_admin_reference_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReferenceResponse"];
                 };
             };
         };
