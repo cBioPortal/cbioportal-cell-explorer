@@ -14,6 +14,15 @@ export type StoreDiff =
       descriptors: { key: string; from: string | null; to: string | null }[]
     }
 
+type Descriptor = string | { share: number; release: string } | null | undefined
+
+/** A descriptor value as shown: the resolved share reads like "99.9% (GENCODE v44)". */
+function show(v: Descriptor): string | null {
+  if (v == null) return null
+  if (typeof v === 'string') return v
+  return `${(v.share * 100).toFixed(1)}% (${v.release})`
+}
+
 const harvested = (s: AdminStore) => s.metadata != null && s.metadata.fetched_at != null
 
 function setDiff(from: string[], to: string[]) {
@@ -38,8 +47,8 @@ export function compareStores(active: AdminStore, candidate: AdminStore, dataset
   const descriptors =
     ae && ce
       ? (Object.keys(ae) as (keyof typeof ae)[])
-          .filter((k) => ae[k] !== ce[k])
-          .map((k) => ({ key: k, from: ae[k], to: ce[k] }))
+          .map((k) => ({ key: k, from: show(ae[k]), to: show(ce[k]) }))
+          .filter((d) => d.from !== d.to)
       : []
   return {
     kind: 'diff',

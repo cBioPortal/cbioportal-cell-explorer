@@ -21,7 +21,7 @@ afterEach(() => {
 })
 
 const field = (key: string, label: string, filter: AdminField['filter']): AdminField =>
-  ({ key, label, kind: 'schema', canonical: key, suggested: [], description: null, filter }) as AdminField
+  ({ key, label, kind: 'schema', canonical: key, suggested: [], ontologies: [], release: null, description: null, filter }) as AdminField
 const FIELDS = [
   field('tissue', 'Tissue', { order: 1, enabled: true }),
   field('assay', 'Assay', { order: 2, enabled: true }),

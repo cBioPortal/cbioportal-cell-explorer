@@ -38,6 +38,23 @@ describe('compareStores', () => {
     expect(d.descriptors).toEqual([{ key: 'x_value_type', from: 'log1p', to: 'counts' }])
   })
 
+  it('a changed resolved share is shown as a percent and release', () => {
+    const withShare = (share: { share: number; organism: 'human'; release: string } | null) =>
+      ({ detected: null, overrides: {}, effective: { x_value_type: 'log1p', ensembl_resolved_share: share } }) as unknown as AdminStore['descriptors']
+    const same = { share: 0.9991, organism: 'human' as const, release: 'GENCODE v44' }
+    const d = compareStores(
+      store('a', meta([], []), withShare(null)),
+      store('b', meta([], []), withShare(same)),
+      dataset(),
+      fields,
+    )
+    if (d.kind !== 'diff') throw new Error(d.kind)
+    expect(d.descriptors).toEqual([{ key: 'ensembl_resolved_share', from: null, to: '99.9% (GENCODE v44)' }])
+    const e = compareStores(store('a', meta([], []), withShare(same)), store('b', meta([], []), withShare({ ...same })), dataset(), fields)
+    if (e.kind !== 'diff') throw new Error(e.kind)
+    expect(e.descriptors).toEqual([])
+  })
+
   it('an unharvested store cannot be compared', () => {
     expect(compareStores(store('a', meta([], [])), store('b', null), dataset(), fields)).toEqual({ kind: 'unharvested', which: 'candidate' })
   })

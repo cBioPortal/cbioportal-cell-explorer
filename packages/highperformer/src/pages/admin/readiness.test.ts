@@ -4,7 +4,7 @@ import type { AdminStore } from './storesApi'
 import type { AdminDataset, AdminField, FieldBinding } from './types'
 
 const filterField = (key: string, order: number): AdminField =>
-  ({ key, label: key, kind: 'schema', canonical: key, suggested: [], description: null, filter: { order, enabled: true } }) as AdminField
+  ({ key, label: key, kind: 'schema', canonical: key, suggested: [], ontologies: [], release: null, description: null, filter: { order, enabled: true } }) as AdminField
 const FIELDS = [filterField('tissue', 1), filterField('cell_type', 2), filterField('disease', 3), filterField('assay', 4)]
 
 const bound = (field: string, o: Partial<FieldBinding> = {}): FieldBinding =>

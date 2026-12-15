@@ -26,7 +26,7 @@ afterEach(cleanup)
 beforeEach(() => setBinding.mockReset())
 
 const field = (key: string, label: string, filter: AdminField['filter'] = null, canonical = key): AdminField =>
-  ({ key, label, kind: 'schema', canonical, suggested: [], description: null, filter }) as AdminField
+  ({ key, label, kind: 'schema', canonical, suggested: [], ontologies: [], release: null, description: null, filter }) as AdminField
 
 // In the order the server lists fields: filters by order, then the rest by key.
 const fields: AdminField[] = [
