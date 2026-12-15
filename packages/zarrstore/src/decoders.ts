@@ -177,26 +177,46 @@ export async function decodeIndex(
   return (await decodeCategorical(node, open, signal)).values;
 }
 
-export async function decodeCategorical(
-  group: ZarrGroup,
-  open: OpenFn = defaultOpen,
-  signal?: AbortSignal,
-): Promise<Categorical> {
+/** A categorical column as stored: one small integer per cell (-1 = missing) and its categories. */
+export interface CategoricalCodes {
+  codes: Int8Array | Int16Array | Int32Array;
+  categories: string[];
+}
+
+async function readCategorical(group: ZarrGroup, open: OpenFn, signal?: AbortSignal) {
   const codes = (await open(group.resolve("codes"), { kind: "array" })) as ZarrArray;
   const categories = (await open(group.resolve("categories"), {
     kind: "array",
   })) as ZarrArray;
   const codesResult = await readArray(codes, signal);
   const categoriesResult = await readArray(categories, signal);
-  const ordered = (group.attrs?.ordered as boolean) ?? false;
-
   const catValues =
     typeof (categoriesResult.data as unknown as Record<number, unknown>)[0] === "string" ||
     categoriesResult.data instanceof Array
       ? toStringArray(categoriesResult.data)
       : categoriesResult.data;
+  return { codes: codesResult.data as CategoricalCodes["codes"], categories: catValues };
+}
 
-  const values = Array.from(codesResult.data as ArrayLike<number>, (code) =>
+/** A categorical group's codes and categories (as strings), without decoding every cell. */
+export async function decodeCategoricalCodes(
+  group: ZarrGroup,
+  open: OpenFn = defaultOpen,
+  signal?: AbortSignal,
+): Promise<CategoricalCodes> {
+  const { codes, categories } = await readCategorical(group, open, signal);
+  return { codes, categories: Array.from(categories as ArrayLike<unknown>, (c) => String(c)) };
+}
+
+export async function decodeCategorical(
+  group: ZarrGroup,
+  open: OpenFn = defaultOpen,
+  signal?: AbortSignal,
+): Promise<Categorical> {
+  const { codes, categories: catValues } = await readCategorical(group, open, signal);
+  const ordered = (group.attrs?.ordered as boolean) ?? false;
+
+  const values = Array.from(codes as ArrayLike<number>, (code) =>
     code < 0 ? null : (catValues as ArrayLike<string | number>)[code],
   );
 
