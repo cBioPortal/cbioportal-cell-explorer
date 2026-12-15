@@ -555,9 +555,12 @@ export interface paths {
         put?: never;
         /**
          * Confirm Suggestions
-         * @description Confirm the field's suggested entries (all, or those named); other entries are left alone.
+         * @description Confirm the field's suggested entries (those named, or all for its current values).
          *
-         *     A suggested target no longer allowed (e.g. after a release upgrade) is skipped and reported.
+         *     With no values named, only suggestions for the values the field has now
+         *     (recorded values, or its constant) are confirmed: orphaned ones are left.
+         *     A suggested target no longer allowed (e.g. after a release upgrade) is
+         *     skipped and reported. Other entries are left alone.
          */
         post: operations["confirm_suggestions_api_admin_datasets__slug__value_map__field__confirm_post"];
         delete?: never;
