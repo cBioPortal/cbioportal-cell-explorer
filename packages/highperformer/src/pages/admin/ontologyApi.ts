@@ -47,3 +47,25 @@ export async function getTermLabel(termId: string): Promise<string | null> {
   const { data, response } = await api.GET('/api/admin/terms/{term_id}', { params: { path: { term_id: termId } } })
   return response?.ok && data ? data.label : null
 }
+
+export type TermDetail = components['schemas']['TermDetailResponse']
+export type OntologyHit = components['schemas']['TermResult']
+
+const LOOKUP_LIMIT = 25
+
+/** Terms of one ontology matching a typed query. */
+export async function searchOntology(ontology: string, q: string): Promise<OntologyHit[]> {
+  const { data, error, response } = await api.GET('/api/admin/terms', {
+    params: { query: { q, ontology, limit: LOOKUP_LIMIT } },
+  })
+  if (!response?.ok || !data) fail(error, response, 'Search')
+  return data.results
+}
+
+/** One term in full, or null when the term is unknown. */
+export async function getTermDetail(termId: string): Promise<TermDetail | null> {
+  const { data, error, response } = await api.GET('/api/admin/terms/{term_id}', { params: { path: { term_id: termId } } })
+  if (response?.status === 404) return null
+  if (!response?.ok || !data) fail(error, response, 'Term')
+  return data
+}

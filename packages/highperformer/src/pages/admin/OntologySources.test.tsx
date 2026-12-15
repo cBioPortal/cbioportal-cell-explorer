@@ -128,6 +128,26 @@ describe('OntologySources', () => {
     expect(within(dlg).getByText('Not stated')).toBeTruthy()
   })
 
+  it('offers a term lookup on ontology rows only', async () => {
+    renderAt()
+    await screen.findByText('Cell Ontology')
+    fireEvent.click(rowOf('CL'))
+    let dlg = await screen.findByRole('dialog')
+    expect(within(dlg).getByRole('textbox')).toBeTruthy()
+    cleanup()
+    renderAt()
+    await screen.findByText('Cell Ontology')
+    fireEvent.click(rowOf('GENCODE human'))
+    dlg = await screen.findByRole('dialog')
+    expect(within(dlg).queryByRole('textbox')).toBeNull()
+    cleanup()
+    renderAt()
+    await screen.findByText('NCBI Taxonomy')
+    fireEvent.click(rowOf('NCBITaxon'))
+    dlg = await screen.findByRole('dialog')
+    expect(within(dlg).queryByRole('textbox')).toBeNull()
+  })
+
   it('drawer lists older releases still in use', async () => {
     renderAt()
     await screen.findByText('Cell Ontology')

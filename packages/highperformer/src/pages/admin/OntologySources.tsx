@@ -3,6 +3,7 @@ import { Alert, Descriptions, Drawer, Table, Typography } from 'antd'
 import type { ColumnsType } from 'antd/es/table'
 import { getReference, getTermLabel } from './ontologyApi'
 import type { ReferenceField, ReferenceSource } from './ontologyApi'
+import OntologyLookup from './OntologyLookup'
 import { useAdminContext } from './useAdminData'
 
 const { Text } = Typography
@@ -88,6 +89,13 @@ function Detail({ s, fields, label }: { s: ReferenceSource; fields: ReferenceFie
               </div>
             )
           })}
+        </>
+      )}
+
+      {s.kind === 'ontology' && (
+        <>
+          <Typography.Title level={5} style={{ marginTop: 20 }}>Look up a term</Typography.Title>
+          <OntologyLookup key={s.name} ontology={s.name} publisher={s.publisher} label={label} />
         </>
       )}
 
