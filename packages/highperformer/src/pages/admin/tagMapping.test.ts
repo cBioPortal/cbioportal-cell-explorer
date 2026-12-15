@@ -60,6 +60,7 @@ describe('nearMisses', () => {
       ['Patient', 'Donor', ['b']],
       ['Tissue', 'Tissue', ['a']],
     ])
+    expect(misses.map((m) => m.fieldKey)).toEqual(['cell_type', 'donor', 'tissue'])
   })
 })
 

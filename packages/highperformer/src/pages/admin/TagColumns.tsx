@@ -2,6 +2,9 @@ import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Checkbox, Input, Space, Table, Typography } from 'antd'
 import { listUnboundColumns } from './bindingsApi'
+import { filterState } from './filterMapping'
+import { mappingHref } from './MappingGrid'
+import { plural } from './statusIcons'
 import { nearMisses, unboundIn, type ColumnSummary, type NearMiss } from './tagMapping'
 import type { AdminDataset, AdminField, UnboundColumn } from './types'
 
@@ -81,6 +84,27 @@ export default function TagColumns({ datasets, fields }: Props) {
               { title: 'Column', key: 'name', render: (_, r) => <Text code>{r.name}</Text> },
               { title: 'Suggested for', key: 'field', render: (_, r) => r.fieldLabel },
               { title: 'Datasets', key: 'count', width: 100, align: 'right', render: (_, r) => r.datasets.length },
+              {
+                title: '',
+                key: 'use',
+                width: 160,
+                render: (_, r) => {
+                  // Only where the field has no working source: a fed field is not re-pointed in bulk.
+                  const field = fields.find((f) => f.key === r.fieldKey)
+                  const needing = field
+                    ? r.datasets.filter((d) => ['missing', 'broken'].includes(filterState(d, field).kind))
+                    : []
+                  if (needing.length === 0) return null
+                  return (
+                    <Link
+                      to={mappingHref({ field: r.fieldKey, column: r.name, datasets: needing.map((d) => d.slug) })}
+                      onClick={(e) => e.stopPropagation()}
+                    >
+                      Use for {plural(needing.length, 'dataset')}
+                    </Link>
+                  )
+                },
+              },
             ]}
           />
         </div>
