@@ -278,6 +278,7 @@ describe('AdminDataset', () => {
     expect(resolveTab('config', null)).toEqual({ tab: 'config', section: 'storage' })
     expect(resolveTab('info', null).tab).toBe('overview')
     expect(resolveTab('tags', null).tab).toBe('fields')
+    expect(resolveTab('ontology', null).tab).toBe('ontology')
     expect(resolveTab('performance', null)).toEqual({ tab: 'diagnostics', section: 'performance' })
     expect(resolveTab('storage', null)).toEqual({ tab: 'diagnostics', section: 'storage' })
     expect(resolveTab('strata', null).tab).toBe('strata')
@@ -290,9 +291,9 @@ describe('AdminDataset', () => {
     expect(resolveTab(null, null).tab).toBe('overview')
   })
 
-  it('tabs read Overview, Fields, Config, Stores, Strata, Diagnostics', () => {
+  it('tabs read Overview, Fields, Ontology, Config, Stores, Strata, Diagnostics', () => {
     renderAt('/admin/datasets/alpha', [dataset({})])
-    expect(screen.getAllByRole('tab').map((t) => t.textContent)).toEqual(['Overview', 'Fields', 'Config', 'Stores', 'Strata', 'Diagnostics'])
+    expect(screen.getAllByRole('tab').map((t) => t.textContent)).toEqual(['Overview', 'Fields', 'Ontology', 'Config', 'Stores', 'Strata', 'Diagnostics'])
   })
 
   it('access controls live on Config, not Overview', () => {

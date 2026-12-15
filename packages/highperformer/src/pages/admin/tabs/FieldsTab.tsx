@@ -51,7 +51,7 @@ function CanonicalNote({ dataset, field }: { dataset: AdminDataset; field: Admin
   return (
     <>
       {' '}<Text code>{field.canonical}</Text>{' '}
-      {other ? `is used by ${other}.` : 'has no recorded values (over 100 categories or not categorical).'}
+      {other ? `is used by ${other}.` : 'has no recorded values (over 1,000 categories or not categorical).'}
     </>
   )
 }
@@ -92,7 +92,7 @@ function FieldValues({ dataset, field, binding }: { dataset: AdminDataset; field
           Column <Text code>{state.name}</Text>{' '}
           {state.problem === 'missing'
             ? 'is missing in this store.'
-            : 'has no recorded values (over 100 categories or not categorical).'}
+            : 'has no recorded values (over 1,000 categories or not categorical).'}
         </Text>
       )
     default:
@@ -107,6 +107,7 @@ function FilterTag({ field }: { field: AdminField }) {
     : <Tag>filter (off)</Tag>
 }
 
+/** "2 of 5 mapped" (confirmed), then a tag for each count above zero. */
 interface FieldRow {
   field: AdminField
   binding: FieldBinding
@@ -115,13 +116,12 @@ interface FieldRow {
 /**
  * One dataset's fields: where each field's values come from (the single-dataset
  * version of a row in the Mapping grid on the Fields page), then the columns no
- * field uses.
+ * field uses. Mapping values to ontology terms is on the Ontology tab.
  */
 export default function FieldsTab({ dataset }: { dataset: AdminDataset }) {
   const { fields, reload } = useAdminContext()
   const [query, setQuery] = useState('')
   const [categoricalOnly, setCategoricalOnly] = useState(true)
-
   // The server lists bindings in field order: filters by filter order, then the rest by key.
   const rows: FieldRow[] = useMemo(() => {
     const byKey = new Map(fields.map((f) => [f.key, f]))

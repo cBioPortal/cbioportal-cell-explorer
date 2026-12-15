@@ -162,6 +162,19 @@ export default function FieldsList() {
         ),
     },
     {
+      title: 'Ontology',
+      key: 'ontology',
+      render: (_: unknown, f: AdminField) =>
+        f.kind === 'schema' && f.ontologies.length ? (
+          <Space orientation="vertical" size={0}>
+            <Text>{f.ontologies.join(', ')}</Text>
+            {f.release && <Text type="secondary" style={{ fontSize: 12 }}>{f.release}</Text>}
+          </Space>
+        ) : (
+          <Text type="secondary">—</Text>
+        ),
+    },
+    {
       title: 'In filter bar',
       key: 'filter',
       render: (_: unknown, f: AdminField) =>

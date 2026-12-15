@@ -28,7 +28,7 @@ beforeEach(() => {
 })
 
 const field = (key: string, label: string, extra: Partial<AdminField> = {}): AdminField => ({
-  key, label, kind: 'schema', canonical: key, suggested: [], description: null, filter: null, ...extra,
+  key, label, kind: 'schema', canonical: key, suggested: [], ontologies: [], release: null, description: null, filter: null, ...extra,
 })
 const SCHEMA: AdminField[] = [
   field('tissue', 'Tissue', { suggested: ['organ', 'tissue_type'], filter: { order: 10, enabled: true } }),
@@ -76,6 +76,22 @@ describe('FieldsList', () => {
     expect(within(grade).getByText('custom')).toBeTruthy()
     expect(within(grade).queryByText(/filter #/)).toBeNull()
     expect(within(rowOf('Is primary data')).getByText('is_primary_data')).toBeTruthy()
+  })
+
+  it('shows ontologies and release for schema fields, a dash otherwise', () => {
+    renderPage([
+      field('cell_type', 'Cell type', { ontologies: ['CL'], release: 'CL v2026-03-26' }),
+      field('sex', 'Sex'),
+      CUSTOM,
+    ])
+    expect(screen.getByRole('columnheader', { name: 'Ontology' })).toBeTruthy()
+    const cell = rowOf('Cell type')
+    expect(within(cell).getByText('CL')).toBeTruthy()
+    expect(within(cell).getByText('CL v2026-03-26')).toBeTruthy()
+    for (const label of ['Sex', 'Tumor grade']) {
+      const cells = within(rowOf(label)).getAllByRole('cell')
+      expect(cells[4].textContent).toBe('—')
+    }
   })
 
   it('create modal posts key, label, canonical and suggested', async () => {

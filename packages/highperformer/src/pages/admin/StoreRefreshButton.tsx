@@ -8,17 +8,17 @@ import { useAdminContext } from './useAdminData'
 
 /**
  * Re-reads the selected store's summary (cells, columns, strata…). The active
- * store refreshes through the dataset, so the catalogue entry updates too; an
- * inactive store refreshes on its own.
+ * store (or no store given) refreshes through the dataset, so the catalogue
+ * entry updates too; an inactive store refreshes on its own.
  */
-export default function StoreRefreshButton({ dataset, store, onRefreshed }: { dataset: AdminDataset; store: AdminStore; onRefreshed?: () => void }) {
+export default function StoreRefreshButton({ dataset, store, onRefreshed }: { dataset: AdminDataset; store?: AdminStore; onRefreshed?: () => void }) {
   const { replaceDataset } = useAdminContext()
   const [busy, setBusy] = useState(false)
 
   const refresh = async () => {
     setBusy(true)
     try {
-      if (store.is_active) {
+      if (!store || store.is_active) {
         replaceDataset(await refreshMetadata(dataset.slug))
       } else {
         const r = await refreshStore(dataset.slug, store.id)

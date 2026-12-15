@@ -1,12 +1,6 @@
 import { api } from '../../api'
+import { fail } from './apiError'
 import type { BindingUpdate, FieldBinding, UnboundColumn } from './types'
-
-function fail(error: unknown, response: Response | undefined, verb: string): never {
-  const ref = response?.headers?.get('x-request-id')
-  const detail = (error as { detail?: unknown } | undefined)?.detail
-  const message = typeof detail === 'string' ? detail : `${verb} failed (${response?.status ?? 'network'})`
-  throw new Error(ref ? `${message} (ref ${ref})` : message)
-}
 
 /** Set what feeds one field in one dataset; resolves with the field's resolved binding. */
 export async function setBinding(slug: string, field: string, body: BindingUpdate): Promise<FieldBinding> {
