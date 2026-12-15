@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { Alert, Button, Form, Input, Popconfirm, Space, Table, Tooltip, Typography } from 'antd'
 import type { ColumnsType } from 'antd/es/table'
 import { AppMark, ProviderMark, capitalize, describe } from './RoleTags'
+import { roleHref } from './AdminRole'
 import { relativeTime } from './adminFormat'
 import { createRole, deleteRole, listRoles, updateRole, type RoleSummary } from './rolesApi'
 
@@ -58,7 +59,17 @@ export default function AdminRoles() {
   }
 
   const columns: ColumnsType<RoleSummary> = [
-    { title: 'Role', dataIndex: 'name', key: 'name', render: (n: string) => <Text code>{n}</Text> },
+    {
+      title: 'Role',
+      dataIndex: 'name',
+      key: 'name',
+      render: (n: string, r) => (
+        <Space size={8} wrap>
+          <Link to={roleHref(n)}>{n}</Link>
+          {r.user_count === 0 && <Text type="secondary">nobody holds this yet</Text>}
+        </Space>
+      ),
+    },
     {
       title: 'Source',
       dataIndex: 'sources',

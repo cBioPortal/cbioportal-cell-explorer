@@ -63,9 +63,9 @@ describe('readiness', () => {
     expect(byKey(dataset(), store({ explorable_problems: ['no 2-D embedding'] })).explorable).toMatchObject({ status: 'warn', text: 'Not explorable', tab: 'stores' })
   })
 
-  it('no strata tables is a todo that opens Inspect on Strata', () => {
+  it('no strata tables is a todo that opens the Strata tab', () => {
     const r = byKey(dataset({ metadata: md({ strata: { schema_version: '1', atomic: null, coarse: [] } }) }))
-    expect(r.strata).toMatchObject({ status: 'todo', text: 'No strata tables', tab: 'inspect', section: 'strata' })
+    expect(r.strata).toMatchObject({ status: 'todo', text: 'No strata tables', tab: 'strata' })
     expect(byKey(dataset({ metadata: md({ strata: null }) })).strata).toMatchObject({ status: 'warn', text: 'Strata unknown' })
   })
 

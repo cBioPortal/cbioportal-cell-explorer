@@ -2,7 +2,7 @@ import { harvestState, strataState } from './adminFormat'
 import { enabledFilters, filterState, isHarvested } from './filterMapping'
 import { plural, rolesText } from './statusIcons'
 import type { AdminStore } from './storesApi'
-import type { InspectSection } from './tabs/InspectTab'
+import type { DiagnosticSection } from './tabs/DiagnosticsTab'
 import type { AdminDataset, AdminField } from './types'
 
 export type ReadinessStatus = 'ok' | 'warn' | 'todo' | 'info'
@@ -13,7 +13,7 @@ export interface ReadinessItem {
   text: string
   /** The dataset tab where the item is fixed or changed. */
   tab: string
-  section?: InspectSection
+  section?: DiagnosticSection
 }
 
 /**
@@ -58,16 +58,16 @@ export function readiness(dataset: AdminDataset, store: AdminStore, fields: Admi
     filterItem = { key: 'filters', status: set === filters.length ? 'ok' : 'warn', text, tab: 'fields' }
   }
 
-  const inspect = { tab: 'inspect', section: 'strata' as const }
+  const strataTab = { tab: 'strata' }
   let strata: ReadinessItem
-  if (!harvested) strata = { key: 'strata', status: 'todo', text: 'Strata: harvest first', ...inspect }
+  if (!harvested) strata = { key: 'strata', status: 'todo', text: 'Strata: harvest first', ...strataTab }
   else {
     const state = strataState(dataset.metadata)
-    if (state === 'none') strata = { key: 'strata', status: 'todo', text: 'No strata tables', ...inspect }
-    else if (state === 'unknown') strata = { key: 'strata', status: 'warn', text: 'Strata unknown', ...inspect }
+    if (state === 'none') strata = { key: 'strata', status: 'todo', text: 'No strata tables', ...strataTab }
+    else if (state === 'unknown') strata = { key: 'strata', status: 'warn', text: 'Strata unknown', ...strataTab }
     else {
       const s = dataset.metadata!.strata!
-      strata = { key: 'strata', status: 'ok', text: plural((s.atomic ? 1 : 0) + s.coarse.length, 'strata table'), ...inspect }
+      strata = { key: 'strata', status: 'ok', text: plural((s.atomic ? 1 : 0) + s.coarse.length, 'strata table'), ...strataTab }
     }
   }
 

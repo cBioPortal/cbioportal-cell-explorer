@@ -5,7 +5,7 @@ import { formatServerTime } from '../adminFormat'
 import { useExpressionDataRows } from '../ExpressionDataRows'
 import ReadinessStrip from '../ReadinessStrip'
 import type { ReadinessItem } from '../readiness'
-import type { InspectSection } from './InspectTab'
+import type { DiagnosticSection } from './DiagnosticsTab'
 import type { AdminStore } from '../storesApi'
 import type { AdminDataset, AdminDatasource } from '../types'
 
@@ -35,7 +35,7 @@ interface Props {
   onStoreChanged?: (store: AdminStore) => void
   /** What is done and what is left, shown above the cards. */
   readiness?: ReadinessItem[]
-  onOpen?: (tab: string, section?: InspectSection) => void
+  onOpen?: (tab: string, section?: DiagnosticSection) => void
 }
 
 export default function OverviewTab({ dataset, datasource, store, onStoreChanged, readiness, onOpen }: Props) {

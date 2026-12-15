@@ -1,9 +1,11 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import { Fragment, useEffect, useState, type ReactNode } from 'react'
+import { Link } from 'react-router-dom'
 import { EditOutlined } from '@ant-design/icons'
 import { Alert, Button, Input, Modal, Select, Space, Switch, Typography, message } from 'antd'
-import { listRoles } from '../rolesApi'
+import { roleHref } from '../AdminRole'
+import { listRoles, type RoleSummary } from '../rolesApi'
 import { updateDataset, type DatasetPatch } from '../saveDataset'
-import { WARN } from '../statusIcons'
+import { WARN, plural } from '../statusIcons'
 import type { AdminDataset } from '../types'
 import { useAdminContext } from '../useAdminData'
 
@@ -14,7 +16,7 @@ const { Text, Paragraph } = Typography
  * the changed field, shares the per-dataset save lock with the filter picker,
  * and replaces the dataset with the server's response.
  */
-function useDatasetSave(dataset: AdminDataset) {
+export function useDatasetSave(dataset: AdminDataset) {
   const { replaceDataset, saving: savingSlugs, setSaving } = useAdminContext()
   const saving = savingSlugs.has(dataset.slug)
 
@@ -85,7 +87,7 @@ const sameRoles = (a: string[], b: string[]) => a.length === b.length && a.every
 export function AccessEditor({ dataset }: { dataset: AdminDataset }) {
   const { saving, save } = useDatasetSave(dataset)
   const [confirming, setConfirming] = useState<'public' | 'private' | null>(null)
-  const [known, setKnown] = useState<string[]>([])
+  const [known, setKnown] = useState<RoleSummary[]>([])
   const [loadError, setLoadError] = useState(false)
   const [draft, setDraft] = useState<string[] | null>(null)
   const stored = dataset.required_roles
@@ -94,7 +96,7 @@ export function AccessEditor({ dataset }: { dataset: AdminDataset }) {
   useEffect(() => {
     let live = true
     listRoles().then(
-      (rs) => live && setKnown(rs.map((r) => r.name)),
+      (rs) => live && setKnown(rs),
       () => live && setLoadError(true),
     )
     return () => {
@@ -102,8 +104,12 @@ export function AccessEditor({ dataset }: { dataset: AdminDataset }) {
     }
   }, [])
 
-  // Roles the dataset names that are not in the table stay selectable.
-  const options = [...new Set([...known, ...stored, ...roles])].map((r) => ({ value: r, label: r }))
+  // Roles the dataset names that are not in the table stay selectable; a typed name adds one.
+  const held = new Map(known.map((r) => [r.name, r.user_count]))
+  // Derived only: a role with no holders, or a typed name not (yet) in the roles table.
+  const unheld = (r: string) => held.get(r) === 0 || (!held.has(r) && known.length > 0)
+  const holders = (r: string) => (unheld(r) ? 'nobody holds this yet' : held.get(r) != null ? plural(held.get(r)!, 'user') : null)
+  const options = [...new Set([...known.map((r) => r.name), ...stored, ...roles])].map((r) => ({ value: r, label: r }))
 
   // Unsaved role edits don't survive a Public/Private change.
   const togglePublic = (next: boolean) => {
@@ -133,9 +139,11 @@ export function AccessEditor({ dataset }: { dataset: AdminDataset }) {
       {!dataset.is_public && (
         <>
           <Select
-            mode="multiple"
+            mode="tags"
             aria-label="Allowed roles"
-            placeholder="Allowed roles"
+            placeholder="Allowed roles (type a name to add one)"
+            tokenSeparators={[',']}
+            optionRender={(o) => (unheld(String(o.value)) ? `${o.value} · nobody holds this yet` : String(o.value))}
             value={roles}
             options={options}
             onChange={setDraft}
@@ -147,11 +155,19 @@ export function AccessEditor({ dataset }: { dataset: AdminDataset }) {
               Could not load roles; showing only the roles already set.
             </Text>
           )}
-          <Text type="secondary">
-            {roles.length === 0
-              ? 'Only admins can open this dataset.'
-              : 'Anyone with one of these roles can open this dataset.'}
-          </Text>
+          {stored.length === 0 ? (
+            <Text type="secondary">Only admins can open this dataset.</Text>
+          ) : (
+            <Text type="secondary">
+              <span>Admins, and anyone holding:</span>{' '}
+              {stored.map((r, i) => (
+                <Fragment key={r}>
+                  {i > 0 && ', '}
+                  <Link to={roleHref(r)}>{holders(r) ? `${r} (${holders(r)})` : r}</Link>
+                </Fragment>
+              ))}
+            </Text>
+          )}
           <Space>
             <Button
               type="primary"

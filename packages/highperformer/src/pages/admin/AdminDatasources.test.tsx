@@ -1,8 +1,9 @@
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
-import { afterEach, beforeAll, describe, expect, it } from 'vitest'
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import { selectedKey } from '../../components/AppShell'
 import AdminDatasources from './AdminDatasources'
+import { createDatasource, deleteDatasource, updateDatasource } from './datasourcesApi'
 import { ADMIN_NAV } from './adminNav'
 import { AdminDataContext, type AdminData } from './useAdminData'
 import type { AdminDataset, AdminDatasource } from './types'
@@ -20,7 +21,11 @@ beforeAll(() => {
   })) as unknown as typeof window.matchMedia
 })
 
+vi.mock('./datasourcesApi', () => ({ createDatasource: vi.fn(), updateDatasource: vi.fn(), deleteDatasource: vi.fn() }))
+
 afterEach(cleanup)
+
+const reload = vi.fn(async () => {})
 
 const sources: AdminDatasource[] = [
   {
@@ -54,6 +59,7 @@ function renderPage(datasets: AdminDataset[] = DEFAULT, url = '/admin/datasource
     datasets,
     collections: [{ id: 'c1', name: 'Coll One' }],
     datasources: sources,
+    reload,
   } as unknown as AdminData
   render(
     <MemoryRouter initialEntries={[url]}>
@@ -151,3 +157,73 @@ describe('admin nav', () => {
     expect(selectedKey('/admin/datasources', ADMIN_NAV)).toBe('datasources')
   })
 })
+
+describe('AdminDatasources editing', () => {
+  const fill = (dialog: HTMLElement, label: string, value: string) =>
+    fireEvent.change(within(dialog).getByLabelText(label), { target: { value } })
+  const rowOf = (name: string) => screen.getByText(name).closest('tr') as HTMLElement
+
+  it('adds a datasource', async () => {
+    vi.mocked(createDatasource).mockResolvedValue(sources[1])
+    reload.mockClear()
+    renderPage()
+    fireEvent.click(screen.getByRole('button', { name: 'Add datasource' }))
+    const dialog = await screen.findByRole('dialog')
+    fill(dialog, 'Name', 'Lab bucket')
+    fireEvent.mouseDown(within(dialog).getByLabelText('Type'))
+    fireEvent.click(await screen.findByTitle('http_token'))
+    fill(dialog, 'Public URL', 'https://x.org/data')
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }))
+    await waitFor(() =>
+      expect(createDatasource).toHaveBeenCalledWith({
+        name: 'Lab bucket',
+        type: 'http_token',
+        base_url: 'https://x.org/data',
+        internal_base_url: null,
+        credential_ref: null,
+      }),
+    )
+    await waitFor(() => expect(reload).toHaveBeenCalled())
+  })
+
+  it('edits a datasource without changing its type', async () => {
+    vi.mocked(updateDatasource).mockResolvedValue(sources[1])
+    renderPage()
+    fireEvent.click(within(rowOf('zarr-proxy')).getByRole('button', { name: 'Edit' }))
+    const dialog = await screen.findByRole('dialog')
+    expect(within(dialog).getByLabelText('Type').closest('.ant-select-disabled')).toBeTruthy()
+    fill(dialog, 'Name', 'proxy-2')
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }))
+    await waitFor(() =>
+      expect(updateDatasource).toHaveBeenCalledWith('tok', {
+        name: 'proxy-2',
+        base_url: 'https://proxy.example',
+        internal_base_url: 'http://zarr:8000',
+        credential_ref: 'PROXY',
+      }),
+    )
+  })
+
+  it("a datasource with datasets can't be deleted", async () => {
+    renderPage()
+    const del = within(rowOf('public-cdn')).getByRole('button', { name: 'Delete' }) as HTMLButtonElement
+    expect(del.disabled).toBe(true)
+    fireEvent.mouseOver(del.parentElement!)
+    expect(await screen.findByText('Used by 2 datasets')).toBeTruthy()
+  })
+
+  it('a refused delete shows the server reason', async () => {
+    vi.mocked(deleteDatasource).mockRejectedValue(new Error('Datasource still has 1 store'))
+    renderPage()
+    fireEvent.click(within(rowOf('zarr-proxy')).getByRole('button', { name: 'Delete' }))
+    const pop = await waitFor(() => {
+      const el = document.querySelector('.ant-popconfirm') as HTMLElement | null
+      if (!el) throw new Error('no confirm')
+      return el
+    })
+    fireEvent.click(within(pop).getByRole('button', { name: 'Delete' }))
+    expect(await screen.findByText('Datasource still has 1 store')).toBeTruthy()
+    expect(screen.getByText('zarr-proxy')).toBeTruthy()
+  })
+})
+

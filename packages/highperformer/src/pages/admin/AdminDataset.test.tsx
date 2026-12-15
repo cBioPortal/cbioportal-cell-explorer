@@ -4,11 +4,11 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite
 import AdminDataset, { resolveTab } from './AdminDataset'
 import { AdminDataContext, type AdminData } from './useAdminData'
 import type { AdminDataset as DatasetT } from './types'
-import { refreshMetadata } from './saveDataset'
+import { refreshMetadata, deleteDataset, updateDataset } from './saveDataset'
 import { activateStore, listStores, preflightStore, refreshStore, type AdminStore } from './storesApi'
 
 vi.mock('./storesApi', () => ({ listStores: vi.fn(), preflightStore: vi.fn(), activateStore: vi.fn(), refreshStore: vi.fn() }))
-vi.mock('./saveDataset', async (orig) => ({ ...(await orig<object>()), refreshMetadata: vi.fn() }))
+vi.mock('./saveDataset', async (orig) => ({ ...(await orig<object>()), refreshMetadata: vi.fn(), deleteDataset: vi.fn(), updateDataset: vi.fn() }))
 
 beforeAll(() => {
   window.matchMedia = ((query: string) => ({
@@ -82,6 +82,7 @@ function renderAt(
       <AdminDataContext.Provider value={value}>
         <Routes>
           <Route path="/admin/datasets/:slug" element={<AdminDataset />} />
+          <Route path="/admin" element={<div>dataset list</div>} />
         </Routes>
       </AdminDataContext.Provider>
     </MemoryRouter>,
@@ -203,7 +204,7 @@ describe('AdminDataset', () => {
     expect(replace).not.toHaveBeenCalled()
   })
 
-  it('has one Refresh metadata button, in the header, on Overview and on Inspect → Strata', () => {
+  it('has one Refresh metadata button, in the header, on Overview and on Strata', () => {
     renderAt('/admin/datasets/alpha', [dataset({ metadata: metadata() })])
     expect(screen.getAllByRole('button', { name: /Refresh metadata/ })).toHaveLength(1)
     expect(within(screen.getByTestId('dataset-header')).getByRole('button', { name: /Refresh metadata/ })).toBeTruthy()
@@ -241,7 +242,7 @@ describe('AdminDataset', () => {
     cleanup()
     renderAt('/admin/datasets/alpha?tab=config', [dataset({ is_public: false, required_roles: ['lab'], metadata: metadata() })])
     expect(screen.getByText('Private')).toBeTruthy()
-    expect(screen.getByText('lab')).toBeTruthy()
+    expect(within(screen.getByRole('combobox', { name: 'Allowed roles' }).closest('.ant-select') as HTMLElement).getByText('lab')).toBeTruthy()
   })
 
   it('links to the viewer', () => {
@@ -274,19 +275,24 @@ describe('AdminDataset', () => {
   })
 
   it('resolveTab maps old keys', () => {
-    expect(resolveTab('config', null)).toEqual({ tab: 'config', section: 'strata' })
+    expect(resolveTab('config', null)).toEqual({ tab: 'config', section: 'storage' })
     expect(resolveTab('info', null).tab).toBe('overview')
     expect(resolveTab('tags', null).tab).toBe('fields')
-    expect(resolveTab('performance', null)).toEqual({ tab: 'inspect', section: 'performance' })
-    expect(resolveTab('inspect', 'storage')).toEqual({ tab: 'inspect', section: 'storage' })
-    expect(resolveTab('inspect', 'bogus').section).toBe('strata')
+    expect(resolveTab('performance', null)).toEqual({ tab: 'diagnostics', section: 'performance' })
+    expect(resolveTab('storage', null)).toEqual({ tab: 'diagnostics', section: 'storage' })
+    expect(resolveTab('strata', null).tab).toBe('strata')
+    expect(resolveTab('diagnostics', 'bogus').section).toBe('storage')
+    // Inspect only ever existed on the unreleased admin-frame branch; its links still land.
+    expect(resolveTab('inspect', null).tab).toBe('strata')
+    expect(resolveTab('inspect', 'strata').tab).toBe('strata')
+    expect(resolveTab('inspect', 'performance')).toEqual({ tab: 'diagnostics', section: 'performance' })
     expect(resolveTab('nope', null).tab).toBe('overview')
     expect(resolveTab(null, null).tab).toBe('overview')
   })
 
-  it('tabs read Overview, Fields, Config, Stores, Inspect', () => {
+  it('tabs read Overview, Fields, Config, Stores, Strata, Diagnostics', () => {
     renderAt('/admin/datasets/alpha', [dataset({})])
-    expect(screen.getAllByRole('tab').map((t) => t.textContent)).toEqual(['Overview', 'Fields', 'Config', 'Stores', 'Inspect'])
+    expect(screen.getAllByRole('tab').map((t) => t.textContent)).toEqual(['Overview', 'Fields', 'Config', 'Stores', 'Strata', 'Diagnostics'])
   })
 
   it('access controls live on Config, not Overview', () => {
@@ -299,9 +305,9 @@ describe('AdminDataset', () => {
     expect(screen.getByText('Default view')).toBeTruthy()
   })
 
-  it('old performance link opens Inspect on Performance', () => {
+  it('old performance link opens Diagnostics on Performance', () => {
     renderAt('/admin/datasets/alpha?tab=performance', [dataset({ metadata: metadata() })])
-    expect(screen.getByRole('tab', { name: 'Inspect', selected: true })).toBeTruthy()
+    expect(screen.getByRole('tab', { name: 'Diagnostics', selected: true })).toBeTruthy()
     expect(screen.getByText(/Sessions recorded in this browser/)).toBeTruthy()
   })
 
@@ -424,5 +430,37 @@ describe('AdminDataset', () => {
       fireEvent.click(screen.getByRole('tab', { name: 'Fields' }))
       expect(await screen.findByText('v2 (inactive)')).toBeTruthy()
     })
+  })
+
+  it('removing a dataset needs its slug typed', async () => {
+    vi.mocked(deleteDataset).mockResolvedValue(undefined)
+    const reload = vi.fn(async () => {})
+    renderAt('/admin/datasets/alpha?tab=config', [dataset({ metadata: metadata() })], () => {}, reload)
+    fireEvent.click(screen.getByRole('button', { name: 'Remove dataset…' }))
+    const dialog = await screen.findByRole('dialog')
+    const remove = within(dialog).getByRole('button', { name: 'Remove' }) as HTMLButtonElement
+    expect(remove.disabled).toBe(true)
+    fireEvent.change(within(dialog).getByRole('textbox'), { target: { value: 'alph' } })
+    expect(remove.disabled).toBe(true)
+    fireEvent.change(within(dialog).getByRole('textbox'), { target: { value: 'alpha' } })
+    expect(remove.disabled).toBe(false)
+    fireEvent.click(remove)
+    await screen.findByText('dataset list')
+    expect(deleteDataset).toHaveBeenCalledWith('alpha')
+    expect(reload).toHaveBeenCalled()
+  })
+
+  it('the remove card says files are kept', () => {
+    renderAt('/admin/datasets/alpha?tab=config', [dataset({ metadata: metadata() })])
+    expect(screen.getByText('Removes this dataset from the catalogue. Files in the datasource are not touched.')).toBeTruthy()
+  })
+
+  it('sets the collection from the header', async () => {
+    vi.mocked(updateDataset).mockResolvedValue(dataset({ collection_id: null, metadata: metadata() }))
+    renderAt('/admin/datasets/alpha', [dataset({ collection_id: 'c1', metadata: metadata() })])
+    fireEvent.click(within(screen.getByTestId('dataset-header')).getByRole('button', { name: 'Change collection' }))
+    fireEvent.mouseDown(screen.getByLabelText('Collection'))
+    fireEvent.click(await screen.findByTitle('No collection'))
+    await waitFor(() => expect(updateDataset).toHaveBeenCalledWith('alpha', { collection_id: null }))
   })
 })

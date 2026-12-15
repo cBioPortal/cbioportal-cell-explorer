@@ -32,6 +32,14 @@ afterEach(() => { cleanup(); vi.clearAllMocks() })
 const renderPage = () => render(<MemoryRouter><AdminRoles /></MemoryRouter>)
 
 describe('AdminRoles', () => {
+  it('role names link to their page and unheld roles say so', async () => {
+    vi.mocked(listRoles).mockResolvedValue([role({}), role({ name: '/ghost', user_count: 0, datasets: [] })] as never)
+    renderPage()
+    expect((await screen.findByRole('link', { name: 'lab' })).getAttribute('href')).toBe('/admin/roles/lab')
+    expect(screen.getByRole('link', { name: '/ghost' }).getAttribute('href')).toBe('/admin/roles/%2Fghost')
+    expect(screen.getByText('nobody holds this yet')).toBeTruthy()
+  })
+
   it('lists roles with source, users, dataset links and description', async () => {
     renderPage()
     expect(await screen.findByText('lab')).toBeTruthy()
@@ -132,6 +140,7 @@ describe('admin nav', () => {
   it('groups Catalogue, Access, then System, with Roles after Users', () => {
     expect(ADMIN_NAV.map((i) => [i.group, i.key])).toEqual([
       ['Catalogue', 'datasets'],
+      ['Catalogue', 'collections'],
       ['Catalogue', 'fields'],
       ['Access', 'users'],
       ['Access', 'roles'],
