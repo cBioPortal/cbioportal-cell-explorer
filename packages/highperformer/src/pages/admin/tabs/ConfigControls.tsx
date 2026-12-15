@@ -207,6 +207,11 @@ export function AccessEditor({ dataset }: { dataset: AdminDataset }) {
 
 /** Primary data, or derived from other datasets in the catalogue (the parents). */
 export function PrimaryEditor({ dataset }: { dataset: AdminDataset }) {
+  // Remount when the stored lineage changes so the local draft re-syncs.
+  return <PrimaryEditorBody key={`${dataset.primary_status}:${(dataset.derived_from ?? []).join(',')}`} dataset={dataset} />
+}
+
+function PrimaryEditorBody({ dataset }: { dataset: AdminDataset }) {
   const { datasets } = useAdminContext()
   const { saving, save } = useDatasetSave(dataset)
   const storedStatus = dataset.primary_status === 'derived' ? 'derived' : 'primary'
@@ -221,7 +226,7 @@ export function PrimaryEditor({ dataset }: { dataset: AdminDataset }) {
     setStatus(next)
     setError(null)
     if (next === 'primary' && storedStatus === 'derived') {
-      const failure = await save({ primary_status: 'primary' }, { toastError: false })
+      const failure = await save({ primary_status: 'primary', derived_from: [] }, { toastError: false })
       if (failure != null) {
         setError(failure)
         setStatus('derived')
@@ -256,7 +261,7 @@ export function PrimaryEditor({ dataset }: { dataset: AdminDataset }) {
             style={{ width: '100%', minWidth: 240 }}
           />
           <Space>
-            <Button type="primary" size="small" aria-label="Save lineage" loading={saving} disabled={!dirty || parents.length === 0} onClick={submit}>
+            <Button type="primary" size="small" aria-label="Save lineage" loading={saving} disabled={!dirty} onClick={submit}>
               Save
             </Button>
           </Space>

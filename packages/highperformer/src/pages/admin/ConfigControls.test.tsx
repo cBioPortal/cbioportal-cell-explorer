@@ -402,7 +402,7 @@ describe('PrimaryEditor', () => {
 
   it('shows primary by default', () => {
     renderWith(<PrimaryEditor dataset={ds({ primary_status: 'primary', derived_from: [] } as Partial<AdminDataset>)} />, new Set(), others)
-    expect(screen.getByRole('radio', { name: 'Primary' }).hasAttribute('checked') || (screen.getByRole('radio', { name: 'Primary' }) as HTMLInputElement).checked).toBe(true)
+    expect((screen.getByRole('radio', { name: 'Primary' }) as HTMLInputElement).checked).toBe(true)
     expect(screen.queryByLabelText('Derived from')).toBeNull()
   })
 
@@ -433,5 +433,22 @@ describe('PrimaryEditor', () => {
     fireEvent.click(document.querySelector('.ant-select-item-option[title="Charlie"]')!)
     fireEvent.click(screen.getByRole('button', { name: 'Save lineage' }))
     expect(await screen.findByText(/make a cycle/)).toBeTruthy()
+  })
+
+  it('saves derived with no parents', async () => {
+    renderWith(<PrimaryEditor dataset={ds({ primary_status: 'primary', derived_from: [] } as Partial<AdminDataset>)} />, new Set(), others)
+    fireEvent.click(screen.getByText('Derived'))
+    fireEvent.click(screen.getByRole('button', { name: 'Save lineage' }))
+    await waitFor(() =>
+      expect(updateDataset).toHaveBeenCalledWith('alpha', { primary_status: 'derived', derived_from: [] }),
+    )
+  })
+
+  it('switching back to primary clears parents', async () => {
+    renderWith(<PrimaryEditor dataset={derived()} />, new Set(), others)
+    fireEvent.click(screen.getByText('Primary'))
+    await waitFor(() =>
+      expect(updateDataset).toHaveBeenCalledWith('alpha', { primary_status: 'primary', derived_from: [] }),
+    )
   })
 })
