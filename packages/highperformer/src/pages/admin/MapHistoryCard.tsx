@@ -114,7 +114,7 @@ export default function MapHistoryCard({ slug, fields: choices, refresh, onChang
     <Card
       size="small"
       title="Map history"
-      extra={<Button size="small" onClick={() => setRestoring(true)}>Restore map as of…</Button>}
+      extra={<Button size="small" onClick={() => { setFieldKey(startKey); setRestoring(true) }}>Restore map as of…</Button>}
     >
       {error && <Text type="danger">{error}</Text>}
       {!error && !loading && batches.length === 0 && <Text type="secondary">No changes yet.</Text>}

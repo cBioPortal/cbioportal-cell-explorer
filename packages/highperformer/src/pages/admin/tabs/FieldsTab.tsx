@@ -1,15 +1,11 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type HTMLAttributes } from 'react'
-import { Button, Card, Checkbox, Input, Space, Table, Tag, Typography, message } from 'antd'
+import { useMemo, useState, type HTMLAttributes } from 'react'
+import { Card, Checkbox, Input, Space, Table, Tag, Typography } from 'antd'
 import BindingPicker from '../BindingPicker'
 import { bindingState, isHarvested, usedBy } from '../filterMapping'
-import MapHistoryCard from '../MapHistoryCard'
 import { DANGER, plural } from '../statusIcons'
-import StoreRefreshButton from '../StoreRefreshButton'
 import { otherColumns } from '../tagMapping'
 import { useAdminContext } from '../useAdminData'
-import ValueMapTable from '../ValueMapTable'
-import { getValueMap, runSuggestions } from '../valueMapApi'
-import type { AdminDataset, AdminField, FieldBinding, FieldMap, ObsColumn, ValueMap } from '../types'
+import type { AdminDataset, AdminField, FieldBinding, ObsColumn } from '../types'
 
 const { Text } = Typography
 
@@ -112,25 +108,6 @@ function FilterTag({ field }: { field: AdminField }) {
 }
 
 /** "2 of 5 mapped" (confirmed), then a tag for each count above zero. */
-function MapSummary({ map }: { map: FieldMap }) {
-  const { counts } = map
-  const total = map.values.length
-  const tags: Array<[number, string, string | undefined]> = [
-    [counts.suggested, 'suggested', 'blue'],
-    [counts.unmapped, 'unmapped', undefined],
-    [counts.flagged, 'flagged', 'orange'],
-    [map.orphaned.length, 'orphaned', undefined],
-  ]
-  return (
-    <span>
-      <Text type={total > 0 && counts.mapped === total ? 'success' : undefined}>{`${counts.mapped} of ${total} mapped`}</Text>{' '}
-      {tags.filter(([n]) => n > 0).map(([n, word, color]) => (
-        <Tag key={word} color={color}>{`${n} ${word}`}</Tag>
-      ))}
-    </span>
-  )
-}
-
 interface FieldRow {
   field: AdminField
   binding: FieldBinding
@@ -139,57 +116,12 @@ interface FieldRow {
 /**
  * One dataset's fields: where each field's values come from (the single-dataset
  * version of a row in the Mapping grid on the Fields page), then the columns no
- * field uses.
+ * field uses. Mapping values to ontology terms is on the Ontology tab.
  */
 export default function FieldsTab({ dataset }: { dataset: AdminDataset }) {
   const { fields, reload } = useAdminContext()
   const [query, setQuery] = useState('')
   const [categoricalOnly, setCategoricalOnly] = useState(true)
-  const [valueMap, setValueMap] = useState<ValueMap | null>(null)
-  const [mapError, setMapError] = useState<string | null>(null)
-  const [suggesting, setSuggesting] = useState(false)
-  // Bumps after a value save, so the history card reloads.
-  const [historyTick, setHistoryTick] = useState(0)
-
-  // Only the newest load may land.
-  const latestLoad = useRef(0)
-  const loadMap = useCallback(async () => {
-    const id = ++latestLoad.current
-    try {
-      const map = await getValueMap(dataset.slug)
-      if (latestLoad.current !== id) return
-      setValueMap(map)
-      setMapError(null)
-    } catch (e) {
-      if (latestLoad.current === id) setMapError(e instanceof Error ? e.message : String(e))
-    }
-  }, [dataset.slug])
-  const mapChanged = useCallback(async () => {
-    await loadMap()
-    setHistoryTick((n) => n + 1)
-  }, [loadMap])
-  // A binding change or metadata refresh hands over a new dataset: its map may differ.
-  useEffect(() => {
-    void loadMap()
-  }, [dataset, loadMap])
-  // Before values are recorded a column field lists none, so only constants can be mapped.
-  const maps = useMemo(
-    () => new Map((valueMap?.fields ?? []).filter((m) => valueMap?.recorded || m.constant != null).map((m) => [m.field, m])),
-    [valueMap],
-  )
-
-  const suggestAll = async () => {
-    setSuggesting(true)
-    try {
-      await runSuggestions(dataset.slug, null)
-      await mapChanged()
-    } catch (e) {
-      message.error(e instanceof Error ? e.message : String(e))
-    } finally {
-      setSuggesting(false)
-    }
-  }
-
   // The server lists bindings in field order: filters by filter order, then the rest by key.
   const rows: FieldRow[] = useMemo(() => {
     const byKey = new Map(fields.map((f) => [f.key, f]))
@@ -221,37 +153,14 @@ export default function FieldsTab({ dataset }: { dataset: AdminDataset }) {
             </Text>
           </span>
         }
-        extra={valueMap?.recorded && (
-          <Button size="small" loading={suggesting} onClick={() => void suggestAll()}>
-            Suggest all
-          </Button>
-        )}
         styles={{ body: { padding: 0 } }}
       >
-        {valueMap?.recorded === false && (
-          <Space size={8} style={{ padding: '8px 12px' }}>
-            <Text type="secondary">Values not recorded yet — refresh this dataset's metadata.</Text>
-            <StoreRefreshButton dataset={dataset} />
-          </Space>
-        )}
-        {mapError && (
-          <div style={{ padding: '8px 12px' }}>
-            <Text type="danger">{`Value map: ${mapError}`}</Text>
-          </div>
-        )}
         <Table<FieldRow>
           size="small"
           rowKey={(r) => r.field.key}
           dataSource={rows}
           pagination={false}
           onRow={(r) => ({ 'data-testid': `field-${r.field.key}` }) as HTMLAttributes<HTMLElement>}
-          expandable={{
-            rowExpandable: (r) => maps.has(r.field.key),
-            expandedRowRender: (r) => {
-              const map = maps.get(r.field.key)
-              return map ? <ValueMapTable slug={dataset.slug} map={map} onChanged={mapChanged} /> : null
-            },
-          }}
           columns={[
             {
               title: 'Field',
@@ -276,27 +185,9 @@ export default function FieldsTab({ dataset }: { dataset: AdminDataset }) {
               key: 'values',
               render: (_, r) => <FieldValues dataset={dataset} field={r.field} binding={r.binding} />,
             },
-            {
-              title: 'Mapping',
-              key: 'mapping',
-              width: 280,
-              render: (_, r) => {
-                const map = maps.get(r.field.key)
-                return map ? <MapSummary map={map} /> : null
-              },
-            },
           ]}
         />
       </Card>
-
-      {valueMap?.recorded && (
-        <MapHistoryCard
-          slug={dataset.slug}
-          fields={rows.filter((r) => maps.has(r.field.key)).map((r) => ({ key: r.field.key, label: r.field.label }))}
-          refresh={historyTick}
-          onChanged={loadMap}
-        />
-      )}
 
       <Card
         size="small"

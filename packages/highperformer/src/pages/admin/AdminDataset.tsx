@@ -19,13 +19,14 @@ import FieldsTab from './tabs/FieldsTab'
 import StrataTab from './tabs/StrataTab'
 import DiagnosticsTab, { DIAGNOSTIC_SECTIONS, type DiagnosticSection } from './tabs/DiagnosticsTab'
 import ConfigTab from './tabs/ConfigTab'
+import OntologyTab from './tabs/OntologyTab'
 import { readiness } from './readiness'
 import type { AdminDataset as Dataset } from './types'
 import { useAdminContext } from './useAdminData'
 
 const { Text, Title } = Typography
 
-const TAB_KEYS = ['overview', 'fields', 'config', 'stores', 'strata', 'diagnostics']
+const TAB_KEYS = ['overview', 'fields', 'ontology', 'config', 'stores', 'strata', 'diagnostics']
 // Links from before Info merged into Overview and before Tags became Fields.
 const OLD_TABS: Record<string, string> = { info: 'overview', tags: 'fields' }
 const isSection = (s: string | null): s is DiagnosticSection => DIAGNOSTIC_SECTIONS.includes(s as DiagnosticSection)
@@ -276,6 +277,7 @@ export default function AdminDataset() {
   const items = [
     { key: 'overview', label: 'Overview', children: <OverviewTab dataset={dataset} datasource={datasource} store={selected} onStoreChanged={storeChanged} readiness={readiness(shown, selected, fields)} onOpen={openTab} /> },
     { key: 'fields', label: 'Fields', children: <FieldsTab dataset={dataset} /> },
+    { key: 'ontology', label: 'Ontology', children: <OntologyTab dataset={dataset} onOpen={(tab) => openTab(tab)} /> },
     { key: 'config', label: 'Config', children: <ConfigTab dataset={dataset} /> },
     {
       key: 'stores',
