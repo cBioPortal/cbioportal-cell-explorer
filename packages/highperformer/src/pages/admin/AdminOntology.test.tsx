@@ -7,6 +7,8 @@ vi.mock('./ontologyApi', () => ({
   termSearch: vi.fn(() => Promise.resolve({ terms: [], datasets: [] })),
   searchAnyTerms: vi.fn(),
   getCoverage: vi.fn(() => Promise.resolve([])),
+  getReference: vi.fn(() => Promise.resolve({ sources: [], fields: [] })),
+  getTermLabel: vi.fn(() => Promise.resolve(null)),
 }))
 
 beforeAll(() => {

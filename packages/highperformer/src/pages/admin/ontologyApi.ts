@@ -31,3 +31,19 @@ export async function getCoverage(): Promise<CoverageRow[]> {
   if (!response?.ok || !data) fail(error, response, 'Coverage')
   return data.datasets
 }
+
+export type ReferenceSource = components['schemas']['SourceResponse']
+export type ReferenceField = components['schemas']['FieldReferenceResponse']
+
+/** Every ontology and gene list the app uses, with provenance, and what each field may use. */
+export async function getReference(): Promise<{ sources: ReferenceSource[]; fields: ReferenceField[] }> {
+  const { data, error, response } = await api.GET('/api/admin/reference')
+  if (!response?.ok || !data) fail(error, response, 'Sources')
+  return { sources: data.sources, fields: data.fields }
+}
+
+/** The label of one term, or null when it cannot be found. */
+export async function getTermLabel(termId: string): Promise<string | null> {
+  const { data, response } = await api.GET('/api/admin/terms/{term_id}', { params: { path: { term_id: termId } } })
+  return response?.ok && data ? data.label : null
+}

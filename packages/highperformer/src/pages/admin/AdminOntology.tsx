@@ -2,8 +2,9 @@ import { Tabs, Typography } from 'antd'
 import { useSearchParams } from 'react-router-dom'
 import OntologyCoverage from './OntologyCoverage'
 import OntologySearch from './OntologySearch'
+import OntologySources from './OntologySources'
 
-const TAB_KEYS = ['search', 'coverage']
+const TAB_KEYS = ['search', 'coverage', 'sources']
 
 /** Find datasets by ontology term, and see how much of each dataset is mapped. */
 export default function AdminOntology() {
@@ -27,6 +28,7 @@ export default function AdminOntology() {
         items={[
           { key: 'search', label: 'Search', children: <OntologySearch /> },
           { key: 'coverage', label: 'Coverage', children: <OntologyCoverage /> },
+          { key: 'sources', label: 'Sources', children: <OntologySources /> },
         ]}
       />
     </div>
