@@ -37,20 +37,32 @@ const sources: ReferenceSource[] = [
       { version: '2024-05-01', active: false, confirmed: 3, suggested: 1 },
     ],
   }),
-  src('PATO', { full_name: 'Phenotype and Trait Ontology', fields: ['sex', 'disease'], licence: 'www.example.org/licence/pato', licence_url: null }),
-  src('GENCODE human', { kind: 'genes', term_count: 62000, full_name: 'GENCODE human genes', publisher: 'GENCODE', download_url: 'https://ftp.ebi.ac.uk/gencode.gtf.gz' }),
+  src('PATO', { full_name: 'Phenotype and Trait Ontology', fields: ['disease', 'sex'], licence: 'www.example.org/licence/pato', licence_url: null }),
+  src('MONDO', { full_name: 'Mondo Disease Ontology', fields: ['disease'] }),
+  src('HsapDv', { full_name: 'Human Developmental Stages', fields: ['development_stage'], download_url: 'www.example.org/hsapdv.json' }),
+  src('GENCODE', {
+    kind: 'genes', organism: 'human', term_count: 62000, full_name: 'GENCODE human genes', publisher: 'GENCODE',
+    download_url: 'https://ftp.ebi.ac.uk/gencode.gtf.gz', fields: [],
+  }),
+  src('GENCODE', {
+    kind: 'genes', organism: 'mouse', term_count: 56000, full_name: 'GENCODE mouse genes', publisher: 'GENCODE',
+    download_url: 'https://ftp.ebi.ac.uk/gencode-mouse.gtf.gz', fields: [],
+  }),
   src('NCBITaxon', {
     kind: 'builtin', term_count: 2, version: null, licence: null, licence_url: null, download_url: null,
-    download_sha256: null, built: null, publisher: 'NCBI', full_name: 'NCBI Taxonomy',
+    download_sha256: null, built: null, publisher: 'NCBI', full_name: 'NCBI Taxonomy', fields: ['organism'],
   }),
 ]
 const fields: ReferenceField[] = [
   { field: 'cell_type', ontologies: ['CL'], root: 'CL:0000000', only: [], extra: [], placeholders: ['unknown'] },
-  { field: 'sex', ontologies: ['PATO'], root: null, only: ['PATO:0000383'], extra: [], placeholders: [] },
-  { field: 'disease', ontologies: ['MONDO'], root: null, only: [], extra: ['PATO:0000461'], placeholders: [] },
+  { field: 'disease', ontologies: ['MONDO', 'PATO'], root: 'MONDO:0000001', only: [], extra: ['PATO:0000461'], placeholders: [] },
+  { field: 'organism', ontologies: [], root: null, only: ['NCBITaxon:9606', 'NCBITaxon:10090'], extra: [], placeholders: [] },
+  { field: 'sex', ontologies: ['PATO'], root: null, only: ['PATO:0000383', 'PATO:0000384'], extra: [], placeholders: [] },
+  { field: 'development_stage', ontologies: ['HsapDv', 'MmusDv'], root: null, only: [], extra: [], placeholders: [] },
 ]
 const labelled = [
   { key: 'cell_type', label: 'Cell type' }, { key: 'sex', label: 'Sex' }, { key: 'disease', label: 'Disease' },
+  { key: 'organism', label: 'Organism' }, { key: 'development_stage', label: 'Development stage' },
 ]
 
 const renderAt = (url = '/admin/ontology?tab=sources') =>
@@ -80,27 +92,32 @@ describe('OntologySources', () => {
   it('lists every source with version and counts', async () => {
     renderAt()
     await screen.findByText('Cell Ontology')
-    const cl = rowOf('CL')
+    const cl = rowOf('ontology/CL/')
     expect(within(cl).getByText('Cell type')).toBeTruthy()
     expect(within(cl).getByText('2025-01-01')).toBeTruthy()
     expect(within(cl).getByText('3,000 terms')).toBeTruthy()
     expect(within(cl).getByText('5')).toBeTruthy()
     expect(within(cl).getByText('2 suggested')).toBeTruthy()
-    expect(within(cl).getByRole('link', { name: 'purl.obolibrary.org' })).toBeTruthy()
-    expect(within(rowOf('PATO')).getByText('Sex, Disease (normal only)')).toBeTruthy()
-    expect(within(rowOf('GENCODE human')).getByText('62,000 genes')).toBeTruthy()
+    expect(within(cl).getByRole('link', { name: 'OBO Foundry' })).toBeTruthy()
+    expect(within(rowOf('ontology/PATO/')).getByText('Sex, Disease (normal only)')).toBeTruthy()
+    expect(within(rowOf('ontology/MONDO/')).getByText('Disease')).toBeTruthy()
+    expect(within(rowOf('ontology/HsapDv/')).getByText('Development stage')).toBeTruthy()
+    expect(within(rowOf('genes/GENCODE/human')).getByText('Gene IDs')).toBeTruthy()
+    expect(within(rowOf('genes/GENCODE/mouse')).getByText('56,000 genes')).toBeTruthy()
+    expect(within(rowOf('genes/GENCODE/human')).getByText('62,000 genes')).toBeTruthy()
   })
 
   it('NCBITaxon shows built in', async () => {
     renderAt()
     await screen.findByText('NCBI Taxonomy')
-    expect(within(rowOf('NCBITaxon')).getByText('2 terms, built in')).toBeTruthy()
+    expect(within(rowOf('builtin/NCBITaxon/')).getByText('2 terms, built in')).toBeTruthy()
+    expect(within(rowOf('builtin/NCBITaxon/')).getByText('Organism')).toBeTruthy()
   })
 
   it('row opens the drawer with provenance and licence', async () => {
     renderAt()
     await screen.findByText('Cell Ontology')
-    fireEvent.click(rowOf('CL'))
+    fireEvent.click(rowOf('ontology/CL/'))
     const dlg = await screen.findByRole('dialog')
     const lic = within(dlg).getByRole('link', { name: 'CC BY 4.0' })
     expect(lic.getAttribute('href')).toBe('https://creativecommons.org/licenses/by/4.0/')
@@ -115,7 +132,7 @@ describe('OntologySources', () => {
   it('shows a URL licence as its host and path, and Not stated when null', async () => {
     renderAt()
     await screen.findByText('Cell Ontology')
-    fireEvent.click(rowOf('PATO'))
+    fireEvent.click(rowOf('ontology/PATO/'))
     let dlg = await screen.findByRole('dialog')
     expect(within(dlg).getByText('www.example.org/licence/pato')).toBeTruthy()
     expect(within(dlg).getByText(/PATO:0000383/)).toBeTruthy()
@@ -123,7 +140,7 @@ describe('OntologySources', () => {
     cleanup()
     renderAt()
     await screen.findByText('NCBI Taxonomy')
-    fireEvent.click(rowOf('NCBITaxon'))
+    fireEvent.click(rowOf('builtin/NCBITaxon/'))
     dlg = await screen.findByRole('dialog')
     expect(within(dlg).getByText('Not stated')).toBeTruthy()
   })
@@ -131,19 +148,19 @@ describe('OntologySources', () => {
   it('offers a term lookup on ontology rows only', async () => {
     renderAt()
     await screen.findByText('Cell Ontology')
-    fireEvent.click(rowOf('CL'))
+    fireEvent.click(rowOf('ontology/CL/'))
     let dlg = await screen.findByRole('dialog')
     expect(within(dlg).getByRole('textbox')).toBeTruthy()
     cleanup()
     renderAt()
     await screen.findByText('Cell Ontology')
-    fireEvent.click(rowOf('GENCODE human'))
+    fireEvent.click(rowOf('genes/GENCODE/human'))
     dlg = await screen.findByRole('dialog')
     expect(within(dlg).queryByRole('textbox')).toBeNull()
     cleanup()
     renderAt()
     await screen.findByText('NCBI Taxonomy')
-    fireEvent.click(rowOf('NCBITaxon'))
+    fireEvent.click(rowOf('builtin/NCBITaxon/'))
     dlg = await screen.findByRole('dialog')
     expect(within(dlg).queryByRole('textbox')).toBeNull()
   })
@@ -151,10 +168,26 @@ describe('OntologySources', () => {
   it('drawer lists older releases still in use', async () => {
     renderAt()
     await screen.findByText('Cell Ontology')
-    fireEvent.click(rowOf('CL'))
+    fireEvent.click(rowOf('ontology/CL/'))
     const dlg = await screen.findByRole('dialog')
     expect(within(dlg).getByText(/2024-05-01/)).toBeTruthy()
     expect(within(dlg).getByText(/used by 3 confirmed, 1 suggested mappings/)).toBeTruthy()
+  })
+
+  it('keeps the two GENCODE rows apart', async () => {
+    const err = vi.spyOn(console, 'error').mockImplementation(() => {})
+    renderAt()
+    await screen.findByText('GENCODE mouse genes')
+    expect(screen.getByText('GENCODE human genes')).toBeTruthy()
+    expect(err.mock.calls.some((c) => /same key/i.test(String(c[0])))).toBe(false)
+    err.mockRestore()
+  })
+
+  it('does not crash on a download URL without a scheme', async () => {
+    renderAt()
+    await screen.findByText('Human Developmental Stages')
+    const link = within(rowOf('ontology/HsapDv/')).getByRole('link', { name: 'OBO Foundry' })
+    expect(link.getAttribute('href')).toBe('https://www.example.org')
   })
 
   it('shows an error when loading fails', async () => {

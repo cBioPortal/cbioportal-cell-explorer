@@ -15,9 +15,10 @@ const NORMAL = 'PATO:0000461'
 
 const isUrl = (s: string) => /^(https?:\/\/|www\.)/i.test(s)
 
-function hostOf(url: string | null): string | null {
+/** The origin of a download URL, or null when it cannot be parsed. */
+function originOf(url: string | null): string | null {
   if (!url) return null
-  try { return new URL(isUrl(url) && !/^https?:/i.test(url) ? `https://${url}` : url).host } catch { return null }
+  try { return new URL(isUrl(url) && !/^https?:/i.test(url) ? `https://${url}` : url).origin } catch { return null }
 }
 
 /** A URL shown as its host and path, without the scheme or a trailing slash. */
@@ -134,13 +135,17 @@ export default function OntologySources() {
   const label = (k: string) => labels.get(k) ?? k
 
   const usedFor = (s: ReferenceSource): string => {
-    const parts = s.fields.map((k) => {
+    if (s.kind === 'genes') return 'Gene IDs'
+    const plain: string[] = []
+    const limited: string[] = []
+    for (const k of s.fields) {
       const ref = data?.fields.find((f) => f.field === k)
-      const direct = !ref || ref.ontologies.includes(s.name)
-      if (direct) return label(k)
-      return `${label(k)} (${ref.extra.includes(NORMAL) ? 'normal only' : 'some terms only'})`
-    })
-    return parts.join(', ')
+      // A root in another ontology means this source adds only the extra terms.
+      const qualified = !!ref?.root && ref.root.split(':')[0] !== s.name
+      if (!qualified || !ref) plain.push(label(k))
+      else limited.push(`${label(k)} (${ref.extra.length === 1 && ref.extra[0] === NORMAL ? 'normal only' : 'some terms only'})`)
+    }
+    return [...plain, ...limited].join(', ')
   }
 
   const columns: ColumnsType<ReferenceSource> = [
@@ -173,9 +178,9 @@ export default function OntologySources() {
       title: 'Publisher',
       key: 'publisher',
       render: (_, s) => {
-        const host = hostOf(s.download_url)
-        return host && s.download_url ? (
-          <a href={`${new URL(s.download_url).origin}`} target="_blank" rel="noreferrer" onClick={(e) => e.stopPropagation()}>{host}</a>
+        const origin = originOf(s.download_url)
+        return origin ? (
+          <a href={origin} target="_blank" rel="noreferrer" onClick={(e) => e.stopPropagation()}>{s.publisher}</a>
         ) : (
           <Text type="secondary">{s.publisher}</Text>
         )
@@ -187,7 +192,7 @@ export default function OntologySources() {
     <div>
       {error && <Alert type="error" showIcon title={error} style={{ marginBottom: 16 }} />}
       <Table<ReferenceSource>
-        rowKey="name"
+        rowKey={(s) => `${s.kind}/${s.name}/${s.organism ?? ''}`}
         size="small"
         loading={data === null && !error}
         columns={columns}
