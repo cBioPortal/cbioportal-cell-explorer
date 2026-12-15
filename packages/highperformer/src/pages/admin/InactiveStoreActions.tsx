@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Button, Modal, Space, Tooltip, message } from 'antd'
 import { ExportOutlined } from '@ant-design/icons'
 import { Link } from 'react-router-dom'
+import { driftLines } from './driftLines'
 import { activateStore, preflightStore, type AdminStore } from './storesApi'
 
 /** Preview and Activate, shown while an inactive store is selected. */
@@ -15,7 +16,7 @@ export default function InactiveStoreActions({ slug, store, onActivated }: { slu
     const r = await preflightStore(slug, store.id)
     setBusy(false)
     if ('error' in r) message.error(r.error)
-    else setWarnings(r.data.warnings)
+    else setWarnings([...r.data.warnings, ...driftLines(r.data.drift)])
   }
   const confirm = async () => {
     setBusy(true)

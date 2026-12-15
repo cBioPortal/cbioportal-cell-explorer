@@ -21,6 +21,7 @@ import DiagnosticsTab, { DIAGNOSTIC_SECTIONS, type DiagnosticSection } from './t
 import ConfigTab from './tabs/ConfigTab'
 import OntologyTab from './tabs/OntologyTab'
 import { readiness } from './readiness'
+import { useConformance } from './conformanceApi'
 import type { AdminDataset as Dataset } from './types'
 import { useAdminContext } from './useAdminData'
 
@@ -184,6 +185,10 @@ export default function AdminDataset() {
     setStores(null)
     void loadStores()
   }, [loadStores])
+  // Conformance follows the selected store (`?store=` or the active one).
+  const wantedStore = params.get('store')
+  const conformanceStore = stores ? (stores.find((x) => x.id === wantedStore) ?? stores.find((x) => x.is_active) ?? stores[0])?.id : undefined
+  const conformance = useConformance(slug, conformanceStore)
   /** After a store changes: its list, and the dataset (the active store's summary shows in the header). */
   const refreshAll = useCallback(async () => {
     await Promise.allSettled([loadStores(), reload()])
@@ -275,7 +280,7 @@ export default function AdminDataset() {
   )
 
   const items = [
-    { key: 'overview', label: 'Overview', children: <OverviewTab dataset={dataset} datasource={datasource} store={selected} onStoreChanged={storeChanged} readiness={readiness(shown, selected, fields)} onOpen={openTab} /> },
+    { key: 'overview', label: 'Overview', children: <OverviewTab dataset={dataset} datasource={datasource} store={selected} onStoreChanged={storeChanged} readiness={readiness(shown, selected, fields, conformance)} onOpen={openTab} /> },
     { key: 'fields', label: 'Fields', children: <FieldsTab dataset={dataset} /> },
     { key: 'ontology', label: 'Ontology', children: <OntologyTab dataset={dataset} onOpen={(tab) => openTab(tab)} /> },
     { key: 'config', label: 'Config', children: <ConfigTab dataset={dataset} /> },
