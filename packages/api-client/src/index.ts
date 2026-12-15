@@ -669,6 +669,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/datasets/{slug}/conformance": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Conformance */
+        get: operations["get_conformance_api_admin_datasets__slug__conformance_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/users": {
         parameters: {
             query?: never;
@@ -1037,6 +1054,40 @@ export interface paths {
         };
         /** Get Reference */
         get: operations["get_reference_api_admin_reference_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/term-search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Term Search */
+        get: operations["term_search_api_admin_term_search_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/coverage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Mapping Coverage */
+        get: operations["mapping_coverage_api_admin_coverage_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1598,6 +1649,20 @@ export interface components {
             /** Values */
             values?: string[] | null;
         };
+        /** Conformance */
+        Conformance: {
+            /** Schema Version */
+            schema_version: string;
+            /**
+             * Level
+             * @enum {string}
+             */
+            level: "not_explorable" | "explorable" | "described" | "harmonised";
+            /** Missing */
+            missing: {
+                [key: string]: components["schemas"]["MissingItem"][];
+            };
+        };
         /** ContextResponse */
         ContextResponse: {
             /** Slug */
@@ -1617,6 +1682,32 @@ export interface components {
             /** Available Tools */
             available_tools: string[];
             permission: components["schemas"]["ChatPermissionResponse"];
+        };
+        /** CoverageResponse */
+        CoverageResponse: {
+            /** Datasets */
+            datasets: components["schemas"]["CoverageRow"][];
+        };
+        /** CoverageRow */
+        CoverageRow: {
+            /** Slug */
+            slug: string;
+            /** Name */
+            name: string;
+            /** Collection */
+            collection: string | null;
+            /** Primary Status */
+            primary_status: string;
+            /** Derived From */
+            derived_from: string[];
+            /** Level */
+            level: string;
+            /** Fields */
+            fields: components["schemas"]["FieldCoverage"][];
+            /** Unconfirmed */
+            unconfirmed: number;
+            /** Last Change */
+            last_change: string | null;
         };
         /** DatasetAccess */
         DatasetAccess: {
@@ -1681,6 +1772,10 @@ export interface components {
             anonymous_chat: boolean;
             /** Mcp Enabled */
             mcp_enabled: boolean;
+            /** Primary Status */
+            primary_status: string;
+            /** Derived From */
+            derived_from: string[];
             /** Bindings */
             bindings: components["schemas"]["FieldBindingResponse"][];
             metadata?: components["schemas"]["DatasetMetadataAdminResponse"] | null;
@@ -1878,6 +1973,10 @@ export interface components {
             mcp_enabled?: boolean | null;
             /** Collection Id */
             collection_id?: string | null;
+            /** Primary Status */
+            primary_status?: ("primary" | "derived") | null;
+            /** Derived From */
+            derived_from?: string[] | null;
         };
         /** DatasourceCreate */
         DatasourceCreate: {
@@ -2036,6 +2135,27 @@ export interface components {
             /** Problem */
             problem: ("missing" | "ineligible") | null;
         };
+        /** FieldCoverage */
+        FieldCoverage: {
+            /** Field */
+            field: string;
+            /** Label */
+            label: string;
+            /** Bound */
+            bound: boolean;
+            /** Total */
+            total: number | null;
+            /** Mapped */
+            mapped: number;
+            /** Suggested */
+            suggested: number;
+            /** Unmapped */
+            unmapped: number;
+            /** Flagged */
+            flagged: number;
+            /** Orphaned */
+            orphaned: number;
+        };
         /** FieldCreate */
         FieldCreate: {
             /** Key */
@@ -2051,6 +2171,20 @@ export interface components {
             suggested: string[];
             /** Description */
             description?: string | null;
+        };
+        /**
+         * FieldDrift
+         * @description Value-map drift for one field; None counts = the candidate's values are not recorded.
+         */
+        FieldDrift: {
+            /** Field */
+            field: string;
+            /** Label */
+            label: string;
+            /** Unmapped */
+            unmapped: number | null;
+            /** Orphaned */
+            orphaned: number | null;
         };
         /** FieldFilterInfo */
         FieldFilterInfo: {
@@ -2333,6 +2467,18 @@ export interface components {
             /** Revoked At */
             revoked_at: string | null;
         };
+        /** MissingItem */
+        MissingItem: {
+            /** Text */
+            text: string;
+            /**
+             * Tab
+             * @enum {string}
+             */
+            tab: "fields" | "ontology" | "overview" | "stores";
+            /** Field */
+            field?: string | null;
+        };
         /**
          * ObsColumnInfo
          * @description One obs column as described to API callers.
@@ -2373,6 +2519,11 @@ export interface components {
             explorable_problems: string[];
             /** Warnings */
             warnings: string[];
+            /**
+             * Drift
+             * @default []
+             */
+            drift: components["schemas"]["FieldDrift"][];
         };
         /** ReferenceResponse */
         ReferenceResponse: {
@@ -2560,6 +2711,22 @@ export interface components {
             /** Field */
             field?: string | null;
         };
+        /** TermHit */
+        TermHit: {
+            /** Cells */
+            cells: number | null;
+            /** Values */
+            values: string[];
+            /** Suggested */
+            suggested: boolean;
+        };
+        /** TermLabel */
+        TermLabel: {
+            /** Term Id */
+            term_id: string;
+            /** Label */
+            label: string | null;
+        };
         /** TermResult */
         TermResult: {
             /** Term Id */
@@ -2571,12 +2738,40 @@ export interface components {
             /** Matched */
             matched: string | null;
         };
+        /** TermSearchDataset */
+        TermSearchDataset: {
+            /** Slug */
+            slug: string;
+            /** Name */
+            name: string;
+            /** Collection */
+            collection: string | null;
+            /** Is Public */
+            is_public: boolean;
+            /** Primary Status */
+            primary_status: string;
+            /** Derived From */
+            derived_from: string[];
+            /** Level */
+            level: string;
+            /** Per Term */
+            per_term: {
+                [key: string]: components["schemas"]["TermHit"];
+            };
+        };
         /** TermSearchResponse */
         TermSearchResponse: {
             /** Field */
-            field: string;
+            field: string | null;
             /** Results */
             results: components["schemas"]["TermResult"][];
+        };
+        /** TermSearchResult */
+        TermSearchResult: {
+            /** Terms */
+            terms: components["schemas"]["TermLabel"][];
+            /** Datasets */
+            datasets: components["schemas"]["TermSearchDataset"][];
         };
         /** ThreadDetailResponse */
         ThreadDetailResponse: {
@@ -4099,6 +4294,39 @@ export interface operations {
             };
         };
     };
+    get_conformance_api_admin_datasets__slug__conformance_get: {
+        parameters: {
+            query?: {
+                store?: string | null;
+            };
+            header?: never;
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Conformance"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     list_users_api_admin_users_get: {
         parameters: {
             query?: {
@@ -4838,8 +5066,8 @@ export interface operations {
     search_field_terms_api_admin_terms_get: {
         parameters: {
             query: {
-                field: string;
                 q: string;
+                field?: string | null;
                 limit?: number;
             };
             header?: never;
@@ -4884,6 +5112,58 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ReferenceResponse"];
+                };
+            };
+        };
+    };
+    term_search_api_admin_term_search_get: {
+        parameters: {
+            query?: {
+                term?: string[];
+                include_suggested?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TermSearchResult"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    mapping_coverage_api_admin_coverage_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CoverageResponse"];
                 };
             };
         };
