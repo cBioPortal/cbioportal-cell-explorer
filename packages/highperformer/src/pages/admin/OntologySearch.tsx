@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Alert, Card, Select, Space, Spin, Switch, Table, Tag, Tooltip, Typography } from 'antd'
+import { Alert, Card, Select, Space, Switch, Table, Tag, Tooltip, Typography } from 'antd'
 import type { ColumnsType } from 'antd/es/table'
 import { Link, useSearchParams } from 'react-router-dom'
 import { searchAnyTerms, termSearch } from './ontologyApi'
@@ -142,7 +142,7 @@ export default function OntologySearch() {
   const options = hits
     .filter((h) => !ids.includes(h.term_id))
     .map((h) => ({ value: h.term_id, label: `${h.term_id} — ${h.label}`, hit: h }))
-  const notFound = searchError ?? (searching ? <Spin size="small" /> : text.trim().length < MIN_QUERY ? 'Type 2 or more letters' : 'No matching terms')
+  const notFound = searchError ?? (text.trim().length < MIN_QUERY ? 'Type 2 or more letters' : 'No matching terms')
 
   const termCols = result?.terms ?? ids.map((id) => ({ term_id: id, label: labels[id] ?? id }))
   const rows = (result?.datasets ?? []).filter((d) => !(hideDerived && d.primary_status === 'derived'))
@@ -166,7 +166,7 @@ export default function OntologySearch() {
     },
     { title: 'Level', key: 'level', render: (_, d) => levelTag(d.level) },
     ...termCols.map((t) => ({
-      title: t.label,
+      title: t.label || labels[t.term_id] || t.term_id,
       key: t.term_id,
       align: 'right' as const,
       render: (_: unknown, d: TermSearchDataset) => {
@@ -193,6 +193,7 @@ export default function OntologySearch() {
           placeholder="Add a term (cell type, tissue, disease, assay, organism…)"
           value={ids}
           open={atCap ? false : undefined}
+          loading={searching}
           searchValue={text}
           onSearch={search}
           filterOption={false}
@@ -238,7 +239,9 @@ export default function OntologySearch() {
             dataSource={rows}
             pagination={{ pageSize: PAGE_SIZE, hideOnSinglePage: true, showSizeChanger: false }}
             locale={{
-              emptyText: loading || error ? ' ' : (
+              emptyText: !result || loading || error ? ' ' : result.datasets.length > 0 ? (
+                  'All matching datasets are derived. Turn off Hide derived to see them.'
+                ) : (
                 <div>
                   No dataset has a confirmed mapping to these terms.
                   <br />

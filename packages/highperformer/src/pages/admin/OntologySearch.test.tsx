@@ -107,8 +107,10 @@ describe('OntologySearch', () => {
   it('terms come from the URL', async () => {
     renderSearch(`/admin/ontology?term=${MAC}&term=${NB}`)
     await waitFor(() => expect(termSearch).toHaveBeenCalledWith([MAC, NB], false))
-    expect(await screen.findByText('macrophage', { selector: '.ant-tag *, .ant-tag' })).toBeTruthy()
-    expect(screen.getAllByText('neuroblastoma').length).toBeGreaterThan(0)
+    await screen.findByText('All Cells')
+    expect(document.querySelector('.ant-tag-close-icon')?.closest('.ant-tag')?.textContent).toContain('macrophage')
+    expect(screen.getByRole('columnheader', { name: 'macrophage' })).toBeTruthy()
+    expect(screen.getByRole('columnheader', { name: 'neuroblastoma' })).toBeTruthy()
   })
 
   it('empty state links to coverage', async () => {
@@ -117,5 +119,20 @@ describe('OntologySearch', () => {
     expect(await screen.findByText('No dataset has a confirmed mapping to these terms.')).toBeTruthy()
     const link = screen.getByText(/See which datasets still need mapping/).closest('a')
     expect(link?.getAttribute('href')).toBe('/admin/ontology?tab=coverage')
+  })
+
+  it('does not show the empty message before a result arrives', async () => {
+    termSearch.mockReturnValue(new Promise(() => {}))
+    renderSearch(`/admin/ontology?term=${MAC}`)
+    expect(screen.queryByText('No dataset has a confirmed mapping to these terms.')).toBeNull()
+  })
+
+  it('says so when Hide derived hides every row', async () => {
+    termSearch.mockResolvedValue({ ...response, datasets: [response.datasets[1]] })
+    renderSearch(`/admin/ontology?term=${MAC}&term=${NB}`)
+    await screen.findByText('Macrophages')
+    fireEvent.click(screen.getByRole('switch', { name: 'Hide derived' }))
+    expect(await screen.findByText('All matching datasets are derived. Turn off Hide derived to see them.')).toBeTruthy()
+    expect(screen.queryByText('No dataset has a confirmed mapping to these terms.')).toBeNull()
   })
 })

@@ -18,7 +18,11 @@ export default function AdminOntology() {
       </Typography.Paragraph>
       <Tabs
         activeKey={active}
-        onChange={(key) => setParams({ tab: key }, { replace: true })}
+        onChange={(key) => {
+          const next = new URLSearchParams(params)
+          next.set('tab', key)
+          setParams(next, { replace: true })
+        }}
         items={[
           { key: 'search', label: 'Search', children: <OntologySearch /> },
           { key: 'coverage', label: 'Coverage', children: <div>Coverage</div> },
