@@ -53,6 +53,8 @@ function dataset(overrides: Partial<DatasetT>): DatasetT {
     chat_enabled: true,
     anonymous_chat: false,
     mcp_enabled: false,
+    primary_status: 'primary',
+    derived_from: [],
     bindings: [],
     metadata: null,
     ...overrides,
