@@ -1,5 +1,6 @@
 import { Tabs, Typography } from 'antd'
 import { useSearchParams } from 'react-router-dom'
+import OntologyCoverage from './OntologyCoverage'
 import OntologySearch from './OntologySearch'
 
 const TAB_KEYS = ['search', 'coverage']
@@ -25,7 +26,7 @@ export default function AdminOntology() {
         }}
         items={[
           { key: 'search', label: 'Search', children: <OntologySearch /> },
-          { key: 'coverage', label: 'Coverage', children: <div>Coverage</div> },
+          { key: 'coverage', label: 'Coverage', children: <OntologyCoverage /> },
         ]}
       />
     </div>

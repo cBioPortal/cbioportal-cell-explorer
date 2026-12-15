@@ -6,6 +6,7 @@ import AdminOntology from './AdminOntology'
 vi.mock('./ontologyApi', () => ({
   termSearch: vi.fn(() => Promise.resolve({ terms: [], datasets: [] })),
   searchAnyTerms: vi.fn(),
+  getCoverage: vi.fn(() => Promise.resolve([])),
 }))
 
 beforeAll(() => {

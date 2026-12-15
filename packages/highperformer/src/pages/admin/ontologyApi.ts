@@ -22,3 +22,12 @@ export async function termSearch(terms: string[], includeSuggested: boolean): Pr
   if (!response?.ok || !data) fail(error, response, 'Search')
   return data
 }
+
+export type CoverageRow = components['schemas']['CoverageRow']
+
+/** Every dataset's mapping coverage, the one with the most left to confirm first. */
+export async function getCoverage(): Promise<CoverageRow[]> {
+  const { data, error, response } = await api.GET('/api/admin/coverage')
+  if (!response?.ok || !data) fail(error, response, 'Coverage')
+  return data.datasets
+}

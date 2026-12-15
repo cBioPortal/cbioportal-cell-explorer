@@ -3,6 +3,7 @@ import { Alert, Card, Select, Space, Switch, Table, Tag, Tooltip, Typography } f
 import type { ColumnsType } from 'antd/es/table'
 import { Link, useSearchParams } from 'react-router-dom'
 import { searchAnyTerms, termSearch } from './ontologyApi'
+import { levelTag } from './ontologyLevel'
 import type { AnyTermHit, TermSearchDataset, TermSearchResult } from './ontologyApi'
 
 const { Text } = Typography
@@ -12,18 +13,6 @@ const MIN_QUERY = 2
 const MAX_TERMS = 5
 const SHOWN_VALUES = 3
 const PAGE_SIZE = 50
-
-const LEVELS: Record<string, { label: string; color: string }> = {
-  harmonised: { label: 'Harmonised', color: 'green' },
-  described: { label: 'Described', color: 'gold' },
-  explorable: { label: 'Explorable', color: 'gold' },
-  not_explorable: { label: 'Not explorable', color: 'red' },
-}
-
-function levelTag(level: string) {
-  const known = LEVELS[level] ?? LEVELS[level.toLowerCase().replace(/[\s-]+/g, '_')]
-  return <Tag color={known?.color}>{known?.label ?? level}</Tag>
-}
 
 function headerLine(n: number, terms: number): string {
   const what = terms === 1 ? 'this term' : terms === 2 ? 'both terms' : `all ${terms} terms`
