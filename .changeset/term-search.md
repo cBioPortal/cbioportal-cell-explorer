@@ -1,5 +1,6 @@
 ---
 "@cbioportal-cell-explorer/highperformer": minor
+"@cbioportal-cell-explorer/api-client": minor
 ---
 
-Admin: the dataset Config tab can mark a dataset as derived from other datasets, with a picker for the parents.
+Admin: datasets can be marked primary or derived on Config, the Overview shows each dataset's level, store changes show drift before activation, and a new Ontology page searches datasets by term and shows mapping coverage.

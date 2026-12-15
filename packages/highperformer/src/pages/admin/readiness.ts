@@ -1,5 +1,6 @@
 import type { Conformance } from './conformanceApi'
 import { harvestState, strataState } from './adminFormat'
+import { levelLabel } from './ontologyLevel'
 import { enabledFilters, filterState, isHarvested } from './filterMapping'
 import { plural, rolesText } from './statusIcons'
 import type { AdminStore } from './storesApi'
@@ -86,10 +87,10 @@ export function readiness(dataset: AdminDataset, store: AdminStore, fields: Admi
 }
 
 const LEVELS = {
-  not_explorable: { status: 'todo', text: 'Level: Not explorable', next: 'explorable' },
-  explorable: { status: 'warn', text: 'Level: Explorable', next: 'described' },
-  described: { status: 'warn', text: 'Level: Described', next: 'harmonised' },
-  harmonised: { status: 'ok', text: 'Level: Harmonised', next: null },
+  not_explorable: { status: 'todo', text: `Level: ${levelLabel('not_explorable')}`, next: 'explorable' },
+  explorable: { status: 'warn', text: `Level: ${levelLabel('explorable')}`, next: 'described' },
+  described: { status: 'warn', text: `Level: ${levelLabel('described')}`, next: 'harmonised' },
+  harmonised: { status: 'ok', text: `Level: ${levelLabel('harmonised')}`, next: null },
 } as const
 
 /** The level, linked to the tab of the first thing missing for the next level up. */
