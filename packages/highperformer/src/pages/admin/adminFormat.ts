@@ -58,12 +58,16 @@ export function relativeTime(iso: string, now = Date.now()): string {
   return ''
 }
 
-// Local date and time for display, e.g. "Dec 9, 2026, 4:36 PM (23m ago)".
-export function formatServerTime(iso: string | null | undefined, now = Date.now()): string | null {
+// Local date and time for display, e.g. "Dec 9, 2026, 4:36 PM (23m ago)"; timeStyle 'medium' adds seconds.
+export function formatServerTime(
+  iso: string | null | undefined,
+  now = Date.now(),
+  timeStyle: 'short' | 'medium' = 'short',
+): string | null {
   if (!iso) return null
   const t = parseServerTime(iso)
   if (Number.isNaN(t)) return iso
-  const local = new Date(t).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })
+  const local = new Date(t).toLocaleString(undefined, { dateStyle: 'medium', timeStyle })
   return `${local} (${relativeTime(iso, now)})`
 }
 

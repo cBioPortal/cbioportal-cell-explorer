@@ -19,10 +19,10 @@ const VERBS: Record<string, string> = {
 const errorText = (e: unknown) => (e instanceof Error ? e.message : String(e))
 
 /** What an undo or restore left alone, grouped by reason. */
-function skippedText(result: BatchResult): string {
+function skippedText(result: BatchResult, verb: 'undone' | 'restored'): string {
   const byReason = new Map<string, number>()
   for (const s of result.skipped) byReason.set(s.reason, (byReason.get(s.reason) ?? 0) + 1)
-  return [...byReason].map(([reason, n]) => `${plural(n, 'value')} ${reason} — not undone`).join('; ')
+  return [...byReason].map(([reason, n]) => `${plural(n, 'value')} ${reason} — not ${verb}`).join('; ')
 }
 
 interface Props {
@@ -84,11 +84,11 @@ export default function MapHistoryCard({ slug, fields: choices, refresh, onChang
   }
 
   /** Run an undo or restore, report what it left alone, then refresh the map and the list. */
-  const change = async (action: () => Promise<BatchResult>): Promise<boolean> => {
+  const change = async (action: () => Promise<BatchResult>, verb: 'undone' | 'restored'): Promise<boolean> => {
     setBusy(true)
     try {
       const result = await action()
-      if (result.skipped.length) message.warning(skippedText(result))
+      if (result.skipped.length) message.warning(skippedText(result, verb))
       else message.success(`Changed ${plural(result.applied, 'value')}`)
       await Promise.all([onChanged(), load()])
       return true
@@ -123,7 +123,7 @@ export default function MapHistoryCard({ slug, fields: choices, refresh, onChang
                 <Text>{`${VERBS[b.action] ?? 'changed'} ${plural(b.count, 'value')} in ${b.field_keys.map(labelOf).join(', ')}`}</Text>
               </div>
               <Text type="secondary" style={{ fontSize: 12 }}>
-                {`${b.actor === 'system' ? 'automatic' : b.actor} · ${formatServerTime(b.at)}`}
+                {`${b.actor === 'system' ? 'automatic' : b.actor} · ${formatServerTime(b.at, undefined, 'medium')}`}
               </Text>
             </div>
             <Space size={4}>
@@ -132,7 +132,7 @@ export default function MapHistoryCard({ slug, fields: choices, refresh, onChang
                 title="Undo this batch?"
                 description="Values changed since are left alone."
                 okText="Undo batch"
-                onConfirm={() => change(() => undoBatch(slug, b.batch_id))}
+                onConfirm={() => change(() => undoBatch(slug, b.batch_id), 'undone')}
               >
                 <Button size="small" disabled={busy}>Undo</Button>
               </Popconfirm>
@@ -184,7 +184,7 @@ export default function MapHistoryCard({ slug, fields: choices, refresh, onChang
               description="The server works out how many values change."
               okText="Restore map"
               onConfirm={async () => {
-                if (await change(() => restoreMap(slug, at!.toDate().toISOString(), fieldKey === ALL ? null : fieldKey))) closeRestore()
+                if (await change(() => restoreMap(slug, at!.toDate().toISOString(), fieldKey === ALL ? null : fieldKey), 'restored')) closeRestore()
               }}
             >
               <Button type="primary" disabled={!at || busy}>Restore</Button>

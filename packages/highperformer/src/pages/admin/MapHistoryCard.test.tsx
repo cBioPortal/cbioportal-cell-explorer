@@ -79,6 +79,30 @@ describe('MapHistoryCard', () => {
     await waitFor(() => expect(api.listMapHistory).toHaveBeenCalledTimes(2))
   })
 
+  it('shows batch times to the second, as restore compares them', async () => {
+    api.listMapHistory.mockResolvedValue([batch('b1', { at: '2026-12-10T09:00:07' })])
+    renderCard()
+    const item = await screen.findByTestId('batch-b1')
+    const seconds = new Date(Date.UTC(2026, 11, 10, 9, 0, 7)).toLocaleTimeString(undefined, { timeStyle: 'medium' })
+    expect(within(item).getByText(new RegExp(seconds))).toBeTruthy()
+  })
+
+  it('says what a restore left alone as not restored', async () => {
+    api.listMapHistory.mockResolvedValue([batch('b1')])
+    api.restoreMap.mockResolvedValue({ batch_id: 'r1', applied: 2, skipped: [{ field: 'disease', value: 'x', reason: 'no longer allowed' }] })
+    renderCard()
+    await screen.findByTestId('batch-b1')
+    fireEvent.click(screen.getByRole('button', { name: 'Restore map as of…' }))
+    const modal = (await screen.findByText('Restore map', { selector: '.ant-modal-title' })).closest('.ant-modal') as HTMLElement
+    const picker = within(modal).getByPlaceholderText('Select date')
+    fireEvent.mouseDown(picker)
+    fireEvent.change(picker, { target: { value: '2026-12-10 09:30:00' } })
+    fireEvent.keyDown(picker, { key: 'Enter', code: 'Enter', keyCode: 13 })
+    fireEvent.click(within(modal).getByRole('button', { name: 'Restore' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Restore map' }))
+    expect(await screen.findByText('1 value no longer allowed — not restored')).toBeTruthy()
+  })
+
   it('loads more from the last batch time, and hides the button on a short page', async () => {
     const page = Array.from({ length: 50 }, (_, i) => batch(`b${i}`, { at: `2026-12-10T09:${String(59 - i).padStart(2, '0')}:00` }))
     api.listMapHistory.mockResolvedValueOnce(page).mockResolvedValueOnce([batch('older', { at: '2026-12-09T00:00:00' })])
