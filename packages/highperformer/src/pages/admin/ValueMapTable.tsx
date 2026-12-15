@@ -34,6 +34,19 @@ function Status({ entry }: { entry: MapEntry | null }) {
   )
 }
 
+const SPACE = '␣'
+
+/** A raw value, with leading and trailing whitespace made visible so " T" and "T" differ. */
+function ValueText({ value }: { value: string }) {
+  if (value === '') return <Text type="secondary">(empty)</Text>
+  const core = value.trim()
+  if (core === value) return <>{value}</>
+  const lead = value.length - value.trimStart().length
+  const trail = value.length - value.trimEnd().length
+  const shown = core === '' ? SPACE.repeat(value.length) : `${SPACE.repeat(lead)}${core}${SPACE.repeat(trail)}`
+  return <Text code title="has leading or trailing spaces">{shown}</Text>
+}
+
 /** Every change to one value, newest first. */
 function ValueHistory({ slug, field, value }: { slug: string; field: string; value: string }) {
   const [rows, setRows] = useState<MapHistoryRow[] | null>(null)
@@ -114,7 +127,7 @@ export default function ValueMapTable({ slug, map, onChanged }: Props) {
       v.entry && <Button size="small" disabled={busy} onClick={() => void save(v.value, null)}>Clear</Button>,
   }
   const columns: ColumnsType<ValueRow> = [
-    { title: 'Value in dataset', dataIndex: 'value', key: 'value', width: 220 },
+    { title: 'Value in dataset', key: 'value', width: 220, render: (_, v) => <ValueText value={v.value} /> },
     {
       title: 'Cells',
       key: 'cells',
@@ -211,7 +224,7 @@ export default function ValueMapTable({ slug, map, onChanged }: Props) {
             dataSource={map.orphaned}
             pagination={PAGINATION}
             columns={[
-              { title: 'Value', dataIndex: 'value', key: 'value', width: 220 },
+              { title: 'Value', key: 'value', width: 220, render: (_, v) => <ValueText value={v.value} /> },
               {
                 title: 'Maps to',
                 key: 'target',

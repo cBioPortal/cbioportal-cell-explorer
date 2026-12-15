@@ -214,6 +214,30 @@ describe('ValueMapTable', () => {
     expect(await screen.findByText(/admin@x · set/)).toBeTruthy()
   })
 
+  it('shows leading and trailing spaces in values', () => {
+    renderTable(fieldMap('cell_type', [row('T', 1), row('T ', 1), row(' T', 1), row('', 1)]))
+    expect(within(valueRow('T')).getByText('T', { selector: 'td' })).toBeTruthy()
+    expect(within(valueRow('T ')).getByText('T␣', { selector: 'code' })).toBeTruthy()
+    expect(within(valueRow(' T')).getByText('␣T', { selector: 'code' })).toBeTruthy()
+    expect(within(valueRow('')).getByText('(empty)')).toBeTruthy()
+  })
+
+  it('shows spaces in orphaned values too', () => {
+    renderTable(fieldMap('disease', [row('healthy', 5)], {
+      orphaned: [row('colon cancer ', null, entry('MONDO:0005575', 'colorectal cancer', { status: 'confirmed' }))],
+    }))
+    expect(within(screen.getByTestId('orphaned-disease')).getByText('colon cancer␣', { selector: 'code' })).toBeTruthy()
+  })
+
+  it('counts and confirms only suggestions for current values, not orphaned ones', async () => {
+    const onChanged = renderTable(fieldMap('disease', [row('healthy', 5, entry('PATO:0000461', 'normal'))], {
+      orphaned: [row('colon cancer', null, entry('MONDO:0005575', 'colorectal cancer'))],
+    }))
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm 1 suggestion' }))
+    await waitFor(() => expect(onChanged).toHaveBeenCalled())
+    expect(api.confirmSuggestions).toHaveBeenCalledWith('crc', 'disease', null)
+  })
+
   it('shows 50 values a page', () => {
     const many = Array.from({ length: 60 }, (_, i) => row(`v${i}`, 1))
     renderTable(fieldMap('cell_type', many))
