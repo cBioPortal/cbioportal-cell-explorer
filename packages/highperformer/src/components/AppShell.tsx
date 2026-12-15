@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react'
 import { Link, useLocation } from 'react-router-dom'
-import { Button, Drawer, Layout, Menu, Typography } from 'antd'
+import { Button, Drawer, Layout, Menu, Typography, type MenuProps } from 'antd'
 import { ArrowLeftOutlined, MenuFoldOutlined, MenuOutlined, MenuUnfoldOutlined } from '@ant-design/icons'
 import BrandingHeader from './BrandingHeader'
 import UserAvatar from './UserAvatar'
@@ -21,6 +21,8 @@ export interface AppShellItem {
   icon?: ReactNode
   /** Route this item links to; it stays selected on deeper routes under it. */
   to: string
+  /** Items sharing a group sit under one heading, in first-appearance order. */
+  group?: string
 }
 
 const SIDER_WIDTH = 280
@@ -55,6 +57,41 @@ function writeCollapsed(collapsed: boolean) {
   }
 }
 
+type MenuItems = NonNullable<MenuProps['items']>
+
+/**
+ * Menu entries with group headings. The collapsed rail has no room for
+ * headings, so groups are split by dividers there instead.
+ */
+function groupedMenuItems(items: AppShellItem[], collapsed: boolean, onNavigate?: () => void): MenuItems {
+  const entry = (item: AppShellItem) => ({
+    key: item.key,
+    icon: item.icon,
+    label: <Link to={item.to} onClick={onNavigate}>{item.label}</Link>,
+  })
+  const out: MenuItems = []
+  const groups = new Map<string, ReturnType<typeof entry>[]>()
+  for (const item of items) {
+    if (!item.group) {
+      out.push(entry(item))
+      continue
+    }
+    let children = groups.get(item.group)
+    if (!children) {
+      children = []
+      groups.set(item.group, children)
+      if (collapsed) {
+        if (out.length) out.push({ type: 'divider', key: `divider-${item.group}` })
+      } else {
+        out.push({ type: 'group', key: `group-${item.group}`, label: item.group, children })
+      }
+    }
+    if (collapsed) out.push(entry(item))
+    else children.push(entry(item))
+  }
+  return out
+}
+
 interface ContentsProps {
   label?: string
   items: AppShellItem[]
@@ -66,11 +103,7 @@ interface ContentsProps {
 function SidebarContents({ label, items, collapsed, onNavigate, toggle }: ContentsProps) {
   const { pathname } = useLocation()
   const selected = selectedKey(pathname, items)
-  const menuItems = items.map((item) => ({
-    key: item.key,
-    icon: item.icon,
-    label: <Link to={item.to} onClick={onNavigate}>{item.label}</Link>,
-  }))
+  const menuItems = groupedMenuItems(items, collapsed, onNavigate)
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', height: '100%' }}>

@@ -2,7 +2,6 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { Alert, Button, Card, Space, Tag, Typography } from 'antd'
 import { openDatasetStores, type DatasetStores } from '../openDatasetStores'
 import type { AdminStore } from '../storesApi'
-import RefreshMetadataButton from '../RefreshMetadataButton'
 import StrataExplorer, { type GeneSums } from './StrataExplorer'
 import StrataGuide from './StrataGuide'
 import { geneNames, loadRawSample } from '../rawSample'
@@ -138,11 +137,7 @@ export default function StrataTab({ dataset: activeDataset, datasource, store }:
   if (strata == null) {
     return (
       <>
-        <p>
-          Unknown: not harvested yet, or the strata read failed.{' '}
-          {store.is_active ? 'Run a metadata refresh' : 'Refresh this store from the Stores tab'}, then check the server logs.
-        </p>
-        {store.is_active && <RefreshMetadataButton dataset={dataset} size="middle" />}
+        <p>Unknown: not harvested yet, or the strata read failed. Use Refresh metadata at the top, then check the server logs.</p>
       </>
     )
   }

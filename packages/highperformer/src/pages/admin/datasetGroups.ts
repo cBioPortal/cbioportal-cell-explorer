@@ -1,10 +1,39 @@
 import { collectionName, harvestState, strataState } from './adminFormat'
 import { needsAttention } from './filterMapping'
 import type { AdminCollection, AdminDataset, AdminField } from './types'
+import type { InspectSection } from './tabs/InspectTab'
 
 export type Problem = 'harvest-error' | 'missing-filters' | 'not-harvested' | 'strata-unknown' | 'no-strata' | 'private'
 
 export const PROBLEMS: Problem[] = ['harvest-error', 'missing-filters', 'not-harvested', 'strata-unknown', 'no-strata', 'private']
+
+/** What each problem means and where it is fixed, shown on the problem buttons. */
+export const PROBLEM_HELP: Record<Problem, string> = {
+  'harvest-error': 'The last metadata read from the store failed. Open a dataset to see the error and its logs, then refresh.',
+  'missing-filters': "◇ marks datasets where a homepage filter has no source or a broken one. Set it on the dataset's Fields tab.",
+  'not-harvested': 'Metadata has never been read from the store. Open a dataset and refresh it.',
+  'strata-unknown': "The strata read failed or hasn't run. Refresh the dataset, then check Inspect → Strata.",
+  'no-strata': 'No strata tables, so grouped questions scan the raw data. See Inspect → Strata.',
+  private: "Only admins and the listed roles can open these. Change access on the dataset's Config tab.",
+}
+
+/** The dataset tab that fixes each problem; dataset links open there while the problem filter is on. */
+export const PROBLEM_FIX: Record<Problem, { tab: string; section?: InspectSection }> = {
+  'harvest-error': { tab: 'overview' },
+  'missing-filters': { tab: 'fields' },
+  'not-harvested': { tab: 'overview' },
+  'strata-unknown': { tab: 'inspect', section: 'strata' },
+  'no-strata': { tab: 'inspect', section: 'strata' },
+  private: { tab: 'config' },
+}
+
+/** Link to a dataset, opening the tab that fixes `problem` when one is given. */
+export function datasetHref(slug: string, problem: Problem | null): string {
+  const base = `/admin/datasets/${slug}`
+  if (!problem) return base
+  const fix = PROBLEM_FIX[problem]
+  return `${base}?tab=${fix.tab}${fix.section ? `&section=${fix.section}` : ''}`
+}
 
 export interface DatasetGroup {
   /** Collection id, or null for datasets in no collection. */

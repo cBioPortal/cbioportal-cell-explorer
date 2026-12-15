@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { Alert, Button, Checkbox, Drawer, Input, Popover, Select, Space, Switch, Table, Tag, Tooltip, Typography } from 'antd'
 import type { ColumnsType } from 'antd/es/table'
 import { parseServerTime } from './adminFormat'
@@ -84,8 +84,10 @@ function timeLabel(t: string): string {
 }
 
 export default function AdminLogs() {
-  const [filters, setFilters] = useState<LogFilters>({})
-  const [dsDraft, setDsDraft] = useState('')
+  // `?dataset=<slug>` (from a dataset page) opens the logs filtered to it.
+  const [params] = useSearchParams()
+  const [filters, setFilters] = useState<LogFilters>(() => (params.get('dataset') ? { ds: params.get('dataset')! } : {}))
+  const [dsDraft, setDsDraft] = useState(() => params.get('dataset') ?? '')
   const [qDraft, setQDraft] = useState('')
   const [live, setLive] = useState(true)
   const [rows, setRows] = useState<LogRecord[]>([])

@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import {
+  PROBLEMS,
+  PROBLEM_FIX,
+  PROBLEM_HELP,
   displayName,
   groupDatasets,
   hasProblem,
@@ -153,5 +156,15 @@ describe('groupDatasets', () => {
     expect(groups).toHaveLength(1)
     expect(groups[0].name).toBeNull()
     expect(groups[0].datasets.map((d) => d.slug)).toEqual(['loose'])
+  })
+})
+
+describe('problem help', () => {
+  it('every problem has help text and a fix tab', () => {
+    expect(Object.keys(PROBLEM_HELP).sort()).toEqual([...PROBLEMS].sort())
+    expect(Object.keys(PROBLEM_FIX).sort()).toEqual([...PROBLEMS].sort())
+    expect(PROBLEM_FIX['missing-filters']).toEqual({ tab: 'fields' })
+    expect(PROBLEM_FIX['no-strata']).toEqual({ tab: 'inspect', section: 'strata' })
+    expect(PROBLEM_FIX.private).toEqual({ tab: 'config' })
   })
 })
