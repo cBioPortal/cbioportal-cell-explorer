@@ -6,6 +6,7 @@ import {
   readArraySliced,
   decodeDataframe,
   decodeColumn,
+  decodeCategoricalCodes,
   decodeSparseMatrix,
   decodeNode,
   decodeIndex,
@@ -15,6 +16,7 @@ import type {
   SparseMatrix,
   Dataframe,
   DecodeNodeResult,
+  CategoricalCodes,
 } from "./decoders";
 import { ProfileCollector, startMeasure } from "./ProfileCollector";
 import type { ChunkInfo, MeasureExtra } from "./ProfileCollector";
@@ -413,6 +415,21 @@ export class AnnDataStore {
       },
       { getChunkInfo: () => this.#chunkInfoForColumn("obs", name) },
     );
+  }
+
+  /**
+   * A categorical obs column's codes and categories, not decoded per cell (one
+   * small integer per cell). Not cached: callers count and drop it.
+   */
+  async obsCodes(name: string, signal?: AbortSignal): Promise<CategoricalCodes> {
+    const obs = await this.#zarrStore.openGroup("obs");
+    try {
+      const node = (await this.#zarrStore.openFn(obs.resolve(name), { kind: "group" })) as Parameters<typeof decodeCategoricalCodes>[0];
+      return await decodeCategoricalCodes(node, this.#zarrStore.openFn, signal);
+    } catch (e) {
+      if (signal?.aborted) throw e;
+      throw new Error(`obs column '${name}' is not categorical`);
+    }
   }
 
   obsColumns(): Promise<string[]> {

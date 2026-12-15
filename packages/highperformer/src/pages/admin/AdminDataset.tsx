@@ -1,15 +1,16 @@
 import { useCallback, useEffect, useState, type ReactNode } from 'react'
-import { Alert, Button, Modal, Space, Tabs, Tooltip, Typography, message } from 'antd'
+import { Alert, Button, Space, Tabs, Typography } from 'antd'
 import { ExportOutlined } from '@ant-design/icons'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { formatCount } from '../../utils/formatCount'
 import BackLink from './BackLink'
 import { collectionName, harvestState, relativeTime, strataState } from './adminFormat'
 import { displayName } from './datasetGroups'
-import StoreSelector from './StoreSelector'
+import StoreSelector, { storeShortName } from './StoreSelector'
 import StoreRefreshButton from './StoreRefreshButton'
 import CollectionEditor from './CollectionEditor'
-import { activateStore, listStores, preflightStore, type AdminStore, type Preflight } from './storesApi'
+import { listStores, type AdminStore } from './storesApi'
+import InactiveStoreActions from './InactiveStoreActions'
 import { Features, Harvest, PrivateIcon, Strata, plural, rolesText } from './statusIcons'
 import { DescriptionEditor, NameEditor } from './tabs/ConfigControls'
 import OverviewTab from './tabs/OverviewTab'
@@ -70,61 +71,6 @@ function activeFromDataset(d: Dataset): AdminStore {
     explorable_problems: [],
     descriptors: null,
   }
-}
-
-/** Preview and Activate, shown while an inactive store is selected. */
-function InactiveStoreActions({ slug, store, onActivated }: { slug: string; store: AdminStore; onActivated: () => void }) {
-  const [busy, setBusy] = useState(false)
-  const [warnings, setWarnings] = useState<string[] | null>(null)
-  const problems = store.explorable_problems
-
-  const start = async () => {
-    setBusy(true)
-    const r = await preflightStore(slug, store.id)
-    setBusy(false)
-    if ('error' in r) message.error(r.error)
-    else setWarnings(r.data.warnings)
-  }
-  const confirm = async () => {
-    setBusy(true)
-    const r = await activateStore(slug, store.id)
-    setBusy(false)
-    setWarnings(null)
-    if ('error' in r) message.error(r.problems?.length ? `${r.error}: ${r.problems.join('; ')}` : r.error)
-    else onActivated()
-  }
-
-  return (
-    <Space size={8}>
-      <Link to={`/view?dataset=${encodeURIComponent(slug)}&store=${encodeURIComponent(store.id)}`} target="_blank">
-        <span>Preview</span> <ExportOutlined />
-      </Link>
-      <Tooltip title={problems.length ? problems.join('; ') : undefined}>
-        <span>
-          <Button size="small" type="primary" disabled={problems.length > 0} loading={busy} onClick={start}>
-            Activate
-          </Button>
-        </span>
-      </Tooltip>
-      <Modal
-        open={warnings != null}
-        title="Activate this store?"
-        okText="Activate"
-        confirmLoading={busy}
-        onOk={confirm}
-        onCancel={() => setWarnings(null)}
-      >
-        <p>Visitors will see this store.</p>
-        {warnings && warnings.length > 0 && (
-          <ul>
-            {warnings.map((w) => (
-              <li key={w}>{w}</li>
-            ))}
-          </ul>
-        )}
-      </Modal>
-    </Space>
-  )
 }
 
 function Header({
@@ -274,7 +220,8 @@ export default function AdminDataset() {
   // `?store=<id>`; absent or unknown means the active store.
   const wanted = params.get('store')
   const known = stores?.length ? stores : [activeFromDataset(dataset)]
-  const selected = known.find((x) => x.id === wanted) ?? known.find((x) => x.is_active) ?? known[0]
+  const activeStore = known.find((x) => x.is_active)
+  const selected = known.find((x) => x.id === wanted) ?? activeStore ?? known[0]
   const selectStore = (id: string) =>
     setParams(
       (prev) => {
@@ -285,6 +232,20 @@ export default function AdminDataset() {
       },
       { replace: true },
     )
+  /** The strata planner added a store: list it, then show it on the Stores tab beside the active one. */
+  const storeAdded = async (id: string) => {
+    await loadStores()
+    setParams(
+      (prev) => {
+        const next = new URLSearchParams(prev)
+        next.set('tab', 'stores')
+        next.set('store', id)
+        next.delete('section')
+        return next
+      },
+      { replace: true },
+    )
+  }
   const activated = async () => {
     setParams(
       (prev) => {
@@ -320,7 +281,17 @@ export default function AdminDataset() {
       key: 'stores',
       label: 'Stores',
       children: stores ? (
-        <StoresTab slug={dataset.slug} stores={stores} datasources={datasources} onChanged={refreshAll} onSelect={selectStore} />
+        <StoresTab
+          slug={dataset.slug}
+          stores={stores}
+          datasources={datasources}
+          onChanged={refreshAll}
+          onSelect={selectStore}
+          selected={selected}
+          dataset={dataset}
+          fields={fields}
+          onActivated={activated}
+        />
       ) : storesError ? (
         <Alert type="error" showIcon title="Could not load stores" description={storesError} />
       ) : null,
@@ -330,7 +301,7 @@ export default function AdminDataset() {
       label: 'Strata',
       children: datasource ? (
         // Opens the store afresh when the selection changes.
-        <StrataTab key={`${selected.datasource_id}/${selected.path}`} dataset={dataset} datasource={datasource} store={selected} />
+        <StrataTab key={`${selected.datasource_id}/${selected.path}`} dataset={dataset} datasource={datasource} store={selected} onStoreAdded={storeAdded} />
       ) : (
         <p>Datasource not found</p>
       ),
@@ -352,6 +323,25 @@ export default function AdminDataset() {
         storeBar={storeBar}
         actions={<StoreRefreshButton dataset={dataset} store={selected} onRefreshed={() => void loadStores()} />}
       />
+      {!selected.is_active && (
+        <Alert
+          type="warning"
+          showIcon
+          title={`Previewing ${storeShortName(selected)}: not live`}
+          description={`Visitors see ${activeStore ? storeShortName(activeStore) : 'the active store'}. Every tab shows this store.`}
+          action={
+            <Space size={8}>
+              <Button size="small" onClick={() => openTab('stores')}>
+                Compare
+              </Button>
+              <Button size="small" onClick={() => activeStore && selectStore(activeStore.id)}>
+                Back to active
+              </Button>
+            </Space>
+          }
+          style={{ margin: '12px 0' }}
+        />
+      )}
       {harvest.kind === 'error' && (
         <Alert
           type="error"

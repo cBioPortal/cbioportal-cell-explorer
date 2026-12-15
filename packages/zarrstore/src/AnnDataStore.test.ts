@@ -81,6 +81,21 @@ describe("AnnDataStore", () => {
       expect(col.length).toBe(adata.nObs);
     });
 
+    it("obsCodes returns codes and categories", async () => {
+      const adata = await AnnDataStore.open(TEST_URL);
+      const { codes, categories } = await adata.obsCodes("louvain");
+      const values = await adata.obsColumn("louvain");
+      expect(codes.length).toBe(adata.nObs);
+      expect(categories.length).toBeGreaterThan(1);
+      expect(new Set(values as unknown[])).toEqual(new Set(categories));
+      for (let i = 0; i < 5; i++) expect(categories[codes[i]]).toBe((values as ArrayLike<unknown>)[i]);
+    });
+
+    it("obsCodes refuses a numeric column", async () => {
+      const adata = await AnnDataStore.open(TEST_URL);
+      await expect(adata.obsCodes("n_genes")).rejects.toThrow(/is not categorical/);
+    });
+
     it("reads obs names (index)", async () => {
       const adata = await AnnDataStore.open(TEST_URL);
       const names = await adata.obsNames();

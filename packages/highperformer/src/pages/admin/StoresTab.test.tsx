@@ -1,14 +1,17 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
-import { addStore, deleteStore, refreshStore, type AdminStore } from './storesApi'
+import { addStore, deleteStore, preflightStore, refreshStore, type AdminStore } from './storesApi'
 import StoresTab from './tabs/StoresTab'
-import type { AdminDatasource } from './types'
+import type { AdminDataset, AdminDatasource } from './types'
 
 vi.mock('./storesApi', () => ({
   addStore: vi.fn(),
   deleteStore: vi.fn(),
   refreshStore: vi.fn(),
   listStores: vi.fn(),
+  preflightStore: vi.fn(),
+  activateStore: vi.fn(),
 }))
 
 beforeAll(() => {
@@ -112,4 +115,29 @@ describe('StoresTab', () => {
     await waitFor(() => expect(deleteStore).toHaveBeenCalledWith('alpha', 'b'))
     await waitFor(() => expect(onChanged).toHaveBeenCalled())
   })
+
+  it('an inactive selected store shows the comparison', async () => {
+    vi.mocked(preflightStore).mockResolvedValue({ data: { explorable_problems: [], warnings: ['Default colour column leiden is missing'] } })
+    const m = (obsm: string[]) =>
+      ({ n_obs: 10, n_vars: 5, obsm_keys: obsm, obs_columns: [], fetched_at: '2026-12-01T00:00:00Z', status: 'ok' }) as unknown as AdminStore['metadata']
+    const a = { ...active, metadata: m(['X_umap']) }
+    const b = { ...inactive, explorable_problems: [], metadata: m(['X_umap', 'X_pca']) }
+    const ds = { slug: 'alpha', bindings: [] } as unknown as AdminDataset
+    const { rerender } = render(
+      <MemoryRouter>
+        <StoresTab slug="alpha" stores={[a, b]} datasources={datasources} onChanged={() => {}} selected={b} dataset={ds} fields={[]} onActivated={() => {}} />
+      </MemoryRouter>,
+    )
+    expect(screen.getByText('Compared with the active store')).toBeTruthy()
+    expect(screen.getByText('+ X_pca')).toBeTruthy()
+    expect(await screen.findByText('Default colour column leiden is missing')).toBeTruthy()
+    expect(screen.getByRole('link', { name: /Preview/ })).toBeTruthy()
+    rerender(
+      <MemoryRouter>
+        <StoresTab slug="alpha" stores={[a, b]} datasources={datasources} onChanged={() => {}} selected={a} dataset={ds} fields={[]} onActivated={() => {}} />
+      </MemoryRouter>,
+    )
+    expect(screen.queryByText('Compared with the active store')).toBeNull()
+  })
 })
+
