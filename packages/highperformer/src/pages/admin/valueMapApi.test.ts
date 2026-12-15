@@ -11,6 +11,7 @@ import {
   listMapHistory,
   restoreMap,
   runSuggestions,
+  searchTerms,
   setValues,
   undoBatch,
   valueHistory,
@@ -95,6 +96,15 @@ describe('valueMapApi', () => {
     expect(postMock).toHaveBeenCalledWith(`${base}/restore`, {
       params: { path: { slug: 'alpha' } },
       body: { at: '2026-12-01T00:00:00Z', field: 'cell_type' },
+    })
+  })
+
+  it('searchTerms GETs the hits for a field', async () => {
+    const results = [{ term_id: 'MONDO:0005575', label: 'colorectal cancer', ontology: 'MONDO', matched: null }]
+    getMock.mockResolvedValue(ok({ field: 'disease', results }))
+    await expect(searchTerms('disease', 'colo', 10)).resolves.toBe(results)
+    expect(getMock).toHaveBeenCalledWith('/api/admin/terms', {
+      params: { query: { field: 'disease', q: 'colo', limit: 10 } },
     })
   })
 

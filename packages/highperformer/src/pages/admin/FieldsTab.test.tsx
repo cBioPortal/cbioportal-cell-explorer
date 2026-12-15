@@ -3,7 +3,7 @@ import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import FieldsTab from './tabs/FieldsTab'
 import { AdminDataContext, type AdminData } from './useAdminData'
-import type { AdminDataset, AdminField, FieldBinding, ObsColumn } from './types'
+import type { AdminDataset, AdminField, FieldBinding, FieldMap, MapEntry, ObsColumn, ValueMap, ValueRow } from './types'
 
 const setBinding = vi.hoisted(() => vi.fn())
 vi.mock('./bindingsApi', () => ({
@@ -12,6 +12,19 @@ vi.mock('./bindingsApi', () => ({
     return Promise.resolve({ field: 'organism', state: 'constant', column: null, constant: 'Homo sapiens', values: ['Homo sapiens'], problem: null })
   },
 }))
+
+const vm = vi.hoisted(() => ({
+  getValueMap: vi.fn(),
+  runSuggestions: vi.fn(),
+  setValues: vi.fn(),
+  confirmSuggestions: vi.fn(),
+  valueHistory: vi.fn(),
+  searchTerms: vi.fn(),
+}))
+vi.mock('./valueMapApi', () => vm)
+
+const refreshMetadata = vi.hoisted(() => vi.fn())
+vi.mock('./saveDataset', () => ({ refreshMetadata }))
 
 beforeAll(() => {
   window.matchMedia = ((query: string) => ({
@@ -23,7 +36,14 @@ beforeAll(() => {
 })
 
 afterEach(cleanup)
-beforeEach(() => setBinding.mockReset())
+beforeEach(() => {
+  setBinding.mockReset()
+  for (const f of Object.values(vm)) f.mockReset()
+  vm.getValueMap.mockResolvedValue({ fields: [], recorded: true })
+  vm.runSuggestions.mockResolvedValue({ batch_id: 'b1', applied: 8, skipped: [] })
+  vm.confirmSuggestions.mockResolvedValue({ batch_id: 'b1', applied: 3, skipped: [] })
+  refreshMetadata.mockReset()
+})
 
 const field = (key: string, label: string, filter: AdminField['filter'] = null, canonical = key): AdminField =>
   ({ key, label, kind: 'schema', canonical, suggested: [], ontologies: [], release: null, description: null, filter }) as AdminField
@@ -79,19 +99,20 @@ function ds(obs_columns: ObsColumn[] | null, bindings: B[] = sampleBindings): Ad
   } as unknown as AdminDataset
 }
 
-function renderTab(dataset: AdminDataset, reload = vi.fn(async () => {})) {
+function renderTab(dataset: AdminDataset, reload = vi.fn(async () => {}), replaceDataset = vi.fn()) {
   const value = {
-    status: 'ready', replaceDataset: () => {}, reload, filters: [], saving: new Set<string>(), setSaving: () => {},
+    status: 'ready', replaceDataset, reload, filters: [], saving: new Set<string>(), setSaving: () => {},
     datasets: [dataset], collections: [], datasources: [], fields,
   } as unknown as AdminData
-  render(
+  const ui = (d: AdminDataset) => (
     <MemoryRouter>
       <AdminDataContext.Provider value={value}>
-        <FieldsTab dataset={dataset} />
+        <FieldsTab dataset={d} />
       </AdminDataContext.Provider>
-    </MemoryRouter>,
+    </MemoryRouter>
   )
-  return { reload }
+  const { rerender } = render(ui(dataset))
+  return { reload, replaceDataset, rerender: (d: AdminDataset) => rerender(ui(d)) }
 }
 
 const row = (key: string) => screen.getByTestId(`field-${key}`)
@@ -231,5 +252,134 @@ describe('FieldsTab', () => {
     const tag = within(row('organism')).getByText('constant', { selector: '.ant-tag' })
     expect(tag.className).toContain('gold')
     expect(within(row('organism')).getByText('Homo sapiens', { selector: '.ant-tag' })).toBeTruthy()
+  })
+
+  it('says why a column has no recorded values', () => {
+    renderTab(ds(sample, [{ field: 'cancer_type', state: 'column', column: 'ALK_Status', problem: 'ineligible' }]))
+    expect(row('cancer_type').textContent).toContain('over 1,000 categories')
+  })
+})
+
+const entry = (target: string, label: string | null, x: Partial<MapEntry> = {}): MapEntry => ({
+  target, label, status: 'suggested', source: 'term_match', release: null, flag: null, replaced_by: null,
+  updated_by: 'system', updated_at: '2026-12-15T10:00:00Z', ...x,
+})
+const vrow = (value: string, cells: number, e: MapEntry | null = null): ValueRow => ({ value, cells, entry: e })
+const fmap = (field: string, values: ValueRow[], x: Partial<FieldMap>): FieldMap => ({
+  field, column: field, constant: null, ontologies: [], release: null, placeholders: ['unknown'], values, orphaned: [],
+  counts: {
+    mapped: values.filter((v) => v.entry?.status === 'confirmed').length,
+    suggested: values.filter((v) => v.entry?.status === 'suggested').length,
+    unmapped: values.filter((v) => !v.entry).length,
+    flagged: values.filter((v) => v.entry?.flag).length,
+  },
+  ...x,
+})
+
+// The CRC atlas: disease from medical_condition (3 values, all suggested), cancer type (5 values).
+const crcMap: ValueMap = {
+  recorded: true,
+  fields: [
+    fmap('disease', [
+      vrow('colorectal cancer', 2_900_000, entry('MONDO:0005575', 'colorectal cancer')),
+      vrow('colorectal polyp', 200_000, entry('MONDO:0021392', 'polyp of large intestine')),
+      vrow('healthy', 1_200_000, entry('PATO:0000461', 'normal')),
+    ], { column: 'medical_condition', ontologies: ['MONDO', 'PATO'] }),
+    fmap('cancer_type', [
+      vrow('COAD', 2_100_000, entry('COAD', 'Colon Adenocarcinoma', { status: 'confirmed' })),
+      vrow('READ', 800_000, entry('READ', 'Rectal Adenocarcinoma', { status: 'confirmed', flag: 'older_release' })),
+      vrow('COAD polyp', 150_000),
+      vrow('READ polyp', 50_000),
+      vrow('normal', 1_200_000, entry('na', null, { source: 'placeholder' })),
+    ], {
+      ontologies: ['OncoTree'], placeholders: ['unknown', 'na'],
+      orphaned: [vrow('colon', 0, entry('COAD', 'Colon Adenocarcinoma', { status: 'confirmed' }))],
+    }),
+  ],
+}
+
+const crc = () => ds(
+  [col('medical_condition', 'categorical', ['colorectal cancer', 'colorectal polyp', 'healthy']), col('cancer_type', 'categorical', ['COAD'])],
+  [{ field: 'disease', state: 'column', column: 'medical_condition' }, { field: 'cancer_type', column: 'cancer_type' }, { field: 'organism' }],
+)
+
+const tags = (key: string) => Array.from(within(row(key)).queryAllByText(/^\d+ \w+$/, { selector: '.ant-tag' }))
+
+describe('FieldsTab value map', () => {
+  it('loads the map and summarises each mapped field', async () => {
+    vm.getValueMap.mockResolvedValue(crcMap)
+    renderTab(crc())
+    await waitFor(() => expect(row('disease').textContent).toContain('0 of 3 mapped'))
+    expect(vm.getValueMap).toHaveBeenCalledWith('alpha')
+    expect(tags('disease').map((t) => t.textContent)).toEqual(['3 suggested'])
+    expect(tags('disease')[0].className).toContain('blue')
+    expect(row('cancer_type').textContent).toContain('2 of 5 mapped')
+    expect(tags('cancer_type').map((t) => t.textContent)).toEqual(['1 suggested', '2 unmapped', '1 flagged', '1 orphaned'])
+    expect(tags('cancer_type')[2].className).toContain('orange')
+    // Organism feeds nothing here, so it has no map.
+    expect(within(row('organism')).queryByText(/mapped/)).toBeNull()
+  })
+
+  it("expands a field's values with their suggested targets", async () => {
+    vm.getValueMap.mockResolvedValue(crcMap)
+    renderTab(crc())
+    await waitFor(() => expect(row('disease').textContent).toContain('0 of 3 mapped'))
+    fireEvent.click(within(row('disease')).getByRole('button', { name: /expand row/i }))
+    expect(await screen.findByText('polyp of large intestine')).toBeTruthy()
+    expect(screen.getByText('MONDO:0005575', { selector: 'code' })).toBeTruthy()
+    expect(screen.getByText('normal')).toBeTruthy()
+  })
+
+  it('confirms the suggestions of a field and reloads the map', async () => {
+    vm.getValueMap.mockResolvedValue(crcMap)
+    renderTab(crc())
+    await waitFor(() => expect(row('disease').textContent).toContain('0 of 3 mapped'))
+    fireEvent.click(within(row('disease')).getByRole('button', { name: /expand row/i }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Confirm 3 suggestions' }))
+    await waitFor(() => expect(vm.getValueMap).toHaveBeenCalledTimes(2))
+    expect(vm.confirmSuggestions).toHaveBeenCalledWith('alpha', 'disease', null)
+  })
+
+  it('suggests for every field from the card header, then reloads the map', async () => {
+    vm.getValueMap.mockResolvedValue(crcMap)
+    renderTab(crc())
+    await waitFor(() => expect(row('disease').textContent).toContain('0 of 3 mapped'))
+    fireEvent.click(screen.getByRole('button', { name: 'Suggest all' }))
+    await waitFor(() => expect(vm.getValueMap).toHaveBeenCalledTimes(2))
+    expect(vm.runSuggestions).toHaveBeenCalledWith('alpha', null)
+  })
+
+  it('reloads the map after a binding change', async () => {
+    vm.getValueMap.mockResolvedValue(crcMap)
+    const dataset = crc()
+    // A reload hands the tab a fresh dataset, as the admin context does.
+    let rerender: (d: AdminDataset) => void = () => {}
+    const reload = vi.fn(async () => rerender({ ...dataset }))
+    rerender = renderTab(dataset, reload).rerender
+    await waitFor(() => expect(vm.getValueMap).toHaveBeenCalledTimes(1))
+    fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Organism source' }))
+    fireEvent.click(await screen.findByText('Constant…'))
+    const input = await screen.findByRole('textbox', { name: 'Organism constant' })
+    fireEvent.change(input, { target: { value: 'Homo sapiens' } })
+    fireEvent.keyDown(input, { key: 'Enter', code: 'Enter' })
+    await waitFor(() => expect(reload).toHaveBeenCalled())
+    await waitFor(() => expect(vm.getValueMap).toHaveBeenCalledTimes(2))
+  })
+
+  it('asks for a metadata refresh when values are not recorded yet', async () => {
+    vm.getValueMap.mockResolvedValue({ fields: [], recorded: false })
+    const refreshed = { ...crc(), name: 'refreshed' }
+    refreshMetadata.mockResolvedValue(refreshed)
+    const { replaceDataset } = renderTab(crc())
+    expect(await screen.findByText("Values not recorded yet — refresh this dataset's metadata.")).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: /Refresh metadata/ }))
+    await waitFor(() => expect(replaceDataset).toHaveBeenCalledWith(refreshed))
+    expect(refreshMetadata).toHaveBeenCalledWith('alpha')
+  })
+
+  it('says when the map fails to load', async () => {
+    vm.getValueMap.mockImplementation(async () => { throw new Error('Request failed (500)') })
+    renderTab(crc())
+    expect(await screen.findByText('Value map: Request failed (500)')).toBeTruthy()
   })
 })

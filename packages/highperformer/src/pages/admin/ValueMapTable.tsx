@@ -1,0 +1,216 @@
+import { useEffect, useState } from 'react'
+import { Button, Space, Table, Tag, Typography, message } from 'antd'
+import type { ColumnsType } from 'antd/es/table'
+import { formatCount } from '../../utils/formatCount'
+import { formatServerTime } from './adminFormat'
+import { plural } from './statusIcons'
+import TermPicker, { TargetText } from './TermPicker'
+import { confirmSuggestions, runSuggestions, setValues, valueHistory } from './valueMapApi'
+import type { BatchResult, FieldMap, MapEntry, MapHistoryRow, ValueRow } from './types'
+
+const { Text } = Typography
+
+const SOURCE_TEXT: Record<string, string> = {
+  file_ids: 'from file ids',
+  placeholder: 'placeholder',
+  term_match: 'name match',
+}
+const FLAG_TEXT: Record<NonNullable<MapEntry['flag']>, string> = {
+  deprecated: 'deprecated',
+  older_release: 'older release',
+}
+const PAGINATION = { pageSize: 50, hideOnSinglePage: true, showSizeChanger: false }
+
+const errorText = (e: unknown) => (e instanceof Error ? e.message : String(e))
+
+function Status({ entry }: { entry: MapEntry | null }) {
+  if (!entry) return <Tag>unmapped</Tag>
+  if (entry.status === 'confirmed') return <Tag color="green">confirmed</Tag>
+  return (
+    <span>
+      <Tag color="blue">suggested</Tag>
+      {entry.source && <Text type="secondary">{SOURCE_TEXT[entry.source] ?? entry.source}</Text>}
+    </span>
+  )
+}
+
+/** Every change to one value, newest first. */
+function ValueHistory({ slug, field, value }: { slug: string; field: string; value: string }) {
+  const [rows, setRows] = useState<MapHistoryRow[] | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  useEffect(() => {
+    let live = true
+    valueHistory(slug, field, value).then(
+      (r) => live && setRows(r),
+      (e: unknown) => live && setError(errorText(e)),
+    )
+    return () => {
+      live = false
+    }
+  }, [slug, field, value])
+
+  if (error) return <Text type="danger">{error}</Text>
+  if (!rows) return <Text type="secondary">Loading…</Text>
+  if (rows.length === 0) return <Text type="secondary">No changes yet.</Text>
+  return (
+    <div style={{ fontSize: 12 }}>
+      {rows.map((h, i) => (
+        <div key={i}>
+          <Text type="secondary">{`${formatServerTime(h.at)} · ${h.actor} · ${h.action}`}</Text>{' '}
+          {h.old_target ? <Text code>{h.old_target}</Text> : '—'} → {h.new_target ? <Text code>{h.new_target}</Text> : '—'}
+          {h.new_status && <Text type="secondary">{` (${h.new_status})`}</Text>}
+        </div>
+      ))}
+    </div>
+  )
+}
+
+interface Props {
+  slug: string
+  map: FieldMap
+  /** Reload the map after a change. */
+  onChanged: () => Promise<void>
+}
+
+/**
+ * One field's raw values and what each maps to. Picks save at once as
+ * confirmed; suggestions are confirmed together from the header.
+ */
+export default function ValueMapTable({ slug, map, onChanged }: Props) {
+  const [busy, setBusy] = useState(false)
+  const [historyOpen, setHistoryOpen] = useState<string[]>([])
+
+  const run = async (action: () => Promise<BatchResult>) => {
+    setBusy(true)
+    try {
+      const result = await action()
+      if (result.skipped.length) {
+        message.warning(`Skipped ${result.skipped.map((s) => `${s.value}: ${s.reason}`).join(', ')}`)
+      }
+      await onChanged()
+    } catch (e) {
+      message.error(errorText(e))
+    } finally {
+      setBusy(false)
+    }
+  }
+  const save = (value: string, target: string | null) =>
+    void run(() => setValues(slug, map.field, [{ value, target, status: 'confirmed' }]))
+  const toggleHistory = (value: string) =>
+    setHistoryOpen((open) => (open.includes(value) ? open.filter((v) => v !== value) : [...open, value]))
+
+  const clearColumn = {
+    title: '',
+    key: 'clear',
+    width: 80,
+    render: (_: unknown, v: ValueRow) =>
+      v.entry && <Button size="small" disabled={busy} onClick={() => save(v.value, null)}>Clear</Button>,
+  }
+  const columns: ColumnsType<ValueRow> = [
+    { title: 'Value in dataset', dataIndex: 'value', key: 'value', width: 220 },
+    {
+      title: 'Cells',
+      key: 'cells',
+      width: 90,
+      render: (_, v) => (v.cells == null ? <Text type="secondary">—</Text> : formatCount(v.cells)),
+    },
+    {
+      title: 'Maps to',
+      key: 'target',
+      render: (_, v) => (
+        <Space size={4} wrap>
+          <TermPicker
+            field={map.field}
+            name={v.value}
+            ontologies={map.ontologies}
+            placeholders={map.placeholders}
+            entry={v.entry}
+            disabled={busy}
+            onPick={(target) => save(v.value, target)}
+          />
+          {v.entry?.flag && <Tag color="orange">{FLAG_TEXT[v.entry.flag]}</Tag>}
+          {v.entry?.replaced_by && (
+            <Button type="link" size="small" style={{ padding: 0 }} disabled={busy} onClick={() => save(v.value, v.entry!.replaced_by!)}>
+              {`use ${v.entry.replaced_by}`}
+            </Button>
+          )}
+        </Space>
+      ),
+    },
+    {
+      title: 'Status',
+      key: 'status',
+      width: 230,
+      render: (_, v) => (
+        <Space size={4}>
+          <Status entry={v.entry} />
+          {v.entry && <a onClick={() => toggleHistory(v.value)}>history</a>}
+        </Space>
+      ),
+    },
+    clearColumn,
+  ]
+
+  const cells = map.values.reduce((n, v) => n + (v.cells ?? 0), 0)
+  const hasCells = map.values.some((v) => v.cells != null)
+
+  return (
+    <div>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
+        <Text type="secondary">
+          {`${plural(map.values.length, 'value')}${hasCells ? ` · ${formatCount(cells)} cells` : ''}`}
+        </Text>
+        <Space size={8}>
+          <Button size="small" disabled={busy} onClick={() => void run(() => runSuggestions(slug, map.field))}>
+            Suggest
+          </Button>
+          <Button
+            size="small"
+            type="primary"
+            disabled={busy || map.counts.suggested === 0}
+            onClick={() => void run(() => confirmSuggestions(slug, map.field, null))}
+          >
+            {`Confirm ${plural(map.counts.suggested, 'suggestion')}`}
+          </Button>
+        </Space>
+      </div>
+      <Table<ValueRow>
+        size="small"
+        rowKey="value"
+        dataSource={map.values}
+        columns={columns}
+        pagination={PAGINATION}
+        expandable={{
+          expandedRowKeys: historyOpen,
+          showExpandColumn: false,
+          // Keyed by the entry's last change, so an open history refetches after a save.
+          expandedRowRender: (v) => <ValueHistory key={v.entry?.updated_at} slug={slug} field={map.field} value={v.value} />,
+        }}
+      />
+      {map.orphaned.length > 0 && (
+        <div data-testid={`orphaned-${map.field}`} style={{ marginTop: 12 }}>
+          <div style={{ marginBottom: 4 }}>
+            <Text strong>Orphaned</Text>{' '}
+            <Text type="secondary">mapped values no longer in the data</Text>
+          </div>
+          <Table<ValueRow>
+            size="small"
+            rowKey="value"
+            dataSource={map.orphaned}
+            pagination={PAGINATION}
+            columns={[
+              { title: 'Value', dataIndex: 'value', key: 'value', width: 220 },
+              {
+                title: 'Maps to',
+                key: 'target',
+                render: (_, v) => v.entry && <TargetText target={v.entry.target} label={v.entry.label} placeholders={map.placeholders} />,
+              },
+              { title: 'Status', key: 'status', width: 230, render: (_, v) => <Status entry={v.entry} /> },
+              clearColumn,
+            ]}
+          />
+        </div>
+      )}
+    </div>
+  )
+}

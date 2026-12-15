@@ -1,0 +1,190 @@
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import ValueMapTable from './ValueMapTable'
+import type { FieldMap, MapEntry, ValueRow } from './types'
+
+const api = vi.hoisted(() => ({
+  setValues: vi.fn(),
+  confirmSuggestions: vi.fn(),
+  runSuggestions: vi.fn(),
+  valueHistory: vi.fn(),
+  searchTerms: vi.fn(),
+}))
+vi.mock('./valueMapApi', () => api)
+
+beforeAll(() => {
+  window.matchMedia = ((query: string) => ({
+    matches: true, media: query, onchange: null,
+    addListener: () => {}, removeListener: () => {},
+    addEventListener: () => {}, removeEventListener: () => {},
+    dispatchEvent: () => false,
+  })) as unknown as typeof window.matchMedia
+})
+afterEach(cleanup)
+
+const batch = { batch_id: 'b1', applied: 1, skipped: [] }
+beforeEach(() => {
+  for (const f of Object.values(api)) f.mockReset()
+  api.setValues.mockResolvedValue(batch)
+  api.confirmSuggestions.mockResolvedValue(batch)
+  api.runSuggestions.mockResolvedValue(batch)
+  api.valueHistory.mockResolvedValue([])
+  api.searchTerms.mockResolvedValue([])
+})
+
+const entry = (target: string, label: string | null, x: Partial<MapEntry> = {}): MapEntry => ({
+  target, label, status: 'suggested', source: 'term_match', release: 'MONDO v2026-05-05', flag: null, replaced_by: null,
+  updated_by: 'system', updated_at: '2026-12-15T10:00:00Z', ...x,
+})
+const row = (value: string, cells: number | null, e: MapEntry | null = null): ValueRow => ({ value, cells, entry: e })
+
+const counts = (values: ValueRow[]) => ({
+  mapped: values.filter((v) => v.entry?.status === 'confirmed').length,
+  suggested: values.filter((v) => v.entry?.status === 'suggested').length,
+  unmapped: values.filter((v) => !v.entry).length,
+  flagged: values.filter((v) => v.entry?.flag).length,
+})
+
+const fieldMap = (field: string, values: ValueRow[], x: Partial<FieldMap> = {}): FieldMap => ({
+  field, column: field, constant: null, ontologies: [], release: null, placeholders: ['unknown'],
+  values, orphaned: [], counts: counts(values), ...x,
+})
+
+// The CRC atlas: medical_condition feeds Disease, all three values suggested.
+const disease = fieldMap('disease', [
+  row('colorectal cancer', 2_900_000, entry('MONDO:0005575', 'colorectal cancer')),
+  row('colorectal polyp', 200_000, entry('MONDO:0021392', 'polyp of large intestine')),
+  row('healthy', 1_200_000, entry('PATO:0000461', 'normal', { source: 'placeholder' })),
+], { column: 'medical_condition', ontologies: ['MONDO', 'PATO'] })
+
+const cancerType = fieldMap('cancer_type', [
+  row('COAD', 2_100_000, entry('COAD', 'Colon Adenocarcinoma', { status: 'confirmed', source: null, updated_by: 'admin@x' })),
+  row('READ', 800_000, entry('READ', 'Rectal Adenocarcinoma', { status: 'confirmed', source: null })),
+  row('COAD polyp', 150_000),
+  row('READ polyp', 50_000),
+  row('normal', 1_200_000, entry('na', null, { source: 'placeholder', release: null })),
+], { ontologies: ['OncoTree'], placeholders: ['unknown', 'na'] })
+
+function renderTable(map: FieldMap, onChanged = vi.fn(async () => {})) {
+  render(<ValueMapTable slug="crc" map={map} onChanged={onChanged} />)
+  return onChanged
+}
+
+const valueRow = (value: string) => {
+  const tr = document.querySelector<HTMLElement>(`tr[data-row-key="${value}"]`)
+  if (!tr) throw new Error(`no row for ${value}`)
+  return tr
+}
+
+describe('ValueMapTable', () => {
+  it('lists each value with its cells, target and status', () => {
+    renderTable(disease)
+    expect(screen.getByText('3 values · 4.3M cells')).toBeTruthy()
+    const r = valueRow('colorectal polyp')
+    expect(within(r).getByText('200K')).toBeTruthy()
+    expect(within(r).getByText('MONDO:0021392', { selector: 'code' })).toBeTruthy()
+    expect(within(r).getByText('polyp of large intestine')).toBeTruthy()
+    expect(within(r).getByText('suggested', { selector: '.ant-tag' }).className).toContain('blue')
+    expect(within(r).getByText('name match')).toBeTruthy()
+    expect(within(valueRow('healthy')).getByText('placeholder')).toBeTruthy()
+  })
+
+  it('shows confirmed and unmapped values', () => {
+    renderTable(cancerType)
+    expect(within(valueRow('COAD')).getByText('confirmed', { selector: '.ant-tag' }).className).toContain('green')
+    expect(within(valueRow('COAD polyp')).getByText('unmapped', { selector: '.ant-tag' })).toBeTruthy()
+    expect(within(valueRow('normal')).getByText('na').closest('i')).toBeTruthy()
+  })
+
+  it('confirms every suggestion, then reloads', async () => {
+    const onChanged = renderTable(disease)
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm 3 suggestions' }))
+    await waitFor(() => expect(onChanged).toHaveBeenCalled())
+    expect(api.confirmSuggestions).toHaveBeenCalledWith('crc', 'disease', null)
+  })
+
+  it('disables Confirm with no suggestions', () => {
+    renderTable(fieldMap('disease', [row('healthy', 5)]))
+    expect((screen.getByRole('button', { name: 'Confirm 0 suggestions' }) as HTMLButtonElement).disabled).toBe(true)
+  })
+
+  it('says when confirming skipped a suggestion', async () => {
+    api.confirmSuggestions.mockResolvedValue({ batch_id: 'b1', applied: 2, skipped: [{ field: 'disease', value: 'healthy', reason: 'no longer allowed' }] })
+    renderTable(disease)
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm 3 suggestions' }))
+    expect(await screen.findByText('Skipped healthy: no longer allowed')).toBeTruthy()
+  })
+
+  it('suggests targets for this field', async () => {
+    const onChanged = renderTable(cancerType)
+    fireEvent.click(screen.getByRole('button', { name: 'Suggest' }))
+    await waitFor(() => expect(onChanged).toHaveBeenCalled())
+    expect(api.runSuggestions).toHaveBeenCalledWith('crc', 'cancer_type')
+  })
+
+  it('saves a picked target as confirmed, then reloads', async () => {
+    const onChanged = renderTable(cancerType)
+    fireEvent.mouseDown(screen.getByRole('combobox', { name: 'COAD polyp maps to' }))
+    fireEvent.click(await screen.findByText('na', { selector: '.ant-select-item-option-content *, .ant-select-item-option-content' }))
+    await waitFor(() => expect(onChanged).toHaveBeenCalled())
+    expect(api.setValues).toHaveBeenCalledWith('crc', 'cancer_type', [{ value: 'COAD polyp', target: 'na', status: 'confirmed' }])
+  })
+
+  it("shows the server's message when a save is refused", async () => {
+    api.setValues.mockImplementation(async () => { throw new Error("'na' is not allowed for cancer_type (value 'COAD polyp') (ref abc)") })
+    const onChanged = renderTable(cancerType)
+    fireEvent.mouseDown(screen.getByRole('combobox', { name: 'COAD polyp maps to' }))
+    fireEvent.click(await screen.findByText('na', { selector: '.ant-select-item-option-content *, .ant-select-item-option-content' }))
+    expect(await screen.findByText("'na' is not allowed for cancer_type (value 'COAD polyp') (ref abc)")).toBeTruthy()
+    expect(onChanged).not.toHaveBeenCalled()
+  })
+
+  it('clears a value', async () => {
+    const onChanged = renderTable(cancerType)
+    fireEvent.click(within(valueRow('READ')).getByRole('button', { name: 'Clear' }))
+    await waitFor(() => expect(onChanged).toHaveBeenCalled())
+    expect(api.setValues).toHaveBeenCalledWith('crc', 'cancer_type', [{ value: 'READ', target: null, status: 'confirmed' }])
+    expect(within(valueRow('COAD polyp')).queryByRole('button', { name: 'Clear' })).toBeNull()
+  })
+
+  it('flags a deprecated target and offers its replacement', async () => {
+    const flagged = fieldMap('disease', [
+      row('crc', 10, entry('MONDO:0000001', 'old term', { status: 'confirmed', flag: 'deprecated', replaced_by: 'MONDO:0005575' })),
+      row('polyp', 5, entry('MONDO:0021392', 'polyp', { status: 'confirmed', flag: 'older_release' })),
+    ])
+    const onChanged = renderTable(flagged)
+    expect(within(valueRow('crc')).getByText('deprecated', { selector: '.ant-tag' }).className).toContain('orange')
+    expect(within(valueRow('polyp')).getByText('older release', { selector: '.ant-tag' })).toBeTruthy()
+    fireEvent.click(within(valueRow('crc')).getByText('use MONDO:0005575'))
+    await waitFor(() => expect(onChanged).toHaveBeenCalled())
+    expect(api.setValues).toHaveBeenCalledWith('crc', 'disease', [{ value: 'crc', target: 'MONDO:0005575', status: 'confirmed' }])
+  })
+
+  it('lists orphaned entries below, each with Clear', async () => {
+    const onChanged = renderTable(fieldMap('disease', [row('healthy', 5)], {
+      orphaned: [row('colon cancer', null, entry('MONDO:0005575', 'colorectal cancer', { status: 'confirmed' }))],
+    }))
+    const orphaned = screen.getByTestId('orphaned-disease')
+    expect(within(orphaned).getByText('colon cancer')).toBeTruthy()
+    fireEvent.click(within(orphaned).getByRole('button', { name: 'Clear' }))
+    await waitFor(() => expect(onChanged).toHaveBeenCalled())
+    expect(api.setValues).toHaveBeenCalledWith('crc', 'disease', [{ value: 'colon cancer', target: null, status: 'confirmed' }])
+  })
+
+  it("expands a value's history", async () => {
+    api.valueHistory.mockResolvedValue([{
+      batch_id: 'b1', field: 'cancer_type', value: 'COAD', old_target: 'READ', old_status: 'suggested',
+      new_target: 'COAD', new_status: 'confirmed', action: 'set', actor: 'admin@x', at: '2026-12-15T10:40:00Z',
+    }])
+    renderTable(cancerType)
+    fireEvent.click(within(valueRow('COAD')).getByText('history'))
+    await waitFor(() => expect(api.valueHistory).toHaveBeenCalledWith('crc', 'cancer_type', 'COAD'))
+    expect(await screen.findByText(/admin@x · set/)).toBeTruthy()
+  })
+
+  it('shows 50 values a page', () => {
+    const many = Array.from({ length: 60 }, (_, i) => row(`v${i}`, 1))
+    renderTable(fieldMap('cell_type', many))
+    expect(screen.getAllByText(/^v\d+$/, { selector: 'td' })).toHaveLength(50)
+  })
+})

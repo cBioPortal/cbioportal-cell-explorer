@@ -1,11 +1,14 @@
-import { useMemo, useState, type HTMLAttributes } from 'react'
-import { Card, Checkbox, Input, Space, Table, Tag, Typography } from 'antd'
+import { useCallback, useEffect, useMemo, useRef, useState, type HTMLAttributes } from 'react'
+import { Button, Card, Checkbox, Input, Space, Table, Tag, Typography, message } from 'antd'
 import BindingPicker from '../BindingPicker'
 import { bindingState, isHarvested, usedBy } from '../filterMapping'
 import { DANGER, plural } from '../statusIcons'
+import StoreRefreshButton from '../StoreRefreshButton'
 import { otherColumns } from '../tagMapping'
 import { useAdminContext } from '../useAdminData'
-import type { AdminDataset, AdminField, FieldBinding, ObsColumn } from '../types'
+import ValueMapTable from '../ValueMapTable'
+import { getValueMap, runSuggestions } from '../valueMapApi'
+import type { AdminDataset, AdminField, FieldBinding, FieldMap, ObsColumn, ValueMap } from '../types'
 
 const { Text } = Typography
 
@@ -51,7 +54,7 @@ function CanonicalNote({ dataset, field }: { dataset: AdminDataset; field: Admin
   return (
     <>
       {' '}<Text code>{field.canonical}</Text>{' '}
-      {other ? `is used by ${other}.` : 'has no recorded values (over 100 categories or not categorical).'}
+      {other ? `is used by ${other}.` : 'has no recorded values (over 1,000 categories or not categorical).'}
     </>
   )
 }
@@ -92,7 +95,7 @@ function FieldValues({ dataset, field, binding }: { dataset: AdminDataset; field
           Column <Text code>{state.name}</Text>{' '}
           {state.problem === 'missing'
             ? 'is missing in this store.'
-            : 'has no recorded values (over 100 categories or not categorical).'}
+            : 'has no recorded values (over 1,000 categories or not categorical).'}
         </Text>
       )
     default:
@@ -105,6 +108,26 @@ function FilterTag({ field }: { field: AdminField }) {
   return field.filter.enabled
     ? <Tag color="green">filter</Tag>
     : <Tag>filter (off)</Tag>
+}
+
+/** "2 of 5 mapped" (confirmed), then a tag for each count above zero. */
+function MapSummary({ map }: { map: FieldMap }) {
+  const { counts } = map
+  const total = map.values.length
+  const tags: Array<[number, string, string | undefined]> = [
+    [counts.suggested, 'suggested', 'blue'],
+    [counts.unmapped, 'unmapped', undefined],
+    [counts.flagged, 'flagged', 'orange'],
+    [map.orphaned.length, 'orphaned', undefined],
+  ]
+  return (
+    <span>
+      <Text type={total > 0 && counts.mapped === total ? 'success' : undefined}>{`${counts.mapped} of ${total} mapped`}</Text>{' '}
+      {tags.filter(([n]) => n > 0).map(([n, word, color]) => (
+        <Tag key={word} color={color}>{`${n} ${word}`}</Tag>
+      ))}
+    </span>
+  )
 }
 
 interface FieldRow {
@@ -121,6 +144,40 @@ export default function FieldsTab({ dataset }: { dataset: AdminDataset }) {
   const { fields, reload } = useAdminContext()
   const [query, setQuery] = useState('')
   const [categoricalOnly, setCategoricalOnly] = useState(true)
+  const [valueMap, setValueMap] = useState<ValueMap | null>(null)
+  const [mapError, setMapError] = useState<string | null>(null)
+  const [suggesting, setSuggesting] = useState(false)
+
+  // Only the newest load may land.
+  const latestLoad = useRef(0)
+  const loadMap = useCallback(async () => {
+    const id = ++latestLoad.current
+    try {
+      const map = await getValueMap(dataset.slug)
+      if (latestLoad.current !== id) return
+      setValueMap(map)
+      setMapError(null)
+    } catch (e) {
+      if (latestLoad.current === id) setMapError(e instanceof Error ? e.message : String(e))
+    }
+  }, [dataset.slug])
+  // A binding change or metadata refresh hands over a new dataset: its map may differ.
+  useEffect(() => {
+    void loadMap()
+  }, [dataset, loadMap])
+  const maps = useMemo(() => new Map((valueMap?.fields ?? []).map((m) => [m.field, m])), [valueMap])
+
+  const suggestAll = async () => {
+    setSuggesting(true)
+    try {
+      await runSuggestions(dataset.slug, null)
+      await loadMap()
+    } catch (e) {
+      message.error(e instanceof Error ? e.message : String(e))
+    } finally {
+      setSuggesting(false)
+    }
+  }
 
   // The server lists bindings in field order: filters by filter order, then the rest by key.
   const rows: FieldRow[] = useMemo(() => {
@@ -153,14 +210,37 @@ export default function FieldsTab({ dataset }: { dataset: AdminDataset }) {
             </Text>
           </span>
         }
+        extra={valueMap?.recorded && (
+          <Button size="small" loading={suggesting} onClick={() => void suggestAll()}>
+            Suggest all
+          </Button>
+        )}
         styles={{ body: { padding: 0 } }}
       >
+        {valueMap?.recorded === false && (
+          <Space size={8} style={{ padding: '8px 12px' }}>
+            <Text type="secondary">Values not recorded yet — refresh this dataset's metadata.</Text>
+            <StoreRefreshButton dataset={dataset} />
+          </Space>
+        )}
+        {mapError && (
+          <div style={{ padding: '8px 12px' }}>
+            <Text type="danger">{`Value map: ${mapError}`}</Text>
+          </div>
+        )}
         <Table<FieldRow>
           size="small"
           rowKey={(r) => r.field.key}
           dataSource={rows}
           pagination={false}
           onRow={(r) => ({ 'data-testid': `field-${r.field.key}` }) as HTMLAttributes<HTMLElement>}
+          expandable={{
+            rowExpandable: (r) => maps.has(r.field.key),
+            expandedRowRender: (r) => {
+              const map = maps.get(r.field.key)
+              return map ? <ValueMapTable slug={dataset.slug} map={map} onChanged={loadMap} /> : null
+            },
+          }}
           columns={[
             {
               title: 'Field',
@@ -184,6 +264,15 @@ export default function FieldsTab({ dataset }: { dataset: AdminDataset }) {
               title: 'Values',
               key: 'values',
               render: (_, r) => <FieldValues dataset={dataset} field={r.field} binding={r.binding} />,
+            },
+            {
+              title: 'Mapping',
+              key: 'mapping',
+              width: 280,
+              render: (_, r) => {
+                const map = maps.get(r.field.key)
+                return map ? <MapSummary map={map} /> : null
+              },
             },
           ]}
         />

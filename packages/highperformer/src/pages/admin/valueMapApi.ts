@@ -1,6 +1,6 @@
 import { api } from '../../api'
 import { fail } from './apiError'
-import type { BatchResult, MapBatch, MapHistoryRow, ValueChange, ValueMap } from './types'
+import type { BatchResult, MapBatch, MapHistoryRow, TermHit, ValueChange, ValueMap } from './types'
 
 /** Every mapped field of a dataset, with each raw value and its entry. */
 export async function getValueMap(slug: string): Promise<ValueMap> {
@@ -77,4 +77,13 @@ export async function restoreMap(slug: string, at: string, field: string | null)
   })
   if (!response?.ok || !data) fail(error, response, 'Restore')
   return data
+}
+
+/** Terms a field's values may map to, matching a query of at least 2 characters. */
+export async function searchTerms(field: string, q: string, limit?: number): Promise<TermHit[]> {
+  const { data, error, response } = await api.GET('/api/admin/terms', {
+    params: { query: { field, q, limit } },
+  })
+  if (!response?.ok || !data) fail(error, response, 'Search')
+  return data.results
 }
