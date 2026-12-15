@@ -6,6 +6,7 @@ import { parseServerTime } from './adminFormat'
 import { getCoverage } from './ontologyApi'
 import type { CoverageRow } from './ontologyApi'
 import { LEVEL_OPTIONS, levelTag } from './ontologyLevel'
+import { useAdminContext } from './useAdminData'
 
 const { Text } = Typography
 
@@ -78,7 +79,8 @@ export default function OntologyCoverage() {
   )
   const labels = new Map(CORE)
   for (const f of rows?.[0]?.fields ?? []) if (labels.has(f.field)) labels.set(f.field, f.label)
-  const names = new Map((rows ?? []).map((r) => [r.slug, r.name]))
+  const { datasets } = useAdminContext()
+  const names = new Map([...(rows ?? []).map((r) => [r.slug, r.name] as const), ...datasets.map((d) => [d.slug, d.name] as const)])
 
   const columns: ColumnsType<CoverageRow> = [
     {
@@ -87,8 +89,8 @@ export default function OntologyCoverage() {
       render: (_, r) => (
         <div>
           <Link to={`/admin/datasets/${r.slug}?tab=ontology`} onClick={(e) => e.stopPropagation()}>{r.name}</Link>
-          {r.derived_from.length > 0 && (
-            <Tooltip title={`Derived from ${r.derived_from.map((s) => names.get(s) ?? s).join(', ')}`}>
+          {r.primary_status === 'derived' && (
+            <Tooltip title={r.derived_from.length > 0 ? `Derived from ${r.derived_from.map((s) => names.get(s) ?? s).join(', ')}` : undefined}>
               <Tag color="purple" style={{ marginLeft: 6 }}>derived</Tag>
             </Tooltip>
           )}

@@ -4,6 +4,7 @@ import type { ColumnsType } from 'antd/es/table'
 import { Link, useSearchParams } from 'react-router-dom'
 import { searchAnyTerms, termSearch } from './ontologyApi'
 import { levelTag } from './ontologyLevel'
+import { useAdminContext } from './useAdminData'
 import type { AnyTermHit, TermSearchDataset, TermSearchResult } from './ontologyApi'
 
 const { Text } = Typography
@@ -40,6 +41,7 @@ function RawValues({ values }: { values: string[] }) {
  */
 export default function OntologySearch() {
   const [params, setParams] = useSearchParams()
+  const { datasets } = useAdminContext()
   const ids = params.getAll('term')
   const idsKey = ids.join('|')
   const [includeSuggested, setIncludeSuggested] = useState(false)
@@ -135,7 +137,7 @@ export default function OntologySearch() {
 
   const termCols = result?.terms ?? ids.map((id) => ({ term_id: id, label: labels[id] ?? id }))
   const rows = (result?.datasets ?? []).filter((d) => !(hideDerived && d.primary_status === 'derived'))
-  const names = new Map((result?.datasets ?? []).map((d) => [d.slug, d.name]))
+  const names = new Map([...(result?.datasets ?? []).map((d) => [d.slug, d.name] as const), ...datasets.map((d) => [d.slug, d.name] as const)])
 
   const columns: ColumnsType<TermSearchDataset> = [
     {
@@ -144,9 +146,9 @@ export default function OntologySearch() {
       render: (_, d) => (
         <div>
           <Link to={`/admin/datasets/${d.slug}?tab=ontology`}>{d.name}</Link>
-          {d.derived_from.length > 0 && (
+          {d.primary_status === 'derived' && (
             <Tag color="purple" style={{ marginLeft: 6 }}>
-              derived from {d.derived_from.map((s) => names.get(s) ?? s).join(', ')}
+              {d.derived_from.length > 0 ? `derived from ${d.derived_from.map((s) => names.get(s) ?? s).join(', ')}` : 'derived'}
             </Tag>
           )}
           {d.collection && <div><Text type="secondary" style={{ fontSize: 12 }}>{d.collection}</Text></div>}

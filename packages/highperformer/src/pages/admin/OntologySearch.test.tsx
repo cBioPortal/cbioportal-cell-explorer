@@ -2,6 +2,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import OntologySearch from './OntologySearch'
+import { AdminDataContext, type AdminData } from './useAdminData'
 
 const termSearch = vi.hoisted(() => vi.fn())
 const searchAnyTerms = vi.hoisted(() => vi.fn())
@@ -49,11 +50,14 @@ beforeEach(() => {
   searchAnyTerms.mockResolvedValue([{ term_id: MAC, label: 'macrophage', ontology: 'CL', matched: null }])
 })
 
-function renderSearch(url = '/admin/ontology') {
+function renderSearch(url = '/admin/ontology', datasets: { slug: string; name: string }[] = []) {
+  const value = { datasets, reload: async () => {}, replaceDataset: () => {}, saving: new Set<string>(), setSaving: () => {} } as unknown as AdminData
   render(
-    <MemoryRouter initialEntries={[url]}>
-      <OntologySearch />
-    </MemoryRouter>,
+    <AdminDataContext.Provider value={value}>
+      <MemoryRouter initialEntries={[url]}>
+        <OntologySearch />
+      </MemoryRouter>
+    </AdminDataContext.Provider>,
   )
 }
 
@@ -86,6 +90,20 @@ describe('OntologySearch', () => {
     expect(within(derived).getByText('—')).toBeTruthy()
     expect(within(derived).getByText('+1 more')).toBeTruthy()
     expect(within(derived).getByText('incl. suggestions')).toBeTruthy()
+  })
+
+  it('tags a derived dataset with no parents, and names parents from the dataset list', async () => {
+    termSearch.mockResolvedValue({
+      ...response,
+      datasets: [
+        { ...response.datasets[1], slug: 'orphan', name: 'Orphan', derived_from: [] },
+        { ...response.datasets[1], slug: 'kid', name: 'Kid', derived_from: ['parent'] },
+      ],
+    })
+    renderSearch(`/admin/ontology?term=${MAC}`, [{ slug: 'parent', name: 'Parent Atlas' }])
+    await screen.findByText('Orphan')
+    expect(within(screen.getByText('Orphan').closest('tr') as HTMLElement).getByText('derived')).toBeTruthy()
+    expect(within(screen.getByText('Kid').closest('tr') as HTMLElement).getByText('derived from Parent Atlas')).toBeTruthy()
   })
 
   it('hide derived filters rows', async () => {

@@ -3,6 +3,7 @@ import { MemoryRouter, useLocation } from 'react-router-dom'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import OntologyCoverage from './OntologyCoverage'
 import type { CoverageRow } from './ontologyApi'
+import { AdminDataContext, type AdminData } from './useAdminData'
 
 const getCoverage = vi.hoisted(() => vi.fn())
 vi.mock('./ontologyApi', () => ({ getCoverage }))
@@ -62,12 +63,14 @@ function Where() {
   const l = useLocation()
   return <div data-testid="where">{l.pathname + l.search}</div>
 }
-const renderIt = () =>
+const renderIt = (datasets: { slug: string; name: string }[] = []) =>
   render(
-    <MemoryRouter initialEntries={['/admin/ontology?tab=coverage']}>
-      <OntologyCoverage />
-      <Where />
-    </MemoryRouter>,
+    <AdminDataContext.Provider value={{ datasets } as unknown as AdminData}>
+      <MemoryRouter initialEntries={['/admin/ontology?tab=coverage']}>
+        <OntologyCoverage />
+        <Where />
+      </MemoryRouter>
+    </AdminDataContext.Provider>,
   )
 const names = () => Array.from(document.querySelectorAll('tbody tr[data-row-key]')).map((r) => r.getAttribute('data-row-key'))
 
@@ -77,6 +80,19 @@ beforeEach(() => {
 })
 
 describe('OntologyCoverage', () => {
+  it('tags a derived dataset even with no parents, and names parents from the dataset list', async () => {
+    getCoverage.mockResolvedValue([
+      row('orphan', { primary_status: 'derived', derived_from: [] }),
+      row('kid', { primary_status: 'derived', derived_from: ['parent'] }),
+    ])
+    renderIt([{ slug: 'parent', name: 'Parent Atlas' }])
+    await screen.findByText('ORPHAN')
+    expect(within(document.querySelector('tr[data-row-key="orphan"]') as HTMLElement).getByText('derived')).toBeTruthy()
+    const kid = document.querySelector('tr[data-row-key="kid"]') as HTMLElement
+    fireEvent.mouseEnter(within(kid).getByText('derived'))
+    expect(await screen.findByText('Derived from Parent Atlas')).toBeTruthy()
+  })
+
   it('lists datasets most work first', async () => {
     renderIt()
     await screen.findByText('CRC atlas')
