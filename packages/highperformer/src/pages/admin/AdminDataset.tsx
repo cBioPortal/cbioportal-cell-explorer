@@ -232,6 +232,20 @@ export default function AdminDataset() {
       },
       { replace: true },
     )
+  /** The strata planner added a store: list it, then show it on the Stores tab beside the active one. */
+  const storeAdded = async (id: string) => {
+    await loadStores()
+    setParams(
+      (prev) => {
+        const next = new URLSearchParams(prev)
+        next.set('tab', 'stores')
+        next.set('store', id)
+        next.delete('section')
+        return next
+      },
+      { replace: true },
+    )
+  }
   const activated = async () => {
     setParams(
       (prev) => {
@@ -287,7 +301,7 @@ export default function AdminDataset() {
       label: 'Strata',
       children: datasource ? (
         // Opens the store afresh when the selection changes.
-        <StrataTab key={`${selected.datasource_id}/${selected.path}`} dataset={dataset} datasource={datasource} store={selected} />
+        <StrataTab key={`${selected.datasource_id}/${selected.path}`} dataset={dataset} datasource={datasource} store={selected} onStoreAdded={storeAdded} />
       ) : (
         <p>Datasource not found</p>
       ),
