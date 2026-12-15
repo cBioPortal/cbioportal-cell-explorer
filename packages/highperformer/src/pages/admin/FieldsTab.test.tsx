@@ -303,6 +303,8 @@ const crc = () => ds(
   [{ field: 'disease', state: 'column', column: 'medical_condition' }, { field: 'cancer_type', column: 'cancer_type' }, { field: 'organism' }],
 )
 
+// antd keeps a spaced, inert icon on rows that cannot expand.
+const expander = (key: string) => row(key).querySelector('.ant-table-row-expand-icon:not(.ant-table-row-expand-icon-spaced)')
 const tags = (key: string) => Array.from(within(row(key)).queryAllByText(/^\d+ \w+$/, { selector: '.ant-tag' }))
 
 describe('FieldsTab value map', () => {
@@ -375,6 +377,23 @@ describe('FieldsTab value map', () => {
     fireEvent.click(screen.getByRole('button', { name: /Refresh metadata/ }))
     await waitFor(() => expect(replaceDataset).toHaveBeenCalledWith(refreshed))
     expect(refreshMetadata).toHaveBeenCalledWith('alpha')
+  })
+
+  it('offers no summary or values for column fields until values are recorded; a constant stays mappable', async () => {
+    vm.getValueMap.mockResolvedValue({
+      recorded: false,
+      fields: [
+        fmap('disease', [], { column: 'medical_condition', ontologies: ['MONDO', 'PATO'] }),
+        fmap('organism', [vrow('Homo sapiens', 100)], { column: null, constant: 'Homo sapiens' }),
+      ],
+    })
+    renderTab(crc())
+    expect(await screen.findByText("Values not recorded yet — refresh this dataset's metadata.")).toBeTruthy()
+    await waitFor(() => expect(row('organism').textContent).toContain('0 of 1 mapped'))
+    expect(expander('organism')).toBeTruthy()
+    expect(row('disease').textContent).not.toContain('mapped')
+    expect(expander('disease')).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Suggest all' })).toBeNull()
   })
 
   it('says when the map fails to load', async () => {

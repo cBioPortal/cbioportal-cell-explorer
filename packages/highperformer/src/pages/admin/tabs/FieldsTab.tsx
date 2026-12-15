@@ -165,7 +165,11 @@ export default function FieldsTab({ dataset }: { dataset: AdminDataset }) {
   useEffect(() => {
     void loadMap()
   }, [dataset, loadMap])
-  const maps = useMemo(() => new Map((valueMap?.fields ?? []).map((m) => [m.field, m])), [valueMap])
+  // Before values are recorded a column field lists none, so only constants can be mapped.
+  const maps = useMemo(
+    () => new Map((valueMap?.fields ?? []).filter((m) => valueMap?.recorded || m.constant != null).map((m) => [m.field, m])),
+    [valueMap],
+  )
 
   const suggestAll = async () => {
     setSuggesting(true)

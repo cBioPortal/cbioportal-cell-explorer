@@ -80,7 +80,8 @@ export default function ValueMapTable({ slug, map, onChanged }: Props) {
   const [busy, setBusy] = useState(false)
   const [historyOpen, setHistoryOpen] = useState<string[]>([])
 
-  const run = async (action: () => Promise<BatchResult>) => {
+  /** Resolves true when the change was saved. */
+  const run = async (action: () => Promise<BatchResult>): Promise<boolean> => {
     setBusy(true)
     try {
       const result = await action()
@@ -88,14 +89,20 @@ export default function ValueMapTable({ slug, map, onChanged }: Props) {
         message.warning(`Skipped ${result.skipped.map((s) => `${s.value}: ${s.reason}`).join(', ')}`)
       }
       await onChanged()
+      return true
     } catch (e) {
       message.error(errorText(e))
+      return false
     } finally {
       setBusy(false)
     }
   }
-  const save = (value: string, target: string | null) =>
-    void run(() => setValues(slug, map.field, [{ value, target, status: 'confirmed' }]))
+  const save = async (value: string, target: string | null) => {
+    const saved = await run(() => setValues(slug, map.field, [{ value, target, status: 'confirmed' }]))
+    // A cleared value has no history link left to close its panel.
+    if (saved && target === null) setHistoryOpen((open) => open.filter((v) => v !== value))
+  }
+  const confirmOne = (value: string) => void run(() => confirmSuggestions(slug, map.field, [value]))
   const toggleHistory = (value: string) =>
     setHistoryOpen((open) => (open.includes(value) ? open.filter((v) => v !== value) : [...open, value]))
 
@@ -104,7 +111,7 @@ export default function ValueMapTable({ slug, map, onChanged }: Props) {
     key: 'clear',
     width: 80,
     render: (_: unknown, v: ValueRow) =>
-      v.entry && <Button size="small" disabled={busy} onClick={() => save(v.value, null)}>Clear</Button>,
+      v.entry && <Button size="small" disabled={busy} onClick={() => void save(v.value, null)}>Clear</Button>,
   }
   const columns: ColumnsType<ValueRow> = [
     { title: 'Value in dataset', dataIndex: 'value', key: 'value', width: 220 },
@@ -126,11 +133,11 @@ export default function ValueMapTable({ slug, map, onChanged }: Props) {
             placeholders={map.placeholders}
             entry={v.entry}
             disabled={busy}
-            onPick={(target) => save(v.value, target)}
+            onPick={(target) => void save(v.value, target)}
           />
           {v.entry?.flag && <Tag color="orange">{FLAG_TEXT[v.entry.flag]}</Tag>}
           {v.entry?.replaced_by && (
-            <Button type="link" size="small" style={{ padding: 0 }} disabled={busy} onClick={() => save(v.value, v.entry!.replaced_by!)}>
+            <Button type="link" size="small" style={{ padding: 0 }} disabled={busy} onClick={() => void save(v.value, v.entry!.replaced_by!)}>
               {`use ${v.entry.replaced_by}`}
             </Button>
           )}
@@ -144,6 +151,11 @@ export default function ValueMapTable({ slug, map, onChanged }: Props) {
       render: (_, v) => (
         <Space size={4}>
           <Status entry={v.entry} />
+          {v.entry?.status === 'suggested' && (
+            <Button type="link" size="small" style={{ padding: 0 }} disabled={busy} onClick={() => confirmOne(v.value)}>
+              confirm
+            </Button>
+          )}
           {v.entry && <a onClick={() => toggleHistory(v.value)}>history</a>}
         </Space>
       ),

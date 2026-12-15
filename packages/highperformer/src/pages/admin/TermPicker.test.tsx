@@ -112,6 +112,14 @@ describe('TermPicker', () => {
     expect(onPick).toHaveBeenCalledWith('unknown')
   })
 
+  it('re-picking the current target picks it again, so a suggestion can be confirmed', async () => {
+    const onPick = renderPicker(vi.fn(), { entry: entry('unknown', null) })
+    fireEvent.mouseDown(box())
+    await waitFor(() => expect(options()).toHaveLength(1))
+    fireEvent.click(options()[0])
+    expect(onPick).toHaveBeenCalledWith('unknown')
+  })
+
   it('uses a true/false control for is_primary', () => {
     const onPick = renderPicker(vi.fn(), { field: 'is_primary', name: '1', ontologies: [], placeholders: [] })
     expect(screen.queryByRole('combobox')).toBeNull()

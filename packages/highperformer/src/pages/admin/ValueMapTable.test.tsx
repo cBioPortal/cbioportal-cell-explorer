@@ -130,6 +130,38 @@ describe('ValueMapTable', () => {
     expect(api.setValues).toHaveBeenCalledWith('crc', 'cancer_type', [{ value: 'COAD polyp', target: 'na', status: 'confirmed' }])
   })
 
+  it('confirms a suggestion by picking its target again', async () => {
+    const onChanged = renderTable(cancerType)
+    fireEvent.mouseDown(screen.getByRole('combobox', { name: 'normal maps to' }))
+    fireEvent.click(await screen.findByText('na', { selector: '.ant-select-item-option-content *, .ant-select-item-option-content' }))
+    await waitFor(() => expect(onChanged).toHaveBeenCalled())
+    expect(api.setValues).toHaveBeenCalledWith('crc', 'cancer_type', [{ value: 'normal', target: 'na', status: 'confirmed' }])
+  })
+
+  it('confirms one suggestion from its row', async () => {
+    const onChanged = renderTable(disease)
+    expect(within(valueRow('healthy')).getByRole('button', { name: 'confirm' })).toBeTruthy()
+    fireEvent.click(within(valueRow('healthy')).getByRole('button', { name: 'confirm' }))
+    await waitFor(() => expect(onChanged).toHaveBeenCalled())
+    expect(api.confirmSuggestions).toHaveBeenCalledWith('crc', 'disease', ['healthy'])
+  })
+
+  it('offers no row confirm on confirmed or unmapped values', () => {
+    renderTable(cancerType)
+    expect(within(valueRow('COAD')).queryByRole('button', { name: 'confirm' })).toBeNull()
+    expect(within(valueRow('COAD polyp')).queryByRole('button', { name: 'confirm' })).toBeNull()
+  })
+
+  it("closes a value's history when it is cleared", async () => {
+    const onChanged = renderTable(cancerType)
+    fireEvent.click(within(valueRow('READ')).getByText('history'))
+    expect(await screen.findByText('No changes yet.')).toBeTruthy()
+    fireEvent.click(within(valueRow('READ')).getByRole('button', { name: 'Clear' }))
+    await waitFor(() => expect(onChanged).toHaveBeenCalled())
+    // antd keeps a collapsed row in the DOM, hidden.
+    await waitFor(() => expect(screen.getByText('No changes yet.').closest('tr')!.style.display).toBe('none'))
+  })
+
   it("shows the server's message when a save is refused", async () => {
     api.setValues.mockImplementation(async () => { throw new Error("'na' is not allowed for cancer_type (value 'COAD polyp') (ref abc)") })
     const onChanged = renderTable(cancerType)

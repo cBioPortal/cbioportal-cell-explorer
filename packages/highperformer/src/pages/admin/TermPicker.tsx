@@ -125,7 +125,8 @@ export default function TermPicker({ field, name, ontologies, placeholders, entr
       options={options}
       notFoundContent={<Text type={error ? 'danger' : 'secondary'}>{notFound}</Text>}
       disabled={disabled}
-      onChange={(target: string) => {
+      // onSelect, not onChange: picking the current (suggested) target again confirms it.
+      onSelect={(target: string) => {
         search('')
         onPick(target)
       }}
