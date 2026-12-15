@@ -33,6 +33,12 @@ interface Row {
   hit?: TermSearchDataset
 }
 
+function countLine(n: number, terms: number): string {
+  if (terms === 0) return `${n.toLocaleString()} ${n === 1 ? 'dataset' : 'datasets'}`
+  const what = terms === 1 ? 'this term' : terms === 2 ? 'both terms' : `all ${terms} terms`
+  return `${n.toLocaleString()} ${n === 1 ? 'dataset has' : 'datasets have'} ${what}`
+}
+
 function lastChange(iso: string | null): string {
   if (!iso) return '—'
   const t = parseServerTime(iso)
@@ -394,6 +400,9 @@ export default function OntologyDatasets() {
       />
       {coverageError && <Alert type="error" showIcon title={coverageError} style={{ marginBottom: 16 }} />}
       {error && <Alert type="error" showIcon title={error} style={{ marginBottom: 16 }} />}
+      {!waiting && !coverageError && !error && (
+        <div style={{ marginBottom: 8 }}><Text type="secondary">{countLine(shown.length, ids.length === 0 ? 0 : termCols.length)}</Text></div>
+      )}
       <Table<Row>
         rowKey="slug"
         size="small"

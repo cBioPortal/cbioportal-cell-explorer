@@ -359,3 +359,35 @@ describe('OntologyDatasets, terms chosen', () => {
     expect(slugs()).toEqual(['all'])
   })
 })
+
+describe('OntologyDatasets, result count', () => {
+  it('counts datasets with no term, after filters', async () => {
+    renderIt()
+    expect(await screen.findByText('4 datasets')).toBeTruthy()
+    fireEvent.click(screen.getByRole('switch', { name: 'Hide derived' }))
+    expect(screen.getByText('3 datasets')).toBeTruthy()
+    fireEvent.click(screen.getByRole('switch', { name: 'Has suggestions to confirm' }))
+    expect(screen.getByText('1 dataset')).toBeTruthy()
+  })
+
+  it('counts datasets that have the terms, after filters', async () => {
+    renderIt(both)
+    expect(await screen.findByText('3 datasets have both terms')).toBeTruthy()
+    fireEvent.click(screen.getByRole('switch', { name: 'Hide derived' }))
+    expect(screen.getByText('2 datasets have both terms')).toBeTruthy()
+    fireEvent.mouseDown(screen.getByLabelText('Collection'))
+    fireEvent.click(await screen.findByTitle('HTAN'))
+    expect(screen.getByText('1 dataset has both terms')).toBeTruthy()
+  })
+
+  it('words the count for one term and for three or more', async () => {
+    termSearch.mockResolvedValue({ ...response, terms: [response.terms[0]] })
+    renderIt(`/admin/ontology?term=${MAC}`)
+    expect(await screen.findByText('3 datasets have this term')).toBeTruthy()
+    cleanup()
+    termSearch.mockResolvedValue({ ...response, terms: [...response.terms, { term_id: 'X:1', label: 'x' }] })
+    renderIt(`/admin/ontology?term=${MAC}&term=${NB}&term=X:1`)
+    expect(await screen.findByText('3 datasets have all 3 terms')).toBeTruthy()
+  })
+})
+
