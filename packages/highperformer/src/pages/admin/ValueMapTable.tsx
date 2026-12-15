@@ -38,7 +38,11 @@ function Status({ entry }: { entry: MapEntry | null }) {
   return (
     <span>
       <Tag color="blue">suggested</Tag>
-      {entry.source && <Text type="secondary">{SOURCE_TEXT[entry.source] ?? entry.source}</Text>}
+      {entry.source && (
+        <div>
+          <Text type="secondary" style={{ fontSize: 12, whiteSpace: 'nowrap' }}>{SOURCE_TEXT[entry.source] ?? entry.source}</Text>
+        </div>
+      )}
     </span>
   )
 }
@@ -137,18 +141,18 @@ export default function ValueMapTable({ slug, map, onChanged }: Props) {
       v.entry && <Button size="small" disabled={busy} onClick={() => void save(v.value, null)}>Clear</Button>,
   }
   const columns: ColumnsType<ValueRow> = [
-    { title: 'Value in dataset', key: 'value', width: 220, render: (_, v) => <ValueText value={v.value} /> },
+    { title: 'Value in dataset', key: 'value', width: 150, render: (_, v) => <ValueText value={v.value} /> },
     {
       title: 'Cells',
       key: 'cells',
-      width: 90,
+      width: 70,
       render: (_, v) => (v.cells == null ? <Text type="secondary">—</Text> : formatCount(v.cells)),
     },
     {
       title: 'Maps to',
       key: 'target',
       render: (_, v) => (
-        <Space size={4} wrap>
+        <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 4 }}>
           <TermPicker
             field={map.field}
             name={v.value}
@@ -164,14 +168,14 @@ export default function ValueMapTable({ slug, map, onChanged }: Props) {
               {`use ${v.entry.replaced_by}`}
             </Button>
           )}
-        </Space>
+        </div>
       ),
     },
-    { title: 'Status', key: 'status', width: 200, render: (_, v) => <Status entry={v.entry} /> },
+    { title: 'Status', key: 'status', width: 110, render: (_, v) => <Status entry={v.entry} /> },
     {
       title: '',
       key: 'actions',
-      width: 120,
+      width: 100,
       render: (_, v) =>
         v.entry && (
           <div>
@@ -231,10 +235,14 @@ export default function ValueMapTable({ slug, map, onChanged }: Props) {
         </Space>
       </div>
       <Table<ValueRow>
+        // Keyed by filter so a new filter starts on its first page.
+        key={filter}
         size="small"
         rowKey="value"
         dataSource={shown}
         columns={columns}
+        // Fixed widths keep the table inside its card; the term picker takes what is left.
+        tableLayout="fixed"
         locale={{ emptyText: filter === 'all' ? 'No values' : `No ${filter} values` }}
         pagination={PAGINATION}
         expandable={{

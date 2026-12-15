@@ -279,6 +279,15 @@ describe('ValueMapTable', () => {
     expect(within(cell('COAD polyp', actions)).queryAllByRole('button')).toHaveLength(0)
   })
 
+  it('goes back to the first page when the filter changes', () => {
+    const many = Array.from({ length: 120 }, (_, i) => row(`v${i}`, 1, i % 2 ? entry('CL:1', 'x', { status: 'confirmed' }) : null))
+    renderTable(fieldMap('cell_type', many))
+    fireEvent.click(screen.getByTitle('2'))
+    expect(screen.getByText('v50', { selector: 'td' })).toBeTruthy()
+    fireEvent.click(screen.getByText('Unmapped 60'))
+    expect(screen.getByText('v0', { selector: 'td' })).toBeTruthy()
+  })
+
   it('shows 50 values a page', () => {
     const many = Array.from({ length: 60 }, (_, i) => row(`v${i}`, 1))
     renderTable(fieldMap('cell_type', many))

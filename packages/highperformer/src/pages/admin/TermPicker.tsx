@@ -116,7 +116,7 @@ export default function TermPicker({ field, name, ontologies, placeholders, entr
       size="small"
       // A mapped value reads as text until opened, like the mockup's plain rows.
       variant={entry ? 'borderless' : 'outlined'}
-      style={{ width: 320 }}
+      style={{ flex: '1 1 150px', minWidth: 150, maxWidth: 320 }}
       popupMatchSelectWidth={420}
       placeholder={`Search ${ontologies.join(' / ') || 'terms'}…`}
       value={entry?.target ?? null}
