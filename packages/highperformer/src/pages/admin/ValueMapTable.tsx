@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Button, Space, Table, Tag, Typography, message } from 'antd'
+import { Button, Segmented, Space, Table, Tag, Typography, message } from 'antd'
 import type { ColumnsType } from 'antd/es/table'
 import { formatCount } from '../../utils/formatCount'
 import { formatServerTime } from './adminFormat'
@@ -22,6 +22,15 @@ const FLAG_TEXT: Record<NonNullable<MapEntry['flag']>, string> = {
 const PAGINATION = { pageSize: 50, hideOnSinglePage: true, showSizeChanger: false }
 
 const errorText = (e: unknown) => (e instanceof Error ? e.message : String(e))
+
+type Filter = 'all' | 'suggested' | 'unmapped' | 'mapped' | 'flagged'
+const FILTER_TEST: Record<Filter, (v: ValueRow) => boolean> = {
+  all: () => true,
+  suggested: (v) => v.entry?.status === 'suggested',
+  unmapped: (v) => !v.entry,
+  mapped: (v) => v.entry?.status === 'confirmed',
+  flagged: (v) => v.entry?.flag != null,
+}
 
 function Status({ entry }: { entry: MapEntry | null }) {
   if (!entry) return <Tag>unmapped</Tag>
@@ -92,6 +101,7 @@ interface Props {
 export default function ValueMapTable({ slug, map, onChanged }: Props) {
   const [busy, setBusy] = useState(false)
   const [historyOpen, setHistoryOpen] = useState<string[]>([])
+  const [filter, setFilter] = useState<Filter>('all')
 
   /** Resolves true when the change was saved. */
   const run = async (action: () => Promise<BatchResult>): Promise<boolean> => {
@@ -157,34 +167,55 @@ export default function ValueMapTable({ slug, map, onChanged }: Props) {
         </Space>
       ),
     },
+    { title: 'Status', key: 'status', width: 200, render: (_, v) => <Status entry={v.entry} /> },
     {
-      title: 'Status',
-      key: 'status',
-      width: 230,
-      render: (_, v) => (
-        <Space size={4}>
-          <Status entry={v.entry} />
-          {v.entry?.status === 'suggested' && (
-            <Button type="link" size="small" style={{ padding: 0 }} disabled={busy} onClick={() => confirmOne(v.value)}>
-              confirm
-            </Button>
-          )}
-          {v.entry && <a onClick={() => toggleHistory(v.value)}>history</a>}
-        </Space>
-      ),
+      title: '',
+      key: 'actions',
+      width: 120,
+      render: (_, v) =>
+        v.entry && (
+          <div>
+            {v.entry.status === 'suggested' && (
+              <div>
+                <Button type="link" size="small" style={{ padding: 0 }} disabled={busy} onClick={() => confirmOne(v.value)}>
+                  Confirm
+                </Button>
+              </div>
+            )}
+            <Space size={4}>
+              <Button type="link" size="small" style={{ padding: 0 }} onClick={() => toggleHistory(v.value)}>
+                History
+              </Button>
+              <Text type="secondary">·</Text>
+              <Button type="link" size="small" style={{ padding: 0 }} disabled={busy} onClick={() => void save(v.value, null)}>
+                Clear
+              </Button>
+            </Space>
+          </div>
+        ),
     },
-    clearColumn,
   ]
 
   const cells = map.values.reduce((n, v) => n + (v.cells ?? 0), 0)
+  const options: Array<{ value: Filter; label: string }> = [
+    { value: 'all', label: `All ${map.values.length}` },
+    { value: 'suggested', label: `Suggested ${map.counts.suggested}` },
+    { value: 'unmapped', label: `Unmapped ${map.counts.unmapped}` },
+    { value: 'mapped', label: `Mapped ${map.counts.mapped}` },
+    ...(map.counts.flagged > 0 ? [{ value: 'flagged' as const, label: `Flagged ${map.counts.flagged}` }] : []),
+  ]
+  const shown = map.values.filter(FILTER_TEST[filter])
   const hasCells = map.values.some((v) => v.cells != null)
 
   return (
     <div>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
-        <Text type="secondary">
-          {`${plural(map.values.length, 'value')}${hasCells ? ` · ${formatCount(cells)} cells` : ''}`}
-        </Text>
+        <Space size={12} wrap>
+          <Text type="secondary">
+            {`${plural(map.values.length, 'value')}${hasCells ? ` · ${formatCount(cells)} cells` : ''}`}
+          </Text>
+          <Segmented<Filter> size="small" value={filter} onChange={setFilter} options={options} />
+        </Space>
         <Space size={8}>
           <Button size="small" disabled={busy} onClick={() => void run(() => runSuggestions(slug, map.field))}>
             Suggest
@@ -202,8 +233,9 @@ export default function ValueMapTable({ slug, map, onChanged }: Props) {
       <Table<ValueRow>
         size="small"
         rowKey="value"
-        dataSource={map.values}
+        dataSource={shown}
         columns={columns}
+        locale={{ emptyText: filter === 'all' ? 'No values' : `No ${filter} values` }}
         pagination={PAGINATION}
         expandable={{
           expandedRowKeys: historyOpen,

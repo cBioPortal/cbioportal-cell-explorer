@@ -140,21 +140,21 @@ describe('ValueMapTable', () => {
 
   it('confirms one suggestion from its row', async () => {
     const onChanged = renderTable(disease)
-    expect(within(valueRow('healthy')).getByRole('button', { name: 'confirm' })).toBeTruthy()
-    fireEvent.click(within(valueRow('healthy')).getByRole('button', { name: 'confirm' }))
+    expect(within(valueRow('healthy')).getByRole('button', { name: 'Confirm' })).toBeTruthy()
+    fireEvent.click(within(valueRow('healthy')).getByRole('button', { name: 'Confirm' }))
     await waitFor(() => expect(onChanged).toHaveBeenCalled())
     expect(api.confirmSuggestions).toHaveBeenCalledWith('crc', 'disease', ['healthy'])
   })
 
   it('offers no row confirm on confirmed or unmapped values', () => {
     renderTable(cancerType)
-    expect(within(valueRow('COAD')).queryByRole('button', { name: 'confirm' })).toBeNull()
-    expect(within(valueRow('COAD polyp')).queryByRole('button', { name: 'confirm' })).toBeNull()
+    expect(within(valueRow('COAD')).queryByRole('button', { name: 'Confirm' })).toBeNull()
+    expect(within(valueRow('COAD polyp')).queryByRole('button', { name: 'Confirm' })).toBeNull()
   })
 
   it("closes a value's history when it is cleared", async () => {
     const onChanged = renderTable(cancerType)
-    fireEvent.click(within(valueRow('READ')).getByText('history'))
+    fireEvent.click(within(valueRow('READ')).getByRole('button', { name: 'History' }))
     expect(await screen.findByText('No changes yet.')).toBeTruthy()
     fireEvent.click(within(valueRow('READ')).getByRole('button', { name: 'Clear' }))
     await waitFor(() => expect(onChanged).toHaveBeenCalled())
@@ -209,7 +209,7 @@ describe('ValueMapTable', () => {
       new_target: 'COAD', new_status: 'confirmed', action: 'set', actor: 'admin@x', at: '2026-12-15T10:40:00Z',
     }])
     renderTable(cancerType)
-    fireEvent.click(within(valueRow('COAD')).getByText('history'))
+    fireEvent.click(within(valueRow('COAD')).getByRole('button', { name: 'History' }))
     await waitFor(() => expect(api.valueHistory).toHaveBeenCalledWith('crc', 'cancer_type', 'COAD'))
     expect(await screen.findByText(/admin@x · set/)).toBeTruthy()
   })
@@ -236,6 +236,47 @@ describe('ValueMapTable', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Confirm 1 suggestion' }))
     await waitFor(() => expect(onChanged).toHaveBeenCalled())
     expect(api.confirmSuggestions).toHaveBeenCalledWith('crc', 'disease', null)
+  })
+
+  it('filters values by status', () => {
+    renderTable(cancerType)
+    const shown = () => Array.from(document.querySelectorAll<HTMLElement>('tr[data-row-key]')).map((tr) => tr.dataset.rowKey)
+    fireEvent.click(screen.getByText('Unmapped 2'))
+    expect(shown()).toEqual(['COAD polyp', 'READ polyp'])
+    fireEvent.click(screen.getByText('Mapped 2'))
+    expect(shown()).toEqual(['COAD', 'READ'])
+    fireEvent.click(screen.getByText('Suggested 1'))
+    expect(shown()).toEqual(['normal'])
+    fireEvent.click(screen.getByText('All 5'))
+    expect(shown()).toHaveLength(5)
+  })
+
+  it('shows Flagged only when something is flagged', () => {
+    renderTable(cancerType)
+    expect(screen.queryByText(/^Flagged/)).toBeNull()
+    cleanup()
+    renderTable(fieldMap('disease', [
+      row('crc', 10, entry('MONDO:0000001', 'old term', { status: 'confirmed', flag: 'deprecated' })),
+      row('polyp', 5, entry('MONDO:0021392', 'polyp', { status: 'confirmed' })),
+    ]))
+    fireEvent.click(screen.getByText('Flagged 1'))
+    expect(document.querySelector('tr[data-row-key="crc"]')).toBeTruthy()
+    expect(document.querySelector('tr[data-row-key="polyp"]')).toBeNull()
+  })
+
+  it('says when a filter leaves nothing', () => {
+    renderTable(disease)
+    fireEvent.click(screen.getByText('Unmapped 0'))
+    expect(screen.getByText('No unmapped values')).toBeTruthy()
+  })
+
+  it('keeps status and actions in separate columns', () => {
+    renderTable(cancerType)
+    const cell = (value: string, i: number) => valueRow(value).querySelectorAll('td')[i] as HTMLElement
+    const status = 3, actions = 4
+    expect(within(cell('normal', status)).queryAllByRole('button')).toHaveLength(0)
+    for (const name of ['Confirm', 'History', 'Clear']) expect(within(cell('normal', actions)).getByRole('button', { name })).toBeTruthy()
+    expect(within(cell('COAD polyp', actions)).queryAllByRole('button')).toHaveLength(0)
   })
 
   it('shows 50 values a page', () => {

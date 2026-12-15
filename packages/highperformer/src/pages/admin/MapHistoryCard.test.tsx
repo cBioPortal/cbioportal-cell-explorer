@@ -29,11 +29,11 @@ const batch = (id: string, extra: Partial<MapBatch> = {}): MapBatch => ({
   batch_id: id, action: 'suggest', actor: 'system', at: '2026-12-10T09:00:00', field_keys: ['disease'], count: 7, rows: [], ...extra,
 })
 
-function renderCard(onChanged = vi.fn(async () => {}), refresh = 0) {
+function renderCard(onChanged = vi.fn(async () => {}), refresh = 0, field?: string) {
   const value = { fields } as unknown as AdminData
   const ui = (r: number) => (
     <AdminDataContext.Provider value={value}>
-      <MapHistoryCard slug="alpha" fields={FIELD_CHOICES} refresh={r} onChanged={onChanged} />
+      <MapHistoryCard slug="alpha" fields={FIELD_CHOICES} refresh={r} onChanged={onChanged} field={field} />
     </AdminDataContext.Provider>
   )
   const { rerender } = render(ui(refresh))
@@ -143,5 +143,21 @@ describe('MapHistoryCard', () => {
     expect(at).toBe(new Date(2026, 11, 10, 9, 30, 0).toISOString())
     expect(key).toBe('tissue')
     await waitFor(() => expect(onChanged).toHaveBeenCalled())
+  })
+  it('starts restore at the given field', async () => {
+    api.listMapHistory.mockResolvedValue([])
+    renderCard(undefined, 0, 'tissue')
+    fireEvent.click(screen.getByRole('button', { name: 'Restore map as of…' }))
+    const modal = (await screen.findByText('Restore map', { selector: '.ant-modal-title' })).closest('.ant-modal') as HTMLElement
+    expect(within(modal).getByTitle('Tissue', { exact: true }).closest('.ant-select-content, .ant-select-selector, .ant-select')).toBeTruthy()
+    expect(within(modal).queryByTitle('All fields')).toBeNull()
+  })
+
+  it('starts restore at All fields without a field, or with an unknown one', async () => {
+    api.listMapHistory.mockResolvedValue([])
+    renderCard(undefined, 0, 'nope')
+    fireEvent.click(screen.getByRole('button', { name: 'Restore map as of…' }))
+    const modal = (await screen.findByText('Restore map', { selector: '.ant-modal-title' })).closest('.ant-modal') as HTMLElement
+    expect(within(modal).getByTitle('All fields')).toBeTruthy()
   })
 })

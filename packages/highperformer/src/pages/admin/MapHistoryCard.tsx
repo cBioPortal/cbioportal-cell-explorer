@@ -33,10 +33,12 @@ interface Props {
   refresh: number
   /** Reload the map after an undo or restore. */
   onChanged: () => Promise<void>
+  /** The field a restore starts at; All fields when absent or not listed. */
+  field?: string
 }
 
 /** Who changed the value map and when, with undo per batch and restore to a time. */
-export default function MapHistoryCard({ slug, fields: choices, refresh, onChanged }: Props) {
+export default function MapHistoryCard({ slug, fields: choices, refresh, onChanged, field }: Props) {
   const { fields } = useAdminContext()
   const labelOf = (key: string) => fields.find((f) => f.key === key)?.label ?? key
 
@@ -48,7 +50,8 @@ export default function MapHistoryCard({ slug, fields: choices, refresh, onChang
   const [open, setOpen] = useState<string[]>([])
   const [restoring, setRestoring] = useState(false)
   const [at, setAt] = useState<Dayjs | null>(null)
-  const [fieldKey, setFieldKey] = useState(ALL)
+  const startKey = field && choices.some((c) => c.key === field) ? field : ALL
+  const [fieldKey, setFieldKey] = useState(startKey)
 
   // Only the newest first-page load may land.
   const latest = useRef(0)
@@ -104,7 +107,7 @@ export default function MapHistoryCard({ slug, fields: choices, refresh, onChang
   const closeRestore = () => {
     setRestoring(false)
     setAt(null)
-    setFieldKey(ALL)
+    setFieldKey(startKey)
   }
 
   return (
