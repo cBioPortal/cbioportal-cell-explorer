@@ -133,7 +133,7 @@ export default function OntologySearch() {
   const options = hits
     .filter((h) => !ids.includes(h.term_id))
     .map((h) => ({ value: h.term_id, label: `${h.term_id} — ${h.label}`, hit: h }))
-  const notFound = searchError ?? (text.trim().length < MIN_QUERY ? 'Type 2 or more letters' : 'No matching terms')
+  const notFound = searchError ?? (searching ? 'Searching…' : text.trim().length < MIN_QUERY ? 'Type 2 or more letters' : 'No matching terms')
 
   const termCols = result?.terms ?? ids.map((id) => ({ term_id: id, label: labels[id] ?? id }))
   const rows = (result?.datasets ?? []).filter((d) => !(hideDerived && d.primary_status === 'derived'))
@@ -212,7 +212,7 @@ export default function OntologySearch() {
             <Switch aria-label="Hide derived" checked={hideDerived} onChange={setHideDerived} />
             Hide derived
           </Space>
-          <Text type="secondary">Matches the term or anything under it · only confirmed mappings · cells counted per dataset, not added up</Text>
+          <Text type="secondary">Matches the term or anything under it · {includeSuggested ? 'confirmed and suggested mappings' : 'only confirmed mappings'} · cells counted per dataset, not added up</Text>
         </Space>
       </Card>
 
@@ -234,7 +234,7 @@ export default function OntologySearch() {
                   'All matching datasets are derived. Turn off Hide derived to see them.'
                 ) : (
                 <div>
-                  No dataset has a confirmed mapping to these terms.
+                  {includeSuggested ? 'No dataset has a mapping to these terms.' : 'No dataset has a confirmed mapping to these terms.'}
                   <br />
                   <Link to="/admin/ontology?tab=coverage">See which datasets still need mapping on Coverage →</Link>
                 </div>

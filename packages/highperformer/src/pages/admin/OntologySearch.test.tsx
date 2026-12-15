@@ -106,6 +106,26 @@ describe('OntologySearch', () => {
     expect(within(screen.getByText('Kid').closest('tr') as HTMLElement).getByText('derived from Parent Atlas')).toBeTruthy()
   })
 
+  it('says Searching while a term search is in flight', async () => {
+    searchAnyTerms.mockReturnValue(new Promise(() => {}))
+    renderSearch()
+    fireEvent.mouseDown(box())
+    fireEvent.change(box(), { target: { value: 'macro' } })
+    expect(await screen.findByText('Searching…')).toBeTruthy()
+    expect(screen.queryByText('No matching terms')).toBeNull()
+  })
+
+  it('empty state and hint follow Include suggestions', async () => {
+    termSearch.mockResolvedValue({ terms: response.terms, datasets: [] })
+    renderSearch(`/admin/ontology?term=${MAC}`)
+    expect(await screen.findByText('No dataset has a confirmed mapping to these terms.')).toBeTruthy()
+    expect(screen.getByText(/only confirmed mappings/)).toBeTruthy()
+    fireEvent.click(screen.getByRole('switch', { name: 'Include suggestions' }))
+    expect(await screen.findByText('No dataset has a mapping to these terms.')).toBeTruthy()
+    expect(screen.getByText(/confirmed and suggested mappings/)).toBeTruthy()
+    expect(screen.queryByText(/only confirmed mappings/)).toBeNull()
+  })
+
   it('hide derived filters rows', async () => {
     renderSearch(`/admin/ontology?term=${MAC}&term=${NB}`)
     await screen.findByText('Macrophages')
