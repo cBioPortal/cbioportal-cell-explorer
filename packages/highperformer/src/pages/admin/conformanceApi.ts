@@ -16,8 +16,8 @@ export async function getConformance(slug: string, store: string): Promise<Confo
   }
 }
 
-/** Conformance of one store; refetched when the store changes, and only the newest answer is kept. */
-export function useConformance(slug: string | undefined, storeId: string | undefined): Conformance | undefined {
+/** Conformance of one store; refetched when the store or `version` changes, and only the newest answer is kept. */
+export function useConformance(slug: string | undefined, storeId: string | undefined, version = 0): Conformance | undefined {
   const [state, setState] = useState<{ key: string; value: Conformance } | null>(null)
   const key = slug && storeId ? `${slug}/${storeId}` : null
   useEffect(() => {
@@ -29,6 +29,6 @@ export function useConformance(slug: string | undefined, storeId: string | undef
     return () => {
       stale = true
     }
-  }, [slug, storeId])
+  }, [slug, storeId, version])
   return state && state.key === key ? state.value : undefined
 }

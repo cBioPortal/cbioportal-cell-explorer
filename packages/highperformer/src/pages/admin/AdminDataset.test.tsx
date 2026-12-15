@@ -8,7 +8,8 @@ import { refreshMetadata, deleteDataset, updateDataset } from './saveDataset'
 import { activateStore, listStores, preflightStore, refreshStore, type AdminStore } from './storesApi'
 
 vi.mock('./storesApi', () => ({ listStores: vi.fn(), preflightStore: vi.fn(), activateStore: vi.fn(), refreshStore: vi.fn() }))
-vi.mock('./conformanceApi', () => ({ useConformance: () => undefined }))
+const useConformance = vi.hoisted(() => vi.fn((..._a: unknown[]) => undefined))
+vi.mock('./conformanceApi', () => ({ useConformance }))
 vi.mock('./saveDataset', async (orig) => ({ ...(await orig<object>()), refreshMetadata: vi.fn(), deleteDataset: vi.fn(), updateDataset: vi.fn() }))
 
 beforeAll(() => {
@@ -115,6 +116,16 @@ function metadata(overrides: Partial<Metadata> = {}): Metadata {
 }
 
 describe('AdminDataset', () => {
+  it('refetches the level each time the Overview tab is shown again', async () => {
+    renderAt('/admin/datasets/alpha', [dataset({})])
+    await waitFor(() => expect(listStores).toHaveBeenCalled())
+    const versions = () => new Set(useConformance.mock.calls.map((c) => c[2]))
+    const before = versions().size
+    fireEvent.click(screen.getByRole('tab', { name: 'Config' }))
+    fireEvent.click(screen.getByRole('tab', { name: 'Overview' }))
+    await waitFor(() => expect(versions().size).toBeGreaterThan(before))
+  })
+
   it('shows not-found for unknown slug', () => {
     renderAt('/admin/datasets/nope', [dataset({})])
     expect(screen.getByText('No dataset with slug nope')).toBeTruthy()
