@@ -36,6 +36,23 @@ describe('OntologyLookup', () => {
     expect(searchOntology).toHaveBeenCalledWith('CL', 'b cell')
   })
 
+  it('offers example searches for the ontology and runs one when clicked', async () => {
+    searchOntology.mockResolvedValue([])
+    render(<OntologyLookup ontology="MmusDv" publisher="OBO Foundry" label={label} />)
+    expect(screen.getByText('Try:')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Theiler stage 22' }))
+    expect((screen.getByRole('textbox') as HTMLInputElement).value).toBe('Theiler stage 22')
+    await flush()
+    expect(searchOntology).toHaveBeenCalledWith('MmusDv', 'Theiler stage 22')
+    expect(screen.queryByText('Try:')).toBeNull()
+  })
+
+  it('shows no examples for an ontology without any', () => {
+    render(<OntologyLookup ontology="XYZ" publisher="Nobody" label={label} />)
+    expect(screen.queryByText('Try:')).toBeNull()
+    expect(screen.getByText('Type 2 or more letters')).toBeTruthy()
+  })
+
   it('shows Searching while in flight', async () => {
     searchOntology.mockReturnValue(new Promise(() => {}))
     render(<OntologyLookup ontology="CL" publisher="OBO Foundry" label={label} />)

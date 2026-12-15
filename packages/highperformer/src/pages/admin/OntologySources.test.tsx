@@ -107,6 +107,16 @@ describe('OntologySources', () => {
     expect(within(rowOf('genes/GENCODE/human')).getByText('62,000 genes')).toBeTruthy()
   })
 
+  it('each row shows brief examples under Used for', async () => {
+    renderAt()
+    await screen.findByText('Cell Ontology')
+    expect(within(rowOf('ontology/CL/')).getByText('e.g. T cell, alveolar macrophage')).toBeTruthy()
+    expect(within(rowOf('ontology/PATO/')).getByText('e.g. female, male, normal')).toBeTruthy()
+    expect(within(rowOf('genes/GENCODE/human')).getByText('e.g. TP53, CD8A')).toBeTruthy()
+    expect(within(rowOf('genes/GENCODE/mouse')).getByText('e.g. Trp53, Cd8a')).toBeTruthy()
+    expect(within(rowOf('builtin/NCBITaxon/')).getByText('e.g. Homo sapiens, Mus musculus')).toBeTruthy()
+  })
+
   it('NCBITaxon shows built in', async () => {
     renderAt()
     await screen.findByText('NCBI Taxonomy')

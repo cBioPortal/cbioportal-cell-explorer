@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Alert, Button, Input, Spin, Tag, Typography } from 'antd'
 import { getTermDetail, searchOntology } from './ontologyApi'
 import type { OntologyHit, TermDetail } from './ontologyApi'
+import { LOOKUP_EXAMPLES } from './ontologyExamples'
 
 const { Text } = Typography
 
@@ -157,6 +158,13 @@ export default function OntologyLookup({ ontology, publisher, label }: { ontolog
           <div style={{ marginTop: 8 }}>
             {searching ? (
               <Text type="secondary">Searching…</Text>
+            ) : text.trim().length === 0 && LOOKUP_EXAMPLES[ontology] ? (
+              <div>
+                <Text type="secondary">Try:</Text>
+                {LOOKUP_EXAMPLES[ontology].map((q) => (
+                  <Button key={q} type="link" size="small" onClick={() => search(q)}>{q}</Button>
+                ))}
+              </div>
             ) : text.trim().length < MIN_QUERY ? (
               <Text type="secondary">Type 2 or more letters</Text>
             ) : hits.length === 0 && !error ? (

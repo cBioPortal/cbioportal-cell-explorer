@@ -4,6 +4,7 @@ import type { ColumnsType } from 'antd/es/table'
 import { getReference, getTermLabel } from './ontologyApi'
 import type { ReferenceField, ReferenceSource } from './ontologyApi'
 import OntologyLookup from './OntologyLookup'
+import { rowExamples } from './ontologyExamples'
 import { useAdminContext } from './useAdminData'
 
 const { Text } = Typography
@@ -159,7 +160,21 @@ export default function OntologySources() {
         </div>
       ),
     },
-    { title: 'Used for', key: 'used', render: (_, s) => usedFor(s) || '—' },
+    {
+      title: 'Used for',
+      key: 'used',
+      render: (_, s) => {
+        const examples = rowExamples(s.name, s.organism)
+        return (
+          <div>
+            {usedFor(s) || '—'}
+            {examples.length > 0 && (
+              <div><Text type="secondary" style={{ fontSize: 12 }}>{`e.g. ${examples.join(', ')}`}</Text></div>
+            )}
+          </div>
+        )
+      },
+    },
     { title: 'Version', key: 'version', render: (_, s) => s.version ?? '—' },
     { title: 'Terms', key: 'terms', render: (_, s) => termsText(s) },
     {
