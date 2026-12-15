@@ -1702,6 +1702,8 @@ export interface components {
             derived_from: string[];
             /** Level */
             level: string;
+            /** Missing */
+            missing: components["schemas"]["MissingItem"][];
             /** Fields */
             fields: components["schemas"]["FieldCoverage"][];
             /** Unconfirmed */
