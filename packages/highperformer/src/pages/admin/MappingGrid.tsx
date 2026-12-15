@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
-import { Link } from 'react-router-dom'
-import { Checkbox, Input, Popover, Space, Table, Tag, Tooltip, Typography } from 'antd'
+import { Link, useSearchParams } from 'react-router-dom'
+import { Button, Checkbox, Input, Popover, Segmented, Space, Table, Tag, Tooltip, Typography } from 'antd'
 import type { ColumnsType } from 'antd/es/table'
 import { displayName, groupDatasets, type DatasetGroup } from './datasetGroups'
 import BindingPicker from './BindingPicker'
@@ -144,16 +144,45 @@ interface Props {
   fields: AdminField[]
 }
 
+/** Link to the Mapping grid on one field, optionally applying a column to some datasets. */
+export function mappingHref({ field, column, datasets }: { field?: string; column?: string; datasets?: string[] } = {}): string {
+  const p = new URLSearchParams({ tab: 'mapping' })
+  if (field) p.set('field', field)
+  if (column) p.set('column', column)
+  if (datasets?.length) p.set('datasets', datasets.join(','))
+  return `/admin/fields?${p.toString()}`
+}
+
 export default function MappingGrid({ datasets, collections, fields }: Props) {
+  const [params, setParams] = useSearchParams()
   const [query, setQuery] = useState('')
   const [onlyAttention, setOnlyAttention] = useState(false)
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set())
 
-  const ordered = useMemo(() => enabledFilters(fields), [fields])
+  const filters = useMemo(() => enabledFilters(fields), [fields])
+  const only = fields.find((f) => f.key === params.get('field'))
+  const showAll = params.get('show') === 'all'
+  // One field (from a link), every field (filters first), or the turned-on filters.
+  const ordered = useMemo(() => {
+    if (only) return [only]
+    if (!showAll) return filters
+    const rest = fields.filter((f) => !filters.includes(f)).sort((a, b) => a.label.localeCompare(b.label))
+    return [...filters, ...rest]
+  }, [only, showAll, filters, fields])
   const coverage = useMemo(() => filterCoverage(datasets, ordered), [datasets, ordered])
+  const setParam = (key: string, value: string | null) =>
+    setParams(
+      (prev) => {
+        const next = new URLSearchParams(prev)
+        if (value == null) next.delete(key)
+        else next.set(key, value)
+        return next
+      },
+      { replace: true },
+    )
 
   const rows: Row[] = useMemo(() => {
-    const groups = groupDatasets(datasets, collections, { query, problem: null }, ordered)
+    const groups = groupDatasets(datasets, collections, { query, problem: null }, filters)
     return groups
       .map((g): Row => {
         const children: Row[] = g.datasets
@@ -162,7 +191,7 @@ export default function MappingGrid({ datasets, collections, fields }: Props) {
         return { key: `group:${g.id ?? 'none'}`, kind: 'group', group: g, children }
       })
       .filter((r) => r.kind === 'group' && r.children.length > 0)
-  }, [datasets, collections, ordered, query, onlyAttention])
+  }, [datasets, collections, filters, ordered, query, onlyAttention])
 
   const expandedRowKeys = rows.map((r) => r.key).filter((k) => !collapsed.has(k))
   const toggle = (key: string) =>
@@ -234,10 +263,30 @@ export default function MappingGrid({ datasets, collections, fields }: Props) {
   return (
     <Space orientation="vertical" size="middle" style={{ width: '100%' }}>
       <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
-        <Text type="secondary">
-          Which column or constant feeds each filter. Click a cell to change it; changes save immediately.
-        </Text>
+        {only ? (
+          <Space>
+            <Text>Showing only {only.label}.</Text>
+            <Button type="link" size="small" style={{ padding: 0 }} onClick={() => setParam('field', null)}>
+              Show all
+            </Button>
+          </Space>
+        ) : (
+          <Text type="secondary">
+            Which column or constant feeds each field. Click a cell to change it; changes save immediately.
+          </Text>
+        )}
         <Space wrap>
+          {!only && (
+            <Segmented
+              size="small"
+              value={showAll ? 'all' : 'filters'}
+              onChange={(v) => setParam('show', v === 'all' ? 'all' : null)}
+              options={[
+                { value: 'filters', label: 'Filters' },
+                { value: 'all', label: 'All fields' },
+              ]}
+            />
+          )}
           <Checkbox checked={onlyAttention} onChange={(e) => setOnlyAttention(e.target.checked)} aria-label="Only needs attention">
             Only needs attention
           </Checkbox>

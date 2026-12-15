@@ -1,9 +1,11 @@
 import { useState, type ReactNode } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { Button, Modal, Select, Space, Switch, Table, Tooltip, Typography, message } from 'antd'
 import { ArrowDownOutlined, ArrowUpOutlined, PlusOutlined } from '@ant-design/icons'
 import { addFilter, reorderFilters, setFilterEnabled } from './filtersApi'
 import { errorText } from './fieldFormat'
 import { homepageState, homepageText } from './homepageState'
+import { mappingHref } from './MappingGrid'
 import { plural } from './statusIcons'
 import type { AdminDataset, AdminFilter } from './types'
 import { useAdminContext } from './useAdminData'
@@ -41,6 +43,7 @@ export default function FiltersSettings() {
   const [confirm, setConfirm] = useState<Confirm | null>(null)
   const [adding, setAdding] = useState(false)
   const [pick, setPick] = useState<string | undefined>()
+  const navigate = useNavigate()
 
   const enabledCount = filters.filter((f) => f.enabled).length
   const candidates = fields.filter((f) => f.filter == null)
@@ -107,7 +110,11 @@ export default function FiltersSettings() {
 
   const submitAdd = async () => {
     if (!pick) return
-    if (await save(() => addFilter(pick))) closeAdd()
+    if (await save(() => addFilter(pick))) {
+      closeAdd()
+      // Straight to the grid, where the new filter is fed dataset by dataset.
+      navigate(mappingHref({ field: pick }))
+    }
   }
 
   const columns = [
