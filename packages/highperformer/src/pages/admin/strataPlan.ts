@@ -82,6 +82,9 @@ export function missingShare(c: CategoricalCodes): number {
 
 const sameSet = (a: string[], b: string[]) => a.length === b.length && a.every((x) => b.includes(x))
 
+/** Whole percent, with one decimal near the 5% limit so 5.4% never reads as 5%. */
+const percent = (share: number) => (share * 100 < 10 ? (Math.round(share * 1000) / 10).toString() : Math.round(share * 100).toString())
+
 /** Why build-strata would refuse the plan, in the order an admin fixes them. */
 export function planProblems(
   plan: StrataPlan,
@@ -93,26 +96,37 @@ export function planProblems(
   if (!plan.addCoarseOnly) {
     for (const c of plan.atomic) {
       const share = opts.missing[c] ?? 0
-      if (share > MAX_MISSING) out.push(`${c}: ${Math.round(share * 100)}% of cells have no value (build-strata allows 5%).`)
+      if (share > MAX_MISSING) out.push(`${c}: ${percent(share)}% of cells have no value (build-strata allows 5%).`)
     }
     if (opts.groups != null && opts.groups > MAX_GROUPS) {
       out.push(`${opts.groups.toLocaleString('en-US')} groups is over the 50,000 limit. Drop a fine-grained column.`)
     }
   }
-  for (const t of plan.coarse) {
+  plan.coarse.forEach((t, i) => {
     const name = t.join(', ')
     if (t.some((c) => !plan.atomic.includes(c))) out.push(`Shortcut table ${name} uses a column that isn't in the grouping table.`)
     else if (opts.existingCoarse.some((e) => sameSet(e, t))) out.push(`Shortcut table ${name} already exists.`)
-  }
+    else if (plan.coarse.slice(0, i).some((e) => sameSet(e, t))) out.push(`Shortcut table ${name} is listed twice.`)
+  })
   return out
 }
 
 /** A strata table on disk, uncompressed: sum, sum of squares (float32) and non-zero count (int32) per group per gene. */
 export const tableBytes = (groups: number, nVars: number): number => 12 * groups * nVars
 
-/** Rough peak memory of a build: every table held at once, plus each cell's group id. */
-export const buildMemoryBytes = (groups: number[], nVars: number, nObs: number): number =>
-  12 * nVars * groups.reduce((a, b) => a + b, 0) + 4 * nObs
+/** Bytes per cell build-strata holds while it reads the raw data: a 30-gene batch and its squares and non-zero mask (~400), plus the cell-to-group mapping (8 per grouping column). */
+const PER_CELL = 400
+const PER_CELL_PER_AXIS = 8
+
+/**
+ * Rough peak memory of a build: the grouping table plus the largest shortcut
+ * table (they are derived one at a time), plus the per-cell working set while
+ * the raw data is read. A shortcut-only build reads no cells.
+ */
+export function buildMemoryBytes(p: { atomic: number; coarse: number[]; nVars: number; nObs: number; nAxes: number; addCoarseOnly: boolean }): number {
+  const tables = 12 * p.nVars * (p.atomic + Math.max(0, ...p.coarse))
+  return p.addCoarseOnly ? tables : tables + (PER_CELL + PER_CELL_PER_AXIS * p.nAxes) * p.nObs
+}
 
 /** `<path without .zarr>-strata.zarr`. */
 export function defaultStrataPath(path: string): string {
@@ -121,9 +135,12 @@ export function defaultStrataPath(path: string): string {
 
 /** The `build-strata --config` file. */
 export function strataYaml(plan: StrataPlan): string {
-  const coarse = ['coarse:', ...plan.coarse.map((t) => `  - [${t.join(', ')}]`)]
+  // Names are JSON-quoted (valid YAML) so '%mito', 'a: b' or 'true' stay strings.
+  const q = (c: string) => JSON.stringify(c)
+  // An empty `coarse:` would read as null, which build-strata rejects.
+  const coarse = plan.coarse.length ? ['coarse:', ...plan.coarse.map((t) => `  - [${t.map(q).join(', ')}]`)] : ['coarse: []']
   if (plan.addCoarseOnly) return ['add_coarse_only: true', ...coarse, ''].join('\n')
-  return ['atomic_axes:', ...plan.atomic.map((c) => `  - ${c}`), ...coarse, `max_atomic_cardinality: ${MAX_GROUPS}`, ''].join('\n')
+  return ['atomic_axes:', ...plan.atomic.map((c) => `  - ${q(c)}`), ...coarse, `max_atomic_cardinality: ${MAX_GROUPS}`, ''].join('\n')
 }
 
 /** Copy the store, build strata into the copy, upload it to the new path. */

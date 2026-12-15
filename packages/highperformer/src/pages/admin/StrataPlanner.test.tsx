@@ -59,7 +59,7 @@ describe('StrataPlanner', () => {
     await pickCellType()
     fireEvent.click(screen.getByRole('button', { name: /Count groups/ }))
     await screen.findByText('3 groups')
-    expect(screen.getByText(/- cell_type/)).toBeTruthy()
+    expect(screen.getByText(/- "cell_type"/)).toBeTruthy()
     expect(screen.getByRole('tab', { name: 'Cirro' })).toBeTruthy()
   })
 

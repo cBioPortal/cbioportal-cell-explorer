@@ -120,7 +120,6 @@ export default function StrataPlanner({ dataset, store, mode, counts = null, ope
     existingCoarse: strata?.coarse.map((c) => c.axes) ?? [],
   })
   const ready = counted && problems.length === 0
-  const groupsAll = [atomicCount?.groups ?? 0, ...coarse.map((t) => coarseCount(t)?.groups ?? 0)]
 
   const addTable = () => {
     setCoarse((prev) => [...prev, atomic.filter((c) => draft.includes(c))])
@@ -262,7 +261,16 @@ export default function StrataPlanner({ dataset, store, mode, counts = null, ope
           ]}
         />
       )}
-      {counted && <Text>Build memory: about {formatBytes(buildMemoryBytes(groupsAll, nVars, nObs))}</Text>}
+      {counted && <Text>Build memory: about {formatBytes(
+            buildMemoryBytes({
+              atomic: atomicCount.groups,
+              coarse: coarse.map((t) => coarseCount(t)?.groups ?? 0),
+              nVars,
+              nObs,
+              nAxes: atomic.length,
+              addCoarseOnly: shortcut,
+            }),
+          )}</Text>}
 
       {counted && problems.length > 0 && (
         <ul style={{ margin: 0, paddingLeft: 18 }}>

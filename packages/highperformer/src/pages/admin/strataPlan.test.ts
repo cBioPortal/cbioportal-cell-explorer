@@ -66,15 +66,30 @@ describe('planProblems', () => {
   it('shortcut-only needs a shortcut table', () => {
     expect(planProblems(plan({ addCoarseOnly: true, coarse: [] }), none)).toEqual(['Pick at least one shortcut table.'])
   })
+  it('the same shortcut table twice', () => {
+    expect(planProblems(plan({ coarse: [['cell_type', 'donor'], ['donor', 'cell_type']] }), none)).toEqual([
+      'Shortcut table donor, cell_type is listed twice.',
+    ])
+  })
+  it('a share just over 5% is not rounded down to 5%', () => {
+    expect(planProblems(plan(), { ...none, missing: { donor: 0.054 } })).toEqual(['donor: 5.4% of cells have no value (build-strata allows 5%).'])
+  })
   it('a good plan has no problems', () => {
     expect(planProblems(plan(), none)).toEqual([])
   })
 })
 
 describe('sizes', () => {
-  it('a table is 12 bytes per group per gene; a build adds 4 bytes per cell', () => {
+  it('a table is 12 bytes per group per gene', () => {
     expect(tableBytes(100, 2000)).toBe(2_400_000)
-    expect(buildMemoryBytes([100, 10], 2000, 1000)).toBe(12 * 2000 * 110 + 4000)
+  })
+  it('build memory: the grouping table, the largest shortcut table, and the per-cell working set', () => {
+    expect(buildMemoryBytes({ atomic: 100, coarse: [10, 40], nVars: 2000, nObs: 1000, nAxes: 2, addCoarseOnly: false })).toBe(
+      12 * 2000 * 140 + (400 + 8 * 2) * 1000,
+    )
+  })
+  it('a shortcut-only build reads no cells', () => {
+    expect(buildMemoryBytes({ atomic: 100, coarse: [10], nVars: 2000, nObs: 1000, nAxes: 2, addCoarseOnly: true })).toBe(12 * 2000 * 110)
   })
 })
 
@@ -87,11 +102,19 @@ describe('exports', () => {
 
   it('strata.yaml', () => {
     expect(strataYaml(plan())).toBe(
-      'atomic_axes:\n  - cell_type\n  - donor\ncoarse:\n  - [cell_type]\nmax_atomic_cardinality: 50000\n',
+      'atomic_axes:\n  - "cell_type"\n  - "donor"\ncoarse:\n  - ["cell_type"]\nmax_atomic_cardinality: 50000\n',
     )
     expect(strataYaml(plan({ addCoarseOnly: true, coarse: [['cell_type', 'donor']] }))).toBe(
-      'add_coarse_only: true\ncoarse:\n  - [cell_type, donor]\n',
+      'add_coarse_only: true\ncoarse:\n  - ["cell_type", "donor"]\n',
     )
+  })
+
+  it('no shortcut tables is an empty list, not null', () => {
+    expect(strataYaml(plan({ coarse: [] }))).toContain('coarse: []\n')
+  })
+
+  it('column names are quoted, so YAML-special names stay strings', () => {
+    expect(strataYaml(plan({ atomic: ['%mito', 'sample: id', 'true'], coarse: [] }))).toContain('  - "%mito"\n  - "sample: id"\n  - "true"\n')
   })
 
   it('cirro values', () => {
