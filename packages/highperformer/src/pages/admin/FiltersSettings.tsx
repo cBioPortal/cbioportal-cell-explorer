@@ -3,6 +3,7 @@ import { Button, Modal, Select, Space, Switch, Table, Tooltip, Typography, messa
 import { ArrowDownOutlined, ArrowUpOutlined, PlusOutlined } from '@ant-design/icons'
 import { addFilter, reorderFilters, setFilterEnabled } from './filtersApi'
 import { errorText } from './fieldFormat'
+import { homepageState, homepageText } from './homepageState'
 import { plural } from './statusIcons'
 import type { AdminDataset, AdminFilter } from './types'
 import { useAdminContext } from './useAdminData'
@@ -135,6 +136,20 @@ export default function FiltersSettings() {
                 onChange={(on) => toggle(f, on)}
               />
             </span>
+          </Tooltip>
+        )
+      },
+    },
+    {
+      title: 'Homepage',
+      key: 'homepage',
+      render: (_: unknown, f: AdminFilter) => {
+        const field = fields.find((x) => x.key === f.key)
+        if (!f.enabled || !field) return <Text type="secondary">Off</Text>
+        const state = homepageState(datasets, field)
+        return (
+          <Tooltip title="Counts every dataset; visitors see only the ones they can open.">
+            <Text type={state.kind === 'shown' ? undefined : 'warning'}>{homepageText(state)}</Text>
           </Tooltip>
         )
       },

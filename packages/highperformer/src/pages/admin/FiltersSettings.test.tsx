@@ -60,10 +60,10 @@ const DATASETS = [
   dataset('bare', []),
 ]
 
-function renderPage(filters: AdminFilter[] = FOUR, reload: () => Promise<void> = async () => {}) {
+function renderPage(filters: AdminFilter[] = FOUR, reload: () => Promise<void> = async () => {}, datasets: AdminDataset[] = DATASETS) {
   const reloadSpy = vi.fn(reload)
   const value = {
-    status: 'ready', datasets: DATASETS, collections: [], datasources: [],
+    status: 'ready', datasets, collections: [], datasources: [],
     fields: [...filters.map(asField), ...NON_FILTERS],
     filters, reload: reloadSpy, replaceDataset: () => {}, saving: new Set<string>(), setSaving: () => {},
   } as unknown as AdminData
@@ -217,3 +217,20 @@ describe('FiltersSettings', () => {
     expect(await screen.findByText(/Request failed \(500\)/)).toBeTruthy()
   })
 })
+
+describe('FiltersSettings homepage state', () => {
+  const fed = (slug: string, values: string[]) =>
+    ({
+      id: slug, slug, name: slug,
+      bindings: [{ field: 'tissue', state: 'auto', column: 'tissue', constant: null, values, problem: null }],
+      metadata: { status: 'ok', fetched_at: '2026-12-01T00:00:00Z', obs_columns: [{ name: 'tissue', dtype: 'categorical', values }] },
+    }) as unknown as AdminDataset
+
+  it("shows each filter's homepage state", () => {
+    renderPage([filter('tissue', 'Tissue', 10), filter('assay', 'Assay', 20, { enabled: false })], async () => {}, [fed('a', ['lung']), fed('b', ['liver'])])
+    const row = (label: string) => screen.getByText(label, { selector: '[data-label]' }).closest('tr') as HTMLElement
+    expect(within(row('Tissue')).getByText('Shown · 2 values · 2 datasets')).toBeTruthy()
+    expect(within(row('Assay')).getByText('Off')).toBeTruthy()
+  })
+})
+
