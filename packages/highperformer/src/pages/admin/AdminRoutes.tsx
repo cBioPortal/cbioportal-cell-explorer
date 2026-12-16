@@ -4,6 +4,7 @@ import AdminDatasets from './AdminDatasets'
 import AdminDataset from './AdminDataset'
 import AdminDatasources from './AdminDatasources'
 import AdminCollections from './AdminCollections'
+import AdminCollection from './AdminCollection'
 import AdminFields from './AdminFields'
 import AdminOntologyMapping from './AdminOntologyMapping'
 import AdminReferenceData from './AdminReferenceData'
@@ -32,6 +33,7 @@ export default function AdminRoutes() {
         <Route path="datasets/:slug" element={<AdminDataset />} />
         <Route path="datasources" element={<AdminDatasources />} />
         <Route path="collections" element={<AdminCollections />} />
+        <Route path="collections/:slug" element={<AdminCollection />} />
         <Route path="fields" element={<AdminFields />} />
         <Route path="ontology-mapping" element={<AdminOntologyMapping />} />
         <Route path="reference-data" element={<AdminReferenceData />} />
