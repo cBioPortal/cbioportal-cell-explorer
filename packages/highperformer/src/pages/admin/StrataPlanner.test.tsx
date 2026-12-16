@@ -28,7 +28,7 @@ const metadata = (strata: unknown = { schema_version: null, atomic: null, coarse
     ],
   }) as unknown as AdminStore['metadata']
 const store = (m = metadata()): AdminStore => ({
-  id: 's1', datasource_id: 'src', path: 'group/ds.zarr', label: null, is_active: true, created_at: '', metadata: m, explorable_problems: [], descriptors: null,
+  id: 's1', datasource_id: 'src', path: 'group/ds.zarr', label: null, is_active: true, created_at: '', metadata: m, explorable_problems: [], descriptors: null, bindings: [], default_view: null,
 })
 const dataset = { slug: 'alpha' } as AdminDataset
 

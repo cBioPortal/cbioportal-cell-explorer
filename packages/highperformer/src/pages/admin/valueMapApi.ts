@@ -2,10 +2,12 @@ import { api } from '../../api'
 import { fail } from './apiError'
 import type { BatchResult, MapBatch, MapHistoryRow, TermHit, ValueChange, ValueMap } from './types'
 
+const storeQuery = (store?: string) => (store ? { query: { store } } : {})
+
 /** Every mapped field of a dataset, with each raw value and its entry. */
-export async function getValueMap(slug: string): Promise<ValueMap> {
+export async function getValueMap(slug: string, store?: string): Promise<ValueMap> {
   const { data, error, response } = await api.GET('/api/admin/datasets/{slug}/value-map', {
-    params: { path: { slug } },
+    params: { path: { slug }, ...storeQuery(store) },
   })
   if (!response?.ok || !data) fail(error, response, 'Request')
   return data
@@ -22,9 +24,9 @@ export async function setValues(slug: string, field: string, changes: ValueChang
 }
 
 /** Confirm suggested values in a field; null confirms every suggestion. */
-export async function confirmSuggestions(slug: string, field: string, values: string[] | null): Promise<BatchResult> {
+export async function confirmSuggestions(slug: string, field: string, values: string[] | null, store?: string): Promise<BatchResult> {
   const { data, error, response } = await api.POST('/api/admin/datasets/{slug}/value-map/{field}/confirm', {
-    params: { path: { slug, field } },
+    params: { path: { slug, field }, ...storeQuery(store) },
     body: { values },
   })
   if (!response?.ok || !data) fail(error, response, 'Confirm')
@@ -32,9 +34,9 @@ export async function confirmSuggestions(slug: string, field: string, values: st
 }
 
 /** Suggest targets for unmapped values; null runs every field. */
-export async function runSuggestions(slug: string, field: string | null): Promise<BatchResult> {
+export async function runSuggestions(slug: string, field: string | null, store?: string): Promise<BatchResult> {
   const { data, error, response } = await api.POST('/api/admin/datasets/{slug}/value-map/suggest', {
-    params: { path: { slug } },
+    params: { path: { slug }, ...storeQuery(store) },
     body: { field },
   })
   if (!response?.ok || !data) fail(error, response, 'Suggest')

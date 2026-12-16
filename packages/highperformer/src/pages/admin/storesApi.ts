@@ -62,3 +62,13 @@ export async function deleteStore(slug: string, id: string): Promise<StoreResult
   const r = await api.DELETE('/api/admin/datasets/{slug}/stores/{store_id}', storePath(slug, id))
   return r.response?.ok ? { data: null } : fail(r)
 }
+
+/** Set (or clear with null) a store's own default view. */
+export async function saveStoreView(
+  slug: string,
+  id: string,
+  view: Record<string, unknown> | null,
+): Promise<StoreResult<AdminStore>> {
+  const r = await api.PUT('/api/admin/datasets/{slug}/stores/{store_id}', { ...storePath(slug, id), body: { default_view: view } })
+  return r.response?.ok && r.data ? { data: r.data } : fail(r)
+}

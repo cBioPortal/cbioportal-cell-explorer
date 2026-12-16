@@ -27,7 +27,7 @@ beforeAll(() => {
 
 const store = (o: Partial<AdminStore>): AdminStore => ({
   id: 's', datasource_id: 'src', path: 'p.zarr', label: null, is_active: false,
-  created_at: '2026-12-01T00:00:00Z', metadata: null, explorable_problems: [], descriptors: null, ...o,
+  created_at: '2026-12-01T00:00:00Z', metadata: null, explorable_problems: [], descriptors: null, bindings: [], default_view: null, ...o,
 })
 const activeStore = store({ id: 'a', path: 'a/b.zarr', label: 'v1', is_active: true })
 const newStore = store({ id: 'b', path: 'new.zarr', label: 'v2' })

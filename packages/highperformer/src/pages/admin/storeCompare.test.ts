@@ -11,7 +11,7 @@ const meta = (obsm: string[], cols: string[], o: Record<string, unknown> = {}) =
 const desc = (x_value_type: string) =>
   ({ detected: null, overrides: {}, effective: { x_value_type, gene_symbol_column: null, gene_id_type: 'symbol', gene_reference: 'unknown' } }) as AdminStore['descriptors']
 const store = (id: string, metadata: AdminStore['metadata'], descriptors: AdminStore['descriptors'] = null): AdminStore => ({
-  id, datasource_id: 'src', path: `${id}.zarr`, label: null, is_active: id === 'a', created_at: '', metadata, explorable_problems: [], descriptors,
+  id, datasource_id: 'src', path: `${id}.zarr`, label: null, is_active: id === 'a', created_at: '', metadata, explorable_problems: [], descriptors, bindings: [], default_view: null,
 })
 const binding = (field: string, state: string, column: string | null) => ({ field, state, column, constant: state === 'constant' ? 'v' : null, values: null, problem: null })
 const dataset = (bindings: unknown[] = []) => ({ slug: 'd', bindings }) as unknown as AdminDataset
