@@ -126,6 +126,16 @@ describe('AdminDataset', () => {
     await waitFor(() => expect(versions().size).toBeGreaterThan(before))
   })
 
+  it('refetches the level on every tab change, since the level chip shows on every tab', async () => {
+    renderAt('/admin/datasets/alpha?tab=fields', [dataset({})])
+    await waitFor(() => expect(listStores).toHaveBeenCalled())
+    // The newest version asked for; earlier tests' calls stay in the mock.
+    const latest = () => Number(useConformance.mock.calls.at(-1)?.[2] ?? 0)
+    const before = latest()
+    fireEvent.click(screen.getByRole('tab', { name: 'Config' }))
+    await waitFor(() => expect(latest()).toBeGreaterThan(before))
+  })
+
   it('shows not-found for unknown slug', () => {
     renderAt('/admin/datasets/nope', [dataset({})])
     expect(screen.getByText('No dataset with slug nope')).toBeTruthy()

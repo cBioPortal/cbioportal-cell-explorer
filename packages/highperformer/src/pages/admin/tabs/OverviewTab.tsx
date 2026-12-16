@@ -30,7 +30,6 @@ interface Props {
   store: AdminStore
   /** Called with the updated store after an expression-data change. */
   onStoreChanged?: (store: AdminStore) => void
-  /** What is done and what is left, shown above the cards. */
 }
 
 export default function OverviewTab({ dataset, datasource, store, onStoreChanged }: Props) {

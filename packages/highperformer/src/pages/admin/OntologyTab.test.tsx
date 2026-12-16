@@ -89,7 +89,7 @@ function Location() {
   return <div data-testid="location">{useLocation().search}</div>
 }
 
-function renderTab(search = '', onOpen = vi.fn(), replaceDataset = vi.fn(), bindings: AdminDataset['bindings'] = []) {
+function renderTab(search = '', onOpen = vi.fn(), replaceDataset = vi.fn(), bindings: AdminDataset['bindings'] = [], onMapChanged = vi.fn()) {
   const value = {
     status: 'ready', replaceDataset, reload: vi.fn(), filters: [], saving: new Set<string>(), setSaving: () => {},
     datasets: [dataset], collections: [], datasources: [], fields,
@@ -97,13 +97,13 @@ function renderTab(search = '', onOpen = vi.fn(), replaceDataset = vi.fn(), bind
   const ui = (d: AdminDataset) => (
     <MemoryRouter initialEntries={[`/admin/datasets/alpha${search}`]}>
       <AdminDataContext.Provider value={value}>
-        <OntologyTab dataset={d} onOpen={onOpen} />
+        <OntologyTab dataset={d} onOpen={onOpen} onMapChanged={onMapChanged} />
         <Location />
       </AdminDataContext.Provider>
     </MemoryRouter>
   )
   const { rerender } = render(ui({ ...dataset, bindings }))
-  return { onOpen, replaceDataset, rerender: (d: AdminDataset) => rerender(ui(d)) }
+  return { onOpen, replaceDataset, onMapChanged, rerender: (d: AdminDataset) => rerender(ui(d)) }
 }
 
 const item = (key: string) => screen.getByTestId(`ontology-field-${key}`)
@@ -173,6 +173,15 @@ describe('OntologyTab', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Suggest all' }))
     await waitFor(() => expect(vm.getValueMap).toHaveBeenCalledTimes(2))
     await waitFor(async () => expect(await heading()).toBe('Disease'))
+  })
+
+  it('tells the page when the map changes, so the level chip refreshes', async () => {
+    vm.getValueMap.mockResolvedValue(crcMap)
+    const { onMapChanged } = renderTab()
+    expect(await heading()).toBe('Disease')
+    expect(onMapChanged).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: 'Suggest all' }))
+    await waitFor(() => expect(onMapChanged).toHaveBeenCalled())
   })
 
   it('resets the status filter when the field changes', async () => {

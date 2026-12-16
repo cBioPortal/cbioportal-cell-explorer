@@ -59,6 +59,15 @@ describe('readiness', () => {
     expect(byKey(dataset({ chat_enabled: false, mcp_enabled: true })).chat.text).toBe('Chat off · MCP')
   })
 
+  it('anonymous chat is a warning, and only shown while it takes effect', () => {
+    expect(byKey(dataset({ chat_enabled: true, anonymous_chat: true })).chat).toMatchObject({ status: 'warn', text: 'Chat on · anonymous' })
+    expect(byKey(dataset({ chat_enabled: false, anonymous_chat: true })).chat).toMatchObject({ status: 'info', text: 'Chat off' })
+    expect(byKey(dataset({ is_public: false, required_roles: ['lab'], chat_enabled: true, anonymous_chat: true })).chat).toMatchObject({
+      status: 'info',
+      text: 'Chat on',
+    })
+  })
+
   it('a filter with no source leaves filters short', () => {
     const d = dataset({ bindings: [...FIELDS.slice(0, 3).map((f) => bound(f.key)), bound('assay', { column: null, values: null })] })
     expect(byKey(d).filters).toMatchObject({ status: 'warn', text: 'Filters 3/4 set', tab: 'fields' })

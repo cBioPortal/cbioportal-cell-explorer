@@ -83,12 +83,12 @@ export function readiness(dataset: AdminDataset, store: AdminStore, fields: Admi
     text: dataset.is_public ? 'Public' : `Private · ${rolesText(dataset)}`,
     tab: 'config',
   }
-  const chatText = [
-    dataset.chat_enabled ? 'Chat on' : 'Chat off',
-    dataset.anonymous_chat && 'anonymous',
-    dataset.mcp_enabled && 'MCP',
-  ].filter(Boolean).join(' · ')
-  const chat: ReadinessItem = { key: 'chat', status: 'info', text: chatText, tab: 'config' }
+  // Anonymous chat only takes effect on a public dataset with chat on; then it needs a look.
+  const anonymous = dataset.anonymous_chat && dataset.chat_enabled && dataset.is_public
+  const chatText = [dataset.chat_enabled ? 'Chat on' : 'Chat off', anonymous && 'anonymous', dataset.mcp_enabled && 'MCP']
+    .filter(Boolean)
+    .join(' · ')
+  const chat: ReadinessItem = { key: 'chat', status: anonymous ? 'warn' : 'info', text: chatText, tab: 'config' }
 
   return [harvest, explorable, ...(levelItem ? [levelItem] : []), filterItem, strata, access, chat]
 }

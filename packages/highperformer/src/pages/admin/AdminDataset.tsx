@@ -160,15 +160,16 @@ export default function AdminDataset() {
     void loadStores()
   }, [loadStores])
   // Conformance follows the selected store (`?store=` or the active one), and is
-  // fetched again when the dataset or a store changes, and when Overview is shown.
+  // fetched again when the dataset, a store, the tab or the value map changes:
+  // the level chip in the header shows on every tab.
   const [conformanceVersion, setConformanceVersion] = useState(0)
   const bumpConformance = useCallback(() => setConformanceVersion((v) => v + 1), [])
-  const onOverview = resolveTab(params.get('tab'), params.get('section')).tab === 'overview'
+  const currentTab = resolveTab(params.get('tab'), params.get('section')).tab
   const firstRun = useRef(true)
   useEffect(() => {
     if (firstRun.current) firstRun.current = false
     else bumpConformance()
-  }, [dataset, onOverview, bumpConformance])
+  }, [dataset, currentTab, bumpConformance])
   const conformance = useConformance(slug, stores ? pickStore(stores, params.get('store'))?.id : undefined, conformanceVersion)
   /** After a store changes: its list, and the dataset (the active store's summary shows in the header). */
   const refreshAll = useCallback(async () => {
@@ -264,7 +265,7 @@ export default function AdminDataset() {
   const items = [
     { key: 'overview', label: 'Overview', children: <OverviewTab dataset={dataset} datasource={datasource} store={selected} onStoreChanged={storeChanged} /> },
     { key: 'fields', label: 'Fields', children: <FieldsTab dataset={dataset} /> },
-    { key: 'ontology', label: 'Ontology mapping', children: <OntologyTab dataset={dataset} onOpen={(tab) => openTab(tab)} /> },
+    { key: 'ontology', label: 'Ontology mapping', children: <OntologyTab dataset={dataset} onOpen={(tab) => openTab(tab)} onMapChanged={bumpConformance} /> },
     { key: 'config', label: 'Config', children: <ConfigTab dataset={dataset} /> },
     {
       key: 'stores',
