@@ -28,7 +28,7 @@ export interface ReadinessItem {
   /** The dataset tab where the item is fixed or changed. */
   tab: string
   section?: DiagnosticSection
-  /** The levels, for the Level chip once conformance has loaded. */
+  /** The levels, for the Readiness chip once conformance has loaded. */
   ladder?: LadderStep[]
 }
 
@@ -117,10 +117,10 @@ export function unsetFilters(dataset: AdminDataset, store: AdminStore, fields: A
 }
 
 const LEVELS = {
-  not_explorable: { status: 'todo', text: `Level: ${levelLabel('not_explorable')}`, next: 'explorable' },
-  explorable: { status: 'warn', text: `Level: ${levelLabel('explorable')}`, next: 'described' },
-  described: { status: 'warn', text: `Level: ${levelLabel('described')}`, next: 'harmonised' },
-  harmonised: { status: 'ok', text: `Level: ${levelLabel('harmonised')}`, next: null },
+  not_explorable: { status: 'todo', text: `Readiness: ${levelLabel('not_explorable')}`, next: 'explorable' },
+  explorable: { status: 'warn', text: `Readiness: ${levelLabel('explorable')}`, next: 'described' },
+  described: { status: 'warn', text: `Readiness: ${levelLabel('described')}`, next: 'harmonised' },
+  harmonised: { status: 'ok', text: `Readiness: ${levelLabel('harmonised')}`, next: null },
 } as const
 
 /** The level with its ladder, linked to the tab of the first thing missing for the next level up. */

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
-import { versionName } from './storeStage'
+import { versionName } from './versions'
 import { Button, Input, Select, Space, Typography, message } from 'antd'
 import { setBinding } from './bindingsApi'
 import { bindingState, canEdit, isEligible, suggestionsFor, usedBy } from './filterMapping'

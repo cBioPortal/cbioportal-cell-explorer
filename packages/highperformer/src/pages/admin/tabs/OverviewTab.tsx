@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom'
 import { formatServerTime } from '../adminFormat'
 import { useExpressionDataRows } from '../ExpressionDataRows'
 import type { AdminStore } from '../storesApi'
+import VersionTag from '../VersionTag'
 import type { AdminDataset, AdminDatasource } from '../types'
 
 const { Text } = Typography
@@ -13,7 +14,7 @@ const DASH = '—'
 // rows go in through `items`, never through a wrapper component.
 type Item = { key: string; label: ReactNode; children: ReactNode }
 
-function Section({ title, items, extra, labelWidth = 140 }: { title: string; items: Item[]; extra?: ReactNode; labelWidth?: number }) {
+function Section({ title, items, extra, labelWidth = 140 }: { title: ReactNode; items: Item[]; extra?: ReactNode; labelWidth?: number }) {
   return (
     <Card size="small" title={title} extra={extra} style={{ height: '100%' }}>
       <Descriptions column={1} size="small" colon={false} items={items} styles={{ label: { width: labelWidth, whiteSpace: 'nowrap', paddingRight: 12 } }} />
@@ -28,6 +29,8 @@ interface Props {
   datasource: AdminDatasource | undefined
   /** The store the page shows: Storage (with its harvest) and Contents describe it. */
   store: AdminStore
+  /** The selected version, shown on the cards that follow it; absent with one version. */
+  tagVersion?: number
   /** Called with the updated store after an expression-data change. */
   onStoreChanged?: (store: AdminStore) => void
   /** The Details card, first on the page. */
@@ -36,7 +39,7 @@ interface Props {
   storageExtra?: ReactNode
 }
 
-export default function OverviewTab({ dataset, datasource, store, onStoreChanged, details, storageExtra }: Props) {
+export default function OverviewTab({ dataset, datasource, store, onStoreChanged, details, storageExtra, tagVersion }: Props) {
   const md = store.metadata
   const format = [md?.zarr_version != null ? `zarr v${md.zarr_version}` : null, md?.x_dtype, md?.x_encoding]
     .filter(Boolean)
@@ -89,10 +92,10 @@ export default function OverviewTab({ dataset, datasource, store, onStoreChanged
     <Row gutter={[16, 16]}>
       {details && <Col span={24}>{details}</Col>}
       <Col xs={24} lg={12}>
-        <Section title="Storage" items={storage} extra={storageExtra} />
+        <Section title={<>Storage<VersionTag version={tagVersion} /></>} items={storage} extra={storageExtra} />
       </Col>
       <Col xs={24} lg={12}>
-        <Section title="Contents" items={contents} extra={expression.editButton} labelWidth={170} />
+        <Section title={<>Contents<VersionTag version={tagVersion} /></>} items={contents} extra={expression.editButton} labelWidth={170} />
       </Col>
     </Row>
     </>

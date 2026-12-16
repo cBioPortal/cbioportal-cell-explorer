@@ -13,9 +13,9 @@ beforeAll(() => {
 })
 afterEach(cleanup)
 
-const missing = { text: 'Tissue: not bound', tab: 'fields' as const, field: 'tissue' }
+const missing = { text: 'Tissue: no column assigned', tab: 'fields' as const, field: 'tissue' }
 const level: ReadinessItem = {
-  key: 'level', status: 'warn', text: 'Level: Opens in viewer', tab: 'fields',
+  key: 'level', status: 'warn', text: 'Readiness: Opens in viewer', tab: 'fields',
   ladder: [
     { level: 'explorable', label: 'Opens in viewer', meaning: 'Harvested, with cells.', reached: true, missing: [] },
     { level: 'described', label: 'Core fields linked', meaning: 'Cell type linked.', reached: false, missing: [missing] },
@@ -28,7 +28,7 @@ describe('ReadinessStrip', () => {
   it('clicking the level chip shows the ladder', async () => {
     const onOpen = vi.fn()
     render(<ReadinessStrip items={[level, access]} onOpen={onOpen} />)
-    fireEvent.click(screen.getByText('Level: Opens in viewer'))
+    fireEvent.click(screen.getByText('Readiness: Opens in viewer'))
     const ladder = await screen.findByTestId('level-ladder')
     expect(ladder.textContent).toContain('Core fields linked')
     expect(ladder.textContent).toContain('Cell type linked.')
@@ -39,15 +39,15 @@ describe('ReadinessStrip', () => {
   it('a missing item opens its tab and closes the ladder', async () => {
     const onOpen = vi.fn()
     render(<ReadinessStrip items={[level]} onOpen={onOpen} />)
-    fireEvent.click(screen.getByText('Level: Opens in viewer'))
-    fireEvent.click(await screen.findByRole('button', { name: 'Tissue: not bound' }))
+    fireEvent.click(screen.getByText('Readiness: Opens in viewer'))
+    fireEvent.click(await screen.findByRole('button', { name: 'Tissue: no column assigned' }))
     expect(onOpen).toHaveBeenCalledWith('fields', undefined, 'tissue')
     await waitFor(() => expect(document.querySelector('.ant-popover:not(.ant-popover-hidden) [data-testid="level-ladder"]')).toBeNull())
   })
 
   it('Enter opens the ladder', async () => {
     render(<ReadinessStrip items={[level]} onOpen={vi.fn()} />)
-    fireEvent.keyDown(screen.getByText('Level: Opens in viewer'), { key: 'Enter' })
+    fireEvent.keyDown(screen.getByText('Readiness: Opens in viewer'), { key: 'Enter' })
     expect(await screen.findByTestId('level-ladder')).toBeTruthy()
   })
 

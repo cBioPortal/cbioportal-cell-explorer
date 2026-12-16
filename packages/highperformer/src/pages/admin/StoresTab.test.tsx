@@ -3,7 +3,6 @@ import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import { addStore, deleteStore, preflightStore, refreshStore, type AdminStore } from './storesApi'
 import StoresTab from './tabs/StoresTab'
-import type { StageInfo } from './storeStage'
 import type { AdminDatasource, AdminField, FieldBinding } from './types'
 
 vi.mock('./storesApi', () => ({
@@ -40,31 +39,31 @@ const store = (o: Partial<AdminStore>): AdminStore => ({
 const active = store({ id: 'a', path: 'active.zarr', version: 1, is_active: true, last_live_at: '2026-12-01T00:00:00Z', metadata: { status: 'ok', last_harvested_at: '2026-12-01T00:00:00Z' } as unknown as AdminStore['metadata'] })
 const inactive = store({ id: 'b', path: 'new.zarr', explorable_problems: ['X is missing', 'obs has no index'] })
 
-const stages: Record<string, StageInfo> = {
-  a: { stage: 'live', notReady: [] },
-  b: { stage: 'draft', notReady: ['X is missing'] },
-  old: { stage: 'previous', notReady: [] },
-}
 
 const dataRows = () => screen.getAllByRole('row').filter((r) => r.querySelector('td'))
 
 describe('StoresTab', () => {
-  it('renders the live store first, each row with its version and stage', () => {
+  it('renders the live store first, each row with its version and when it was last live', () => {
     const old = store({ id: 'old', path: 'old.zarr', version: 3, last_live_at: '2026-11-01T00:00:00Z', created_at: '2026-11-01T00:00:00Z' })
-    render(<StoresTab slug="alpha" stages={stages} stores={[inactive, active, old]} datasources={datasources} onChanged={() => {}} />)
+    render(<StoresTab slug="alpha" stores={[inactive, active, old]} datasources={datasources} onChanged={() => {}} />)
     const rows = dataRows()
     expect(rows[0].textContent).toContain('active.zarr')
-    expect(within(rows[0]).getByText('v1')).toBeTruthy()
+    expect(within(rows[0]).getByText('1')).toBeTruthy()
     expect(within(rows[0]).getByText('Live')).toBeTruthy()
-    expect(within(rows[1]).getByText('Draft')).toBeTruthy()
-    expect(within(rows[2]).getByText('Previous')).toBeTruthy()
+    expect(within(rows[0]).getByText('Now')).toBeTruthy()
+    expect(within(rows[1]).queryByText('Live')).toBeNull()
+    const lastLive = Array.from(screen.getAllByRole('columnheader')).findIndex((h) => h.textContent === 'Last live')
+    expect(rows[2].querySelectorAll('td')[lastLive].textContent).toMatch(/ago$/)
+    expect(rows[1].querySelectorAll('td')[lastLive].textContent).toBe('—')
     expect(screen.getByRole('columnheader', { name: 'Version' })).toBeTruthy()
-    expect(screen.getByRole('columnheader', { name: 'Stage' })).toBeTruthy()
+    expect(screen.getByRole('columnheader', { name: 'Last live' })).toBeTruthy()
+    expect(screen.queryByText(/^(Draft|Ready|Previous)$/)).toBeNull()
+    expect(screen.queryByRole('columnheader', { name: 'Stage' })).toBeNull()
     expect(screen.queryByRole('columnheader', { name: 'Status' })).toBeNull()
   })
 
   it('delete not offered for active store', () => {
-    render(<StoresTab slug="alpha" stages={stages} stores={[active, inactive]} datasources={datasources} onChanged={() => {}} />)
+    render(<StoresTab slug="alpha" stores={[active, inactive]} datasources={datasources} onChanged={() => {}} />)
     const [a, b] = dataRows()
     expect(within(a).queryByRole('button', { name: /Delete/ })).toBeNull()
     expect(within(a).getByRole('button', { name: /Refresh/ })).toBeTruthy()
@@ -72,13 +71,13 @@ describe('StoresTab', () => {
   })
 
   it("names the explorable check by what it means: 'Opens in viewer'", () => {
-    render(<StoresTab slug="alpha" stages={stages} stores={[active, inactive]} datasources={datasources} onChanged={() => {}} />)
+    render(<StoresTab slug="alpha" stores={[active, inactive]} datasources={datasources} onChanged={() => {}} />)
     expect(screen.getByRole('columnheader', { name: 'Opens in viewer' })).toBeTruthy()
     expect(screen.queryByRole('columnheader', { name: 'Explorable' })).toBeNull()
   })
 
   it('shows explorable problems for a store', () => {
-    render(<StoresTab slug="alpha" stages={stages} stores={[active, inactive]} datasources={datasources} onChanged={() => {}} />)
+    render(<StoresTab slug="alpha" stores={[active, inactive]} datasources={datasources} onChanged={() => {}} />)
     const b = dataRows()[1]
     expect(b.textContent).toContain('X is missing')
     expect(b.textContent).toContain('obs has no index')
@@ -87,7 +86,7 @@ describe('StoresTab', () => {
   it('add store submits datasource path label', async () => {
     vi.mocked(addStore).mockResolvedValue({ data: inactive })
     const onChanged = vi.fn()
-    render(<StoresTab slug="alpha" stages={stages} stores={[active]} datasources={datasources} onChanged={onChanged} />)
+    render(<StoresTab slug="alpha" stores={[active]} datasources={datasources} onChanged={onChanged} />)
     fireEvent.change(screen.getByLabelText('Path'), { target: { value: 'new.zarr' } })
     fireEvent.change(screen.getByLabelText('Label'), { target: { value: 'v2' } })
     fireEvent.click(screen.getByRole('button', { name: /Add store/ }))
@@ -97,7 +96,7 @@ describe('StoresTab', () => {
 
   it('shows the server error when adding fails', async () => {
     vi.mocked(addStore).mockResolvedValue({ error: 'Store already exists' })
-    render(<StoresTab slug="alpha" stages={stages} stores={[active]} datasources={datasources} onChanged={() => {}} />)
+    render(<StoresTab slug="alpha" stores={[active]} datasources={datasources} onChanged={() => {}} />)
     fireEvent.change(screen.getByLabelText('Path'), { target: { value: 'active.zarr' } })
     fireEvent.click(screen.getByRole('button', { name: /Add store/ }))
     expect(await screen.findByText('Store already exists')).toBeTruthy()
@@ -107,7 +106,7 @@ describe('StoresTab', () => {
     vi.mocked(refreshStore).mockResolvedValue({ data: inactive })
     const onChanged = vi.fn()
     const onSelect = vi.fn()
-    render(<StoresTab slug="alpha" stages={stages} stores={[active, inactive]} datasources={datasources} onChanged={onChanged} onSelect={onSelect} />)
+    render(<StoresTab slug="alpha" stores={[active, inactive]} datasources={datasources} onChanged={onChanged} onSelect={onSelect} />)
     const b = dataRows()[1]
     fireEvent.click(within(b).getByRole('button', { name: /Refresh/ }))
     await waitFor(() => expect(refreshStore).toHaveBeenCalledWith('alpha', 'b'))
@@ -119,7 +118,7 @@ describe('StoresTab', () => {
 
   it('copying the path does not select the store', () => {
     const onSelect = vi.fn()
-    render(<StoresTab slug="alpha" stages={stages} stores={[active, inactive]} datasources={datasources} onChanged={() => {}} onSelect={onSelect} />)
+    render(<StoresTab slug="alpha" stores={[active, inactive]} datasources={datasources} onChanged={() => {}} onSelect={onSelect} />)
     fireEvent.click(within(dataRows()[1]).getByRole('button', { name: /copy/i }))
     expect(onSelect).not.toHaveBeenCalled()
   })
@@ -127,7 +126,7 @@ describe('StoresTab', () => {
   it('delete asks for confirmation then deletes', async () => {
     vi.mocked(deleteStore).mockResolvedValue({ data: null })
     const onChanged = vi.fn()
-    render(<StoresTab slug="alpha" stages={stages} stores={[active, inactive]} datasources={datasources} onChanged={onChanged} />)
+    render(<StoresTab slug="alpha" stores={[active, inactive]} datasources={datasources} onChanged={onChanged} />)
     fireEvent.click(within(dataRows()[1]).getByRole('button', { name: /Delete/ }))
     expect(deleteStore).not.toHaveBeenCalled()
     fireEvent.click(await screen.findByRole('button', { name: 'OK' }))
@@ -143,24 +142,30 @@ describe('StoresTab', () => {
     const b = { ...inactive, explorable_problems: [], metadata: m(['X_umap', 'X_pca']) }
     const { rerender } = render(
       <MemoryRouter>
-        <StoresTab slug="alpha" stages={stages} stores={[a, b]} datasources={datasources} onChanged={() => {}} selected={b} fields={[]} onActivated={() => {}} />
+        <StoresTab slug="alpha" stores={[a, b]} datasources={datasources} onChanged={() => {}} selected={b} fields={[]} onActivated={() => {}} />
       </MemoryRouter>,
     )
-    expect(screen.getByText('v2 compared with live (v1)')).toBeTruthy()
+    expect(screen.getByTestId('compare-title').textContent).toBe('Version 2 compared with Version 1')
     expect(screen.getByText('+ X_pca')).toBeTruthy()
-    expect(within(screen.getByText('v2 compared with live (v1)').closest('.ant-card') as HTMLElement).getByText('Opens in viewer')).toBeTruthy()
-    expect(await screen.findByText('Default colour column leiden is missing')).toBeTruthy()
-    expect(screen.getByRole('button', { name: 'Make live' })).toBeTruthy()
+    // Coloured as a diff: additions green.
+    expect(screen.getByText('+ X_pca').className).toContain('success')
+    const panel = screen.getByTestId('compare-title').closest('.ant-card') as HTMLElement
+    // No server warnings and no Opens in viewer line: the table and the Make live confirm carry those.
+    expect(within(panel).queryByText('Opens in viewer')).toBeNull()
+    expect(within(panel).queryByText('Warnings')).toBeNull()
+    expect(screen.queryByText('Default colour column leiden is missing')).toBeNull()
+    expect(screen.getAllByRole('button', { name: 'Make live' })).toHaveLength(1)
+    expect(within(panel).queryByRole('button', { name: 'Make live' })).toBeNull()
     expect(screen.queryByRole('link', { name: /Preview/ })).toBeNull()
     rerender(
       <MemoryRouter>
-        <StoresTab slug="alpha" stages={stages} stores={[a, b]} datasources={datasources} onChanged={() => {}} selected={a} fields={[]} onActivated={() => {}} />
+        <StoresTab slug="alpha" stores={[a, b]} datasources={datasources} onChanged={() => {}} selected={a} fields={[]} onActivated={() => {}} />
       </MemoryRouter>,
     )
-    expect(screen.queryByText(/compared with live/)).toBeNull()
+    expect(screen.queryByTestId('compare-title')).toBeNull()
   })
 
-  it("the default view line reads the draft's own view, and switched links come from each store's own links", async () => {
+  it("the default view line reads the version's own view, and switched links come from each store's own links", async () => {
     vi.mocked(preflightStore).mockResolvedValue({ data: { explorable_problems: [], warnings: [] } })
     const m = { n_obs: 10, n_vars: 5, obsm_keys: [], obs_columns: [], fetched_at: '2026-12-01T00:00:00Z', status: 'ok' } as unknown as AdminStore['metadata']
     const link = (column: string): FieldBinding => ({ field: 'cell_type', state: 'column', column, constant: null, values: null, problem: null })
@@ -169,14 +174,29 @@ describe('StoresTab', () => {
     const fields = [{ key: 'cell_type', label: 'Cell type' }] as AdminField[]
     const ui = (x: AdminStore) => (
       <MemoryRouter>
-        <StoresTab slug="alpha" stages={stages} stores={[a, x]} datasources={datasources} onChanged={() => {}} selected={x} fields={fields} onActivated={() => {}} />
+        <StoresTab slug="alpha" stores={[a, x]} datasources={datasources} onChanged={() => {}} selected={x} fields={fields} onActivated={() => {}} />
       </MemoryRouter>
     )
     const { rerender } = render(ui(b))
     expect(screen.getByText('Cell type: ct → CellType')).toBeTruthy()
-    expect(await screen.findByText('None (viewer defaults)')).toBeTruthy()
+    expect(screen.getByText('None (viewer defaults)')).toBeTruthy()
     rerender(ui({ ...b, default_view: { pointSize: 4 } }))
-    expect(await screen.findByText('No problems')).toBeTruthy()
+    expect(screen.getByText('Custom')).toBeTruthy()
+  })
+
+  it('colours the columns as a diff: added green, removed red', () => {
+    const m = (cols: string[]) =>
+      ({ n_obs: 10, n_vars: 5, obsm_keys: [], obs_columns: cols.map((name) => ({ name, dtype: 'numeric' })), fetched_at: '2026-12-01T00:00:00Z', status: 'ok' }) as unknown as AdminStore['metadata']
+    const a = { ...active, metadata: m(['score', 'old_score']) }
+    const b = { ...inactive, explorable_problems: [], metadata: m(['score', 'new_score']) }
+    render(
+      <MemoryRouter>
+        <StoresTab slug="alpha" stores={[a, b]} datasources={datasources} onChanged={() => {}} selected={b} fields={[]} onActivated={() => {}} />
+      </MemoryRouter>,
+    )
+    expect(screen.getByText('− old_score').className).toContain('danger')
+    expect(screen.getByText('+ new_score').className).toContain('success')
+    expect(screen.getByText('+ new_score').className).not.toContain('danger')
   })
 
   it('lists fields losing their source, a constant included', async () => {
@@ -188,18 +208,17 @@ describe('StoresTab', () => {
     const fields = [{ key: 'organism', label: 'Organism' }] as AdminField[]
     render(
       <MemoryRouter>
-        <StoresTab slug="alpha" stages={stages} stores={[a, b]} datasources={datasources} onChanged={() => {}} selected={b} fields={fields} onActivated={() => {}} />
+        <StoresTab slug="alpha" stores={[a, b]} datasources={datasources} onChanged={() => {}} selected={b} fields={fields} onActivated={() => {}} />
       </MemoryRouter>,
     )
-    expect(screen.getByText('Fields losing their source')).toBeTruthy()
+    expect(screen.getByText('Fields that would have no column assigned')).toBeTruthy()
     expect(screen.queryByText('Fields losing their column')).toBeNull()
     expect(screen.getByText("Organism: the constant 'NCBITaxon:9606'")).toBeTruthy()
-    await waitFor(() => expect(preflightStore).toHaveBeenCalled())
   })
 
   it('asks before deleting a version, naming it', async () => {
-    render(<StoresTab slug="alpha" stages={stages} stores={[active, inactive]} datasources={datasources} onChanged={() => {}} />)
+    render(<StoresTab slug="alpha" stores={[active, inactive]} datasources={datasources} onChanged={() => {}} />)
     fireEvent.click(within(dataRows()[1]).getByRole('button', { name: /Delete/ }))
-    expect(await screen.findByText('Delete v2?')).toBeTruthy()
+    expect(await screen.findByText('Delete version 2?')).toBeTruthy()
   })
 })

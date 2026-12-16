@@ -16,6 +16,8 @@ interface Props {
   /** The datasource of `store`. */
   datasource: AdminDatasource
   store: AdminStore
+  /** The selected version, tagged on this tab's main card; absent for the live version or a single version. */
+  tagVersion?: number
 }
 
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e))
@@ -28,7 +30,7 @@ const sameColumns = (a: string[], b: string[]) => a.length === b.length && a.eve
  * table's groups are sums of its rows. A looked-up gene is read from the raw
  * data (its column plus the grouping columns) and summed into the same rows.
  */
-export default function StrataTab({ dataset: activeDataset, datasource, store }: Props) {
+export default function StrataTab({ dataset: activeDataset, datasource, store, tagVersion }: Props) {
   // The dataset as the selected store describes it (summary, strata).
   const dataset = useMemo(() => ({ ...activeDataset, metadata: store.metadata, path: store.path }), [activeDataset, store])
   // The selected store's gene symbol column (null: the var index).
@@ -137,14 +139,14 @@ export default function StrataTab({ dataset: activeDataset, datasource, store }:
   if (strata == null) {
     return (
       <>
-        <p>Unknown: not harvested yet, or the strata read failed. Use Refresh metadata on the Overview tab, then check the server logs.</p>
+        <p>Unknown: not harvested yet, or the strata read failed. Use Refresh on the Stores tab, then check the server logs.</p>
       </>
     )
   }
   if (!atomic && strata.coarse.length === 0) {
     return (
       <Space orientation="vertical" size="middle" style={{ width: '100%' }}>
-        <StrataGuide dataset={dataset} />
+        <StrataGuide dataset={dataset} tagVersion={tagVersion} />
       </Space>
     )
   }
@@ -217,6 +219,7 @@ export default function StrataTab({ dataset: activeDataset, datasource, store }:
     <Space orientation="vertical" size="middle" style={{ width: '100%' }}>
       <StrataGuide
         dataset={dataset}
+        tagVersion={tagVersion}
         counts={counts}
         countsError={openError ?? countsError}
         loadSample={atomic ? () => getStores().then((st) => loadRawSample(st.adata, atomic.axes, symbolColumn)) : undefined}

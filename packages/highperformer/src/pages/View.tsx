@@ -836,9 +836,9 @@ function View() {
         <Alert
           type="info"
           banner
-          message={`Admin view of a version that isn't live${previewStore ? `: ${previewStore}` : ''} of ${
+          message={`Administrator view of a version that is not live${previewStore ? ` (${previewStore})` : ''} of ${
             previewDatasetName ?? datasetParam
-          } — chat is off; visitors see the live version.`}
+          }. Chat is disabled; visitors are shown the live version.`}
         />
       )}
       <Layout style={{ flex: 1, overflow: 'hidden', paddingBottom: profilerVisible ? PROFILE_BAR_HEIGHT : 0 }}>

@@ -1,26 +1,39 @@
-import { Select } from 'antd'
-import { storeLabel, type StageInfo } from './storeStage'
+import { Select, Tag } from 'antd'
+import { storeLabel } from './versions'
 import type { AdminStore } from './storesApi'
 
 interface Props {
   stores: AdminStore[]
-  /** Each store's stage, by id. */
-  stages: Record<string, StageInfo>
   selectedId: string
   onSelect: (storeId: string) => void
 }
 
-/** Picks which version of a dataset the admin page shows. */
-export default function StoreSelector({ stores, stages, selectedId, onSelect }: Props) {
+/** Picks which version of a dataset the admin page shows: number and name, the live one tagged. */
+export default function StoreSelector({ stores, selectedId, onSelect }: Props) {
   return (
     <Select
       aria-label="Version"
       size="small"
-      style={{ minWidth: 200, maxWidth: 320 }}
+      style={{ minWidth: 200, maxWidth: 360 }}
       popupMatchSelectWidth={false}
       value={selectedId}
       onChange={(id) => onSelect(id)}
-      options={stores.map((s) => ({ value: s.id, label: storeLabel(s, stages[s.id]?.stage ?? (s.is_active ? 'live' : 'draft')), title: s.path }))}
+      optionLabelProp="short"
+      options={stores.map((s) => ({
+        value: s.id,
+        title: s.path,
+        short: storeLabel(s),
+        label: (
+          <span>
+            {storeLabel(s)}
+            {s.is_active && (
+              <Tag color="green" style={{ marginLeft: 6, marginInlineEnd: 0 }}>
+                Live
+              </Tag>
+            )}
+          </span>
+        ),
+      }))}
     />
   )
 }

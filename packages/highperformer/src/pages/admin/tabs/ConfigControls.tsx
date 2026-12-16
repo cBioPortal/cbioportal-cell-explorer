@@ -1,5 +1,5 @@
 import { Fragment, useEffect, useState } from 'react'
-import { versionName } from '../storeStage'
+import { versionName } from '../versions'
 import { Link } from 'react-router-dom'
 import { Alert, Button, Input, Modal, Segmented, Select, Space, Switch, Typography, message } from 'antd'
 import { roleHref } from '../AdminRole'
@@ -473,7 +473,7 @@ export function DefaultViewEditor({
         onCancel={() => setClearing(false)}
         destroyOnHidden
       >
-        {store ? `${versionName(version)} will open with the viewer's defaults.` : "Visitors will see the viewer's defaults for this dataset."}
+        {store ? `${versionName(version).replace(/^./, (c) => c.toUpperCase())} will open with the viewer's defaults.` : "Visitors will see the viewer's defaults for this dataset."}
       </Modal>
     </Space>
   )

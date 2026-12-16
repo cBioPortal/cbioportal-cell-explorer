@@ -36,8 +36,15 @@ const store = (o: Partial<AdminStore>): AdminStore => ({
 })
 const activeStore = store({ id: 'a', path: 'a/b.zarr', version: 1, is_active: true, last_live_at: '2026-12-01T00:00:00Z' })
 const newStore = store({ id: 'b', path: 'new.zarr', version: 2 })
-// A store that was never live reads Draft or Ready, depending on its checks.
-const V2 = /^v2 · (Draft|Ready)$/
+// The picker names version 2 by number and file name.
+const V2 = /^2 · new\.zarr$/
+// The Make live button on the version's row of the Stores table (the only one: the live row has none).
+const rowMakeLive = () => screen.findByRole('button', { name: 'Make live' })
+// Picks a version from the picker at the top of the page.
+const pickVersion = (label: string) => {
+  fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Version' }))
+  fireEvent.click(screen.getAllByText(label).at(-1) as HTMLElement)
+}
 
 beforeEach(() => {
   vi.mocked(listStores).mockReset().mockResolvedValue({ data: [activeStore] })
@@ -157,7 +164,7 @@ describe('AdminDataset', () => {
     } as never)
     try {
       renderAt('/admin/datasets/alpha?tab=fields', [dataset({ metadata: metadata() })])
-      fireEvent.click(screen.getByText('Level: Core fields linked'))
+      fireEvent.click(screen.getByText('Readiness: Core fields linked'))
       fireEvent.click(await screen.findByRole('button', { name: 'Disease: 3 values not confirmed' }))
       await waitFor(() => expect(screen.getByTestId('location').textContent).toContain('field=disease'))
       expect(screen.getByTestId('location').textContent).toContain('tab=ontology')
@@ -204,7 +211,7 @@ describe('AdminDataset', () => {
   it('the size row never starts with a separator', async () => {
     vi.mocked(listStores).mockResolvedValue({ data: [activeStore, newStore] })
     renderAt('/admin/datasets/alpha?store=b', [dataset({})])
-    await screen.findByRole('button', { name: 'Make live' })
+    await screen.findByRole('button', { name: 'Compare with live' })
     expect(screen.getByTestId('dataset-size').textContent?.trim().startsWith('·')).toBe(false)
   })
 
@@ -262,52 +269,25 @@ describe('AdminDataset', () => {
     spy.mockRestore()
   })
 
-  it('refreshes metadata from the header and shows the result', async () => {
-    const fresh = dataset({ metadata: metadata({ fetched_at: '2026-12-13T00:00:00' }) })
-    vi.mocked(refreshMetadata).mockResolvedValueOnce(fresh)
-    const replace = vi.fn()
-    renderAt('/admin/datasets/alpha', [dataset({ metadata: metadata() })], replace)
-    fireEvent.click(screen.getByRole('button', { name: /Refresh metadata/ }))
-    await waitFor(() => expect(replace).toHaveBeenCalledWith(fresh))
-    expect(refreshMetadata).toHaveBeenCalledWith('alpha')
-  })
-
-  it('reloads the stores after a metadata refresh so the expression-data rows are current', async () => {
-    vi.mocked(refreshMetadata).mockResolvedValueOnce(dataset({ metadata: metadata() }))
+  it('has no Refresh metadata button on the Overview; the Stores table refreshes each version', async () => {
+    vi.mocked(listStores).mockResolvedValue({ data: [activeStore, newStore] })
+    vi.mocked(refreshStore).mockResolvedValue({ data: activeStore })
+    vi.mocked(refreshMetadata).mockReset()
     renderAt('/admin/datasets/alpha', [dataset({ metadata: metadata() })])
     await waitFor(() => expect(listStores).toHaveBeenCalledTimes(1))
-    fireEvent.click(screen.getByRole('button', { name: /Refresh metadata/ }))
-    await waitFor(() => expect(listStores).toHaveBeenCalledTimes(2))
-  })
-
-  it('shows the error when a metadata refresh fails', async () => {
-    vi.mocked(refreshMetadata).mockRejectedValueOnce(new Error('Refresh failed (500) (ref r-abc)'))
-    const replace = vi.fn()
-    renderAt('/admin/datasets/alpha', [dataset({ metadata: metadata() })], replace)
-    fireEvent.click(screen.getByRole('button', { name: /Refresh metadata/ }))
-    expect(await screen.findByText('Refresh failed (500) (ref r-abc)')).toBeTruthy()
-    expect(replace).not.toHaveBeenCalled()
-  })
-
-  it("has one Refresh metadata button, in Overview's Storage card", () => {
-    renderAt('/admin/datasets/alpha', [dataset({ metadata: metadata() })])
-    expect(screen.getAllByRole('button', { name: /Refresh metadata/ })).toHaveLength(1)
-    const storage = screen.getByText('Storage').closest('.ant-card') as HTMLElement
-    expect(within(storage).getByRole('button', { name: /Refresh metadata/ })).toBeTruthy()
-    cleanup()
-    renderAt('/admin/datasets/alpha?tab=strata', [dataset({ metadata: metadata({ strata: null }) })])
     expect(screen.queryByRole('button', { name: /Refresh metadata/ })).toBeNull()
-  })
-
-  it('header Refresh on an inactive store refreshes that store, not the active one', async () => {
-    vi.mocked(listStores).mockResolvedValue({ data: [activeStore, newStore] })
-    vi.mocked(refreshStore).mockResolvedValue({ data: newStore })
-    vi.mocked(refreshMetadata).mockReset()
-    renderAt('/admin/datasets/alpha?store=b', [dataset({ metadata: metadata() })])
-    await screen.findByRole('button', { name: 'Make live' })
-    fireEvent.click(screen.getByRole('button', { name: /Refresh metadata/ }))
-    await waitFor(() => expect(refreshStore).toHaveBeenCalledWith('alpha', 'b'))
-    expect(refreshMetadata).not.toHaveBeenCalled()
+    cleanup()
+    renderAt('/admin/datasets/alpha?tab=stores', [dataset({ metadata: metadata() })])
+    const rows = await waitFor(() => {
+      const r = Array.from(document.querySelectorAll<HTMLElement>('.ant-table-tbody tr.ant-table-row'))
+      expect(r).toHaveLength(2)
+      return r
+    })
+    const calls = vi.mocked(listStores).mock.calls.length
+    fireEvent.click(within(rows[0]).getByRole('button', { name: 'Refresh' }))
+    await waitFor(() => expect(refreshStore).toHaveBeenCalledWith('alpha', activeStore.id))
+    // Reloads the versions (and the dataset) so the header follows the new harvest.
+    await waitFor(() => expect(vi.mocked(listStores).mock.calls.length).toBeGreaterThan(calls))
   })
 
   it('the failed-harvest banner links to this dataset\'s logs', () => {
@@ -434,45 +414,67 @@ describe('AdminDataset', () => {
   describe('stores', () => {
     const twoStores = () => vi.mocked(listStores).mockResolvedValue({ data: [activeStore, newStore] })
 
-    it('a version that is not live: Make live, and Open in viewer opens that version', async () => {
+    it('a version that is not live: Compare with live, and Open in viewer opens that version', async () => {
       twoStores()
       renderAt('/admin/datasets/alpha?store=b', [dataset({ metadata: metadata() })])
-      expect(await screen.findByRole('button', { name: 'Make live' })).toBeTruthy()
+      expect(await screen.findByRole('button', { name: 'Compare with live' })).toBeTruthy()
       const header = screen.getByTestId('dataset-header')
       expect(within(header).getByRole('link', { name: /Open in viewer/ }).getAttribute('href')).toBe('/view?dataset=alpha&store=b')
       expect(screen.queryByText('Preview')).toBeNull()
-      expect(screen.getByText('v2 · Draft')).toBeTruthy()
+      expect(screen.getByText('2 · new.zarr')).toBeTruthy()
     })
 
-    it('a version that is not live shows the banner', async () => {
+    it('a version that is not live shows its actions beside the picker, with no stage word or banner', async () => {
       twoStores()
       vi.mocked(preflightStore).mockResolvedValue({ data: { explorable_problems: [], warnings: [] } })
       renderAt('/admin/datasets/alpha?store=b', [dataset({ metadata: metadata() })])
-      expect(await screen.findByText('v2 · Draft. Visitors see v1.')).toBeTruthy()
-      expect(
-        screen.getByText(
-          'Every tab shows v2. Its column links and default view are its own; name, access, chat and ontology mappings are shared with every version.',
-        ),
-      ).toBeTruthy()
-      expect(screen.queryByText(/Previewing|Back to active/)).toBeNull()
-      fireEvent.click(screen.getByRole('button', { name: 'Compare with live' }))
+      const bar = await screen.findByTestId('version-bar')
+      await within(bar).findByText(V2)
+      expect(within(bar).queryByText(/^(Draft|Ready|New|Previous|Live)$/)).toBeNull()
+      expect(within(bar).queryByRole('button', { name: 'Make live' })).toBeNull()
+      expect(screen.queryByText(/Viewing version|All tabs display|Previewing|Back to active/)).toBeNull()
+      expect(screen.queryByRole('button', { name: 'Switch to live' })).toBeNull()
+      fireEvent.click(within(bar).getByRole('button', { name: 'Compare with live' }))
       expect(screen.getByRole('tab', { name: 'Stores', selected: true })).toBeTruthy()
-      fireEvent.click(screen.getByRole('button', { name: 'Switch to live' }))
-      expect(await screen.findByText('v1 · Live')).toBeTruthy()
-      expect(screen.queryByText(/Visitors see v1/)).toBeNull()
+      // On the Stores tab: Make live only on the version's row, not in the comparison, none on the live row.
+      const panel = (await screen.findByTestId('compare-title')).closest('.ant-card') as HTMLElement
+      expect(within(panel).queryByRole('button', { name: 'Make live' })).toBeNull()
+      const rows = Array.from(document.querySelectorAll<HTMLElement>('.ant-table-tbody tr.ant-table-row'))
+      expect(rows).toHaveLength(2)
+      expect(within(rows[0]).queryByRole('button', { name: 'Make live' })).toBeNull()
+      expect(within(rows[1]).getByRole('button', { name: 'Make live' })).toBeTruthy()
+    })
+
+    it('tags the cards that follow the picked version; the tab names stay plain', async () => {
+      vi.mocked(listStores).mockResolvedValue({ data: [activeStore, { ...newStore, metadata: metadata() }] })
+      renderAt('/admin/datasets/alpha?store=b', [dataset({ metadata: metadata() })])
+      await screen.findByText(V2)
+      for (const tab of ['Overview', 'Fields', 'Ontology mapping', 'Config', 'Stores', 'Strata', 'Diagnostics'])
+        expect(screen.getByRole('tab', { name: tab })).toBeTruthy()
+      const title = (text: string) => screen.getByText(text).closest('.ant-card-head-title')?.textContent
+      expect(title('Storage')).toBe('StorageVersion 2')
+      expect(title('Contents')).toBe('ContentsVersion 2')
+      fireEvent.click(screen.getByRole('tab', { name: 'Fields' }))
+      await waitFor(() => expect(screen.getByRole('tabpanel').textContent).toContain('Version 2'))
+      fireEvent.click(screen.getByRole('tab', { name: 'Diagnostics' }))
+      await waitFor(() => expect(screen.getByRole('tabpanel').textContent).toContain('Version 2'))
     })
 
     it('the live store shows no banner', async () => {
       twoStores()
       renderAt('/admin/datasets/alpha', [dataset({ metadata: metadata() })])
-      expect(await screen.findByText('v1 · Live')).toBeTruthy()
-      expect(screen.queryByText(/Visitors see/)).toBeNull()
+      expect(await screen.findByText('1 · b.zarr')).toBeTruthy()
+      const bar = screen.getByTestId('version-bar')
+      expect(within(bar).getAllByText('Live').length).toBeGreaterThan(0)
+      expect(within(bar).queryByRole('button', { name: 'Compare with live' })).toBeNull()
+      expect(screen.queryByText(/^Version \d$/)).toBeNull()
+      expect(screen.getByRole('tab', { name: 'Fields' })).toBeTruthy()
     })
 
     it('the live store has no Make live, and Open in viewer opens the live version', async () => {
       twoStores()
       renderAt('/admin/datasets/alpha', [dataset({ metadata: metadata() })])
-      expect(await screen.findByText('v1 · Live')).toBeTruthy()
+      expect(await screen.findByText('1 · b.zarr')).toBeTruthy()
       expect(screen.queryByRole('button', { name: 'Make live' })).toBeNull()
       const header = screen.getByTestId('dataset-header')
       expect(within(header).getByRole('link', { name: /Open in viewer/ }).getAttribute('href')).toBe('/view?dataset=alpha')
@@ -482,38 +484,41 @@ describe('AdminDataset', () => {
       renderAt('/admin/datasets/alpha', [dataset({ metadata: metadata() })])
       await waitFor(() => expect(listStores).toHaveBeenCalled())
       expect(screen.queryByRole('combobox', { name: 'Version' })).toBeNull()
-      expect(screen.queryByText(/Visitors see/)).toBeNull()
+      expect(screen.queryByText(/Version \d/)).toBeNull()
+      expect(screen.getByRole('tab', { name: 'Fields' })).toBeTruthy()
     })
 
     it('unknown ?store falls back to live', async () => {
       twoStores()
       renderAt('/admin/datasets/alpha?store=nope', [dataset({ metadata: metadata() })])
-      expect(await screen.findByText('v1 · Live')).toBeTruthy()
+      expect(await screen.findByText('1 · b.zarr')).toBeTruthy()
       expect(screen.queryByRole('button', { name: 'Make live' })).toBeNull()
     })
 
-    it('Make live on a draft lists what is not ready', async () => {
+    it('Make live warns about a filter with no source in that version', async () => {
       const tissue = { key: 'tissue', label: 'Tissue', kind: 'schema', canonical: 'tissue', suggested: [], ontologies: [], release: null, description: null, filter: { order: 1, enabled: true } } as unknown as AdminField
       const harvested = metadata({ obs_columns: [{ name: 'ct', dtype: 'categorical' as const, values: ['T'], cardinality: 1 }] })
       const draft = { ...newStore, metadata: harvested, bindings: [{ field: 'tissue', state: 'column', column: 'tissue', constant: null, values: ['lung'], problem: null } as FieldBinding] }
       vi.mocked(listStores).mockResolvedValue({ data: [activeStore, draft] })
       vi.mocked(preflightStore).mockResolvedValue({ data: { explorable_problems: [], warnings: [] } })
-      renderAt('/admin/datasets/alpha?store=b', [dataset({ metadata: metadata() })], undefined, undefined, undefined, [tissue])
-      fireEvent.click(await screen.findByRole('button', { name: 'Make live' }))
+      renderAt('/admin/datasets/alpha?store=b&tab=stores', [dataset({ metadata: metadata() })], undefined, undefined, undefined, [tissue])
+      fireEvent.click(await rowMakeLive())
       const dialog = await screen.findByRole('dialog')
-      expect(within(dialog).getByText('Make v2 live?')).toBeTruthy()
-      expect(within(dialog).getByText('Visitors will see v2 instead of v1.')).toBeTruthy()
-      expect(within(dialog).getByText('Not ready yet:')).toBeTruthy()
-      expect(within(dialog).getByText('Filter not set: Tissue')).toBeTruthy()
+      expect(within(dialog).getByText('Make version 2 live?')).toBeTruthy()
+      expect(within(dialog).getByText('Visitors will be shown version 2 instead of version 1.')).toBeTruthy()
+      expect(within(dialog).getByText('The Tissue filter has no column assigned in version 2.')).toBeTruthy()
+      expect(within(dialog).queryByText(/requirements are not met/)).toBeNull()
     })
 
     it('activate disabled with problems tooltip when not explorable', async () => {
       vi.mocked(listStores).mockResolvedValue({ data: [activeStore, { ...newStore, explorable_problems: ['X is missing'] }] })
-      renderAt('/admin/datasets/alpha?store=b', [dataset({ metadata: metadata() })])
-      const button = (await screen.findByRole('button', { name: 'Make live' })) as HTMLButtonElement
+      vi.mocked(preflightStore).mockResolvedValue({ data: { explorable_problems: ["X is missing"], warnings: [] } })
+      renderAt('/admin/datasets/alpha?store=b&tab=stores', [dataset({ metadata: metadata() })])
+      const button = (await screen.findAllByRole("button", { name: "Make live" }))[0] as HTMLButtonElement
       expect(button.disabled).toBe(true)
       fireEvent.mouseEnter(button.parentElement!)
-      expect(await screen.findByText('X is missing')).toBeTruthy()
+      expect(await screen.findByRole('tooltip')).toBeTruthy()
+      expect(screen.getByRole('tooltip').textContent).toContain('X is missing')
     })
 
     it('activate shows preflight warnings then activates and reloads', async () => {
@@ -521,8 +526,8 @@ describe('AdminDataset', () => {
       vi.mocked(preflightStore).mockResolvedValue({ data: { explorable_problems: [], warnings: ['No strata tables'] } })
       vi.mocked(activateStore).mockResolvedValue({ data: dataset({}) })
       const reload = vi.fn(async () => {})
-      renderAt('/admin/datasets/alpha?store=b', [dataset({ metadata: metadata() })], () => {}, reload)
-      fireEvent.click(await screen.findByRole('button', { name: 'Make live' }))
+      renderAt('/admin/datasets/alpha?store=b&tab=stores', [dataset({ metadata: metadata() })], () => {}, reload)
+      fireEvent.click(await rowMakeLive())
       expect(await screen.findByText('No strata tables')).toBeTruthy()
       expect(activateStore).not.toHaveBeenCalled()
       vi.mocked(listStores).mockResolvedValue({ data: [{ ...activeStore, is_active: false }, { ...newStore, is_active: true }] })
@@ -531,7 +536,7 @@ describe('AdminDataset', () => {
       await waitFor(() => expect(activateStore).toHaveBeenCalledWith('alpha', 'b'))
       await waitFor(() => expect(reload).toHaveBeenCalled())
       // The selector returns to the now-active store.
-      expect(await screen.findByText('v2 · Live')).toBeTruthy()
+      expect(await screen.findByText('2 · new.zarr')).toBeTruthy()
       expect(screen.queryByText('Preview')).toBeNull()
     })
 
@@ -547,11 +552,11 @@ describe('AdminDataset', () => {
           ],
         },
       })
-      renderAt('/admin/datasets/alpha?store=b', [dataset({ metadata: metadata() })])
-      fireEvent.click(await screen.findByRole('button', { name: 'Make live' }))
-      expect(await screen.findByText('Cell type: 3 new values not mapped')).toBeTruthy()
-      expect(screen.getByText('Cell type: 2 mapped values not in this store')).toBeTruthy()
-      expect(screen.getByText('Disease: values not recorded for this store')).toBeTruthy()
+      renderAt('/admin/datasets/alpha?store=b&tab=stores', [dataset({ metadata: metadata() })])
+      fireEvent.click(await rowMakeLive())
+      expect(await screen.findByText('Cell type: 3 new values have no ontology mapping.')).toBeTruthy()
+      expect(screen.getByText('Cell type: 2 mapped values do not occur in this version.')).toBeTruthy()
+      expect(screen.getByText('Disease: values have not been recorded for this version.')).toBeTruthy()
       expect(screen.queryByText(/Tissue/)).toBeNull()
       const ok = within(screen.getByRole('dialog')).getByRole('button', { name: 'Make live' }) as HTMLButtonElement
       expect(ok.disabled).toBe(false)
@@ -562,17 +567,17 @@ describe('AdminDataset', () => {
       vi.mocked(preflightStore).mockResolvedValue({
         data: { explorable_problems: [], warnings: [], drift: [{ field: 'cell_type', label: 'Cell type', unmapped: 1, orphaned: 1 }] },
       })
-      renderAt('/admin/datasets/alpha?store=b', [dataset({ metadata: metadata() })])
-      fireEvent.click(await screen.findByRole('button', { name: 'Make live' }))
-      expect(await screen.findByText('Cell type: 1 new value not mapped')).toBeTruthy()
-      expect(screen.getByText('Cell type: 1 mapped value not in this store')).toBeTruthy()
+      renderAt('/admin/datasets/alpha?store=b&tab=stores', [dataset({ metadata: metadata() })])
+      fireEvent.click(await rowMakeLive())
+      expect(await screen.findByText('Cell type: 1 new value has no ontology mapping.')).toBeTruthy()
+      expect(screen.getByText('Cell type: 1 mapped value does not occur in this version.')).toBeTruthy()
     })
 
     it('header summary and harvest alert follow the selected store', async () => {
       const failed = metadata({ n_obs: 52000, n_vars: 9000, status: 'error', error: 'store unreachable', strata: null as never })
       vi.mocked(listStores).mockResolvedValue({ data: [activeStore, { ...newStore, metadata: failed }] })
       renderAt('/admin/datasets/alpha?store=b', [dataset({ is_public: false, required_roles: ['lab'], metadata: metadata() })])
-      await screen.findByRole('button', { name: 'Make live' })
+      await screen.findByRole('button', { name: 'Compare with live' })
       const header = screen.getByTestId('dataset-header')
       expect(within(header).getByText(/52K cells/)).toBeTruthy()
       expect(within(header).getByText(/9K genes/)).toBeTruthy()
@@ -586,7 +591,7 @@ describe('AdminDataset', () => {
     it('header describes the active store while it is selected', async () => {
       twoStores()
       renderAt('/admin/datasets/alpha', [dataset({ metadata: metadata() })])
-      await screen.findByText('v1 · Live')
+      await screen.findByText('1 · b.zarr')
       expect(within(screen.getByTestId('dataset-header')).getByText(/373K cells/)).toBeTruthy()
       expect(screen.queryByRole('alert')).toBeNull()
     })
@@ -612,11 +617,9 @@ describe('AdminDataset', () => {
         await screen.findByText(V2)
         expect(source()).toContain('CellType')
         expect(source()).not.toMatch(/\bct\b/)
-        expect(screen.getByText("These links belong to v2. Visitors keep v1's links until you make v2 live.")).toBeTruthy()
-        fireEvent.click(screen.getByRole('button', { name: 'Switch to live' }))
+        pickVersion('1 · b.zarr')
         await waitFor(() => expect(source()).toMatch(/\bct\b/))
         expect(source()).not.toContain('CellType')
-        expect(screen.queryByText(/These links belong to/)).toBeNull()
       })
 
       it("a draft's tabs wait for its store: nothing to edit while the stores load", async () => {
@@ -677,7 +680,7 @@ describe('AdminDataset', () => {
       it("Config edits the draft's default view; the live store still saves through the dataset", async () => {
         renderAt('/admin/datasets/alpha?store=b&tab=config', [live()])
         await screen.findByText(V2)
-        expect(screen.getByText('Only the default view belongs to v2. The other settings apply to every version.')).toBeTruthy()
+        expect(screen.getByText('Default view').closest('.ant-card-head-title')?.textContent).toBe('Default viewVersion 2')
         expect(screen.getByText('None (viewer defaults)')).toBeTruthy()
         fireEvent.click(screen.getByRole('button', { name: 'Edit JSON' }))
         fireEvent.change(screen.getByLabelText('Default view JSON'), { target: { value: '{"pointSize": 5}' } })
@@ -687,8 +690,7 @@ describe('AdminDataset', () => {
         cleanup()
         vi.mocked(updateDataset).mockResolvedValue(live())
         renderAt('/admin/datasets/alpha?tab=config', [live()])
-        await screen.findByText('v1 · Live')
-        expect(screen.queryByText(/Only the default view belongs to/)).toBeNull()
+        await screen.findByText('1 · b.zarr')
         expect(screen.getByText(/"pointSize": 2/)).toBeTruthy()
         fireEvent.click(screen.getByRole('button', { name: 'Edit JSON' }))
         fireEvent.change(screen.getByLabelText('Default view JSON'), { target: { value: '{"pointSize": 5}' } })
@@ -701,7 +703,7 @@ describe('AdminDataset', () => {
     it('keeps the selected store when changing tabs', async () => {
       twoStores()
       renderAt('/admin/datasets/alpha?store=b', [dataset({ metadata: metadata() })])
-      await screen.findByRole('button', { name: 'Make live' })
+      await screen.findByRole('button', { name: 'Compare with live' })
       fireEvent.click(screen.getByRole('tab', { name: 'Fields' }))
       expect(await screen.findByText(V2)).toBeTruthy()
     })

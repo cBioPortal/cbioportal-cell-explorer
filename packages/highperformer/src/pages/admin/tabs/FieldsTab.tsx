@@ -1,6 +1,6 @@
 import { useMemo, useState, type HTMLAttributes } from 'react'
-import { versionName } from '../storeStage'
-import { Alert, Card, Checkbox, Input, Space, Table, Tag, Typography } from 'antd'
+import VersionTag from '../VersionTag'
+import { Alert, Card, Checkbox, Input, Space, Table, Tag, Typography, Collapse } from 'antd'
 import BindingPicker from '../BindingPicker'
 import { bindingState, isHarvested, usedBy } from '../filterMapping'
 import { DANGER, plural } from '../statusIcons'
@@ -121,8 +121,8 @@ interface Props {
   store?: string
   /** The selected store's version, for the notes and messages; with `store`. */
   version?: number
-  /** The live store's version. */
-  liveVersion?: number
+  /** The selected version, tagged on this tab's main card; absent for the live version or a single version. */
+  tagVersion?: number
   /** After a link is saved, so the page reloads the stores and the dataset. */
   onChanged?: () => Promise<void>
 }
@@ -132,7 +132,7 @@ interface Props {
  * version of a row in the Mapping grid on the Fields page), then the columns no
  * field uses. Mapping values to ontology terms is on the Ontology mapping tab.
  */
-export default function FieldsTab({ dataset, store, version, liveVersion, onChanged }: Props) {
+export default function FieldsTab({ dataset, store, version, tagVersion, onChanged }: Props) {
   const { fields, reload } = useAdminContext()
   const [query, setQuery] = useState('')
   const [categoricalOnly, setCategoricalOnly] = useState(true)
@@ -157,20 +157,14 @@ export default function FieldsTab({ dataset, store, version, liveVersion, onChan
 
   return (
     <Space orientation="vertical" size="middle" style={{ width: '100%' }}>
-      {store && (
-        <Alert
-          type="info"
-          showIcon
-          title={`These links belong to ${versionName(version)}. Visitors keep ${liveVersion != null ? `v${liveVersion}'s` : "the live version's"} links until you make ${versionName(version)} live.`}
-        />
-      )}
       <Card
         size="small"
         title={
           <span>
-            Fields{' '}
+            Fields
+            <VersionTag version={tagVersion} />{' '}
             <Text type="secondary" style={{ fontSize: 12, fontWeight: 400 }}>
-              Where each field's values come from in this dataset. Changes save immediately.
+              Cell Explorer uses these fields for filters, search and chat. Each one reads its values from a column in this dataset. Changes save immediately.
             </Text>
           </span>
         }
@@ -194,7 +188,7 @@ export default function FieldsTab({ dataset, store, version, liveVersion, onChan
               ),
             },
             {
-              title: 'Source',
+              title: 'Reads from',
               key: 'source',
               width: 300,
               render: (_, r) => (
@@ -210,37 +204,49 @@ export default function FieldsTab({ dataset, store, version, liveVersion, onChan
         />
       </Card>
 
-      <Card
+      <Collapse
         size="small"
-        title={harvested ? `Other columns · ${shownOthers.length} of ${others.length}` : 'Other columns'}
-        extra={harvested && (
-          <Space wrap>
-            <Checkbox checked={categoricalOnly} onChange={(e) => setCategoricalOnly(e.target.checked)} aria-label="Categorical only">
-              Categorical only
-            </Checkbox>
-            <Input.Search placeholder="Search columns" allowClear size="small" value={query} onChange={(e) => setQuery(e.target.value)} style={{ width: 200 }} />
-          </Space>
-        )}
-        styles={{ body: { padding: 0 } }}
-      >
-        <div data-testid="other-columns">
-          {harvested ? (
-            <Table<ObsColumn>
-              size="small"
-              rowKey="name"
-              dataSource={shownOthers}
-              pagination={{ pageSize: 50, hideOnSinglePage: true, showSizeChanger: false }}
-              columns={[
-                { title: 'Column', key: 'name', width: 220, render: (_, c) => <Text code>{c.name}</Text> },
-                { title: 'Type', key: 'dtype', width: 110, render: (_, c) => <Text type="secondary">{c.dtype}</Text> },
-                { title: 'Values', key: 'values', render: (_, c) => <Values values={c.values} /> },
-              ]}
-            />
-          ) : (
-            <p style={{ margin: 12 }}>Not harvested yet</p>
-          )}
-        </div>
-      </Card>
+        style={{ background: '#fff' }}
+        items={[
+          {
+            key: 'others',
+            label: harvested ? `Other columns · ${others.length}` : 'Other columns',
+            styles: { body: { padding: 0 } },
+            children: (
+              <div data-testid="other-columns">
+                {harvested ? (
+                  <>
+                    <Space wrap style={{ padding: '8px 12px', width: '100%', justifyContent: 'space-between' }}>
+                      <Text type="secondary" style={{ fontSize: 12 }}>
+                        {`Columns no field reads from · showing ${shownOthers.length} of ${others.length}`}
+                      </Text>
+                      <Space wrap>
+                        <Checkbox checked={categoricalOnly} onChange={(e) => setCategoricalOnly(e.target.checked)} aria-label="Categorical only">
+                          Categorical only
+                        </Checkbox>
+                        <Input.Search placeholder="Search columns" allowClear size="small" value={query} onChange={(e) => setQuery(e.target.value)} style={{ width: 200 }} />
+                      </Space>
+                    </Space>
+                    <Table<ObsColumn>
+                      size="small"
+                      rowKey="name"
+                      dataSource={shownOthers}
+                      pagination={{ pageSize: 50, hideOnSinglePage: true, showSizeChanger: false }}
+                      columns={[
+                        { title: 'Column', key: 'name', width: 220, render: (_, c) => <Text code>{c.name}</Text> },
+                        { title: 'Type', key: 'dtype', width: 110, render: (_, c) => <Text type="secondary">{c.dtype}</Text> },
+                        { title: 'Values', key: 'values', render: (_, c) => <Values values={c.values} /> },
+                      ]}
+                    />
+                  </>
+                ) : (
+                  <p style={{ margin: 12 }}>Not harvested yet</p>
+                )}
+              </div>
+            ),
+          },
+        ]}
+      />
     </Space>
   )
 }

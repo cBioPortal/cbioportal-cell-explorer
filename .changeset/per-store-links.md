@@ -3,6 +3,10 @@
 "@cbioportal-cell-explorer/api-client": patch
 ---
 
-Admin: each store keeps its own column links and default view. While a version that isn't live is selected, the Fields, Ontology mapping and Config tabs show and edit that draft, and Compare lists where its links differ from the live one's.
+Admin: each version keeps its own record of which column each field reads from, and its own default view. While a version that isn't live is selected, the Fields, Ontology mapping and Config tabs show and edit that version, and Compare lists the fields that would read from something else.
 
-Admin: stores are numbered versions (v1, v2…) with a stage: Live, Previous (was live before), Ready (never live, passes the checks) or Draft (never live, something missing). Make live replaces Activate and lists what a Draft still lacks; Open in viewer opens the selected version.
+Admin: stores are numbered versions (1, 2…); the live one carries a Live tag and the Stores tab shows when each was last live. Readiness replaces Level. While a version that isn't live is picked, the cards that follow it carry a "Version N" tag. Make live (on the Stores tab) replaces Activate and warns about filters with no source in that version; Open in viewer opens the selected version.
+
+Admin: the strata planner is removed from the Strata tab, to be revisited separately.
+
+Admin: field wording says what each field "reads from" (the Fields tab's Source column is now Reads from); "bound" is gone from Ontology mapping, which lists fields with values and fields with none.

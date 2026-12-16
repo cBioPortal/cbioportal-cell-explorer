@@ -273,11 +273,11 @@ describe('DefaultViewEditor', () => {
     fireEvent.change(screen.getByLabelText('Default view JSON'), { target: { value: '{"pointSize": 3}' } })
     fireEvent.click(screen.getByRole('button', { name: 'Save JSON' }))
     // Toasts from earlier tests stay on screen; one of these is this save's.
-    expect((await screen.findAllByText('Saved to v2')).length).toBeGreaterThan(0)
+    expect((await screen.findAllByText('Saved to version 2')).length).toBeGreaterThan(0)
     cleanup()
     renderWith(<DefaultViewEditor dataset={ds({ default_view: view })} store="draft" version={2} onChanged={async () => {}} />)
     fireEvent.click(screen.getByRole('button', { name: 'Clear' }))
-    expect(await screen.findByText("v2 will open with the viewer's defaults.")).toBeTruthy()
+    expect(await screen.findByText("Version 2 will open with the viewer's defaults.")).toBeTruthy()
     expect(screen.queryByText(/this draft/)).toBeNull()
   })
 

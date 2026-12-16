@@ -3,16 +3,17 @@ import { Alert, Button, Form, Input, Popconfirm, Select, Space, Table, Tag, Typo
 import { harvestState, relativeTime } from '../adminFormat'
 import { addStore, deleteStore, refreshStore, type AdminStore, type StoreResult } from '../storesApi'
 import StoreComparePanel from '../StoreComparePanel'
-import { stageLabel, type StageInfo, type StoreStage } from '../storeStage'
-import type { AdminDatasource, AdminField } from '../types'
+import { makeLiveWarnings } from '../versions'
+import InactiveStoreActions from '../InactiveStoreActions'
+import type { AdminDataset, AdminDatasource, AdminField } from '../types'
 
 const { Text } = Typography
 
 interface Props {
   slug: string
   stores: AdminStore[]
-  /** Each store's stage, by id. */
-  stages: Record<string, StageInfo>
+  /** The dataset as the live store describes it, for the Make live warnings. */
+  dataset?: AdminDataset
   datasources: AdminDatasource[]
   /** Called after any change so the caller reloads the stores. */
   onChanged: () => void
@@ -24,7 +25,6 @@ interface Props {
   onActivated?: () => void
 }
 
-const STAGE_COLORS: Record<StoreStage, string | undefined> = { live: 'green', ready: 'blue', draft: 'gold', previous: undefined }
 
 /** Live first, then newest. */
 function ordered(stores: AdminStore[]): AdminStore[] {
@@ -53,7 +53,7 @@ function ExplorableCell({ store }: { store: AdminStore }) {
   )
 }
 
-export default function StoresTab({ slug, stores, stages, datasources, onChanged, onSelect, selected, fields, onActivated }: Props) {
+export default function StoresTab({ slug, stores, dataset, datasources, onChanged, onSelect, selected, fields, onActivated }: Props) {
   const rows = useMemo(() => ordered(stores), [stores])
   const activeStore = rows.find((s) => s.is_active)
   const defaultSource = activeStore?.datasource_id ?? datasources[0]?.id
@@ -98,15 +98,8 @@ export default function StoresTab({ slug, stores, stages, datasources, onChanged
 
   return (
     <div data-testid="stores-tab">
-      {selected && !selected.is_active && activeStore && fields && onActivated && (
-        <StoreComparePanel
-          slug={slug}
-          active={activeStore}
-          candidate={selected}
-          fields={fields}
-          info={stages[selected.id] ?? { stage: 'draft', notReady: [] }}
-          onActivated={onActivated}
-        />
+      {selected && !selected.is_active && activeStore && fields && (
+        <StoreComparePanel active={activeStore} candidate={selected} fields={fields} />
       )}
       {error && <Alert type="error" showIcon title={error} closable={{ onClose: () => setError(null) }} style={{ marginBottom: 12 }} />}
       <Table<AdminStore>
@@ -116,7 +109,16 @@ export default function StoresTab({ slug, stores, stages, datasources, onChanged
         dataSource={rows}
         onRow={(s) => ({ onClick: () => onSelect?.(s.id), style: onSelect ? { cursor: 'pointer' } : undefined })}
         columns={[
-          { title: 'Version', key: 'version', render: (_, s) => `v${s.version}` },
+          {
+            title: 'Version',
+            key: 'version',
+            render: (_, s) => (
+              <Space size={6}>
+                {s.version}
+                {s.is_active && <Tag color="green" style={{ marginInlineEnd: 0 }}>Live</Tag>}
+              </Space>
+            ),
+          },
           { title: 'Label', key: 'label', render: (_, s) => s.label ?? '—' },
           {
             title: 'Path',
@@ -129,10 +131,11 @@ export default function StoresTab({ slug, stores, stages, datasources, onChanged
             ),
           },
           { title: 'Created', key: 'created', render: (_, s) => relativeTime(s.created_at) },
-          { title: 'Stage', key: 'stage', render: (_, s) => {
-            const stage = stages[s.id]?.stage ?? (s.is_active ? 'live' : 'draft')
-            return <Tag color={STAGE_COLORS[stage]}>{stageLabel(stage)}</Tag>
-          } },
+          {
+            title: 'Last live',
+            key: 'last_live',
+            render: (_, s) => (s.is_active ? 'Now' : s.last_live_at ? relativeTime(s.last_live_at) : '—'),
+          },
           { title: 'Harvest', key: 'harvest', render: (_, s) => <HarvestCell store={s} /> },
           { title: 'Opens in viewer', key: 'explorable', render: (_, s) => <ExplorableCell store={s} /> },
           {
@@ -143,9 +146,18 @@ export default function StoresTab({ slug, stores, stages, datasources, onChanged
                 <Button size="small" loading={busy === s.id} onClick={() => run(s.id, () => refreshStore(slug, s.id))}>
                   Refresh
                 </Button>
+                {!s.is_active && onActivated && (
+                  <InactiveStoreActions
+                    slug={slug}
+                    store={s}
+                    checks={dataset && fields ? makeLiveWarnings(dataset, s, fields) : []}
+                    liveVersion={activeStore?.version}
+                    onActivated={onActivated}
+                  />
+                )}
                 {!s.is_active && (
                   <Popconfirm
-                    title={`Delete v${s.version}?`}
+                    title={`Delete version ${s.version}?`}
                     description="Its metadata is removed. The Zarr files are untouched."
                     onConfirm={() => run(s.id, () => deleteStore(slug, s.id))}
                   >

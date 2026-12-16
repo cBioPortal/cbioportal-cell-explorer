@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { versionName } from '../storeStage'
+import VersionTag from '../VersionTag'
 import { Alert, Card, Col, Collapse, Descriptions, Row, Typography } from 'antd'
 import { AppConfigSchema } from '../../../config/schema'
 import { AccessEditor, AddendumEditor, ConfigSwitch, DefaultViewEditor, PrimaryEditor } from './ConfigControls'
@@ -24,12 +24,14 @@ interface Props {
   store?: string
   /** The selected store's version, for the notes and messages; with `store`. */
   version?: number
+  /** The selected version, tagged on the card that follows it; absent with one version. */
+  tagVersion?: number
   /** After a draft's default view is saved, so the page reloads the stores. */
   onChanged?: () => Promise<void>
 }
 
 /** How the dataset is offered: who can open it, chat and MCP, and the view it opens with. */
-export default function ConfigTab({ dataset, store, version, onChanged }: Props) {
+export default function ConfigTab({ dataset, store, version, tagVersion, onChanged }: Props) {
   const view = dataset.default_view as Record<string, unknown> | null
   const viewKeys = view ? VIEWER_KEYS.filter((k) => k in view) : []
 
@@ -44,18 +46,13 @@ export default function ConfigTab({ dataset, store, version, onChanged }: Props)
 
   return (
     <Row gutter={[16, 16]}>
-      {store && (
-        <Col span={24}>
-          <Alert type="info" showIcon title={`Only the default view belongs to ${versionName(version)}. The other settings apply to every version.`} />
-        </Col>
-      )}
       <Col xs={24} lg={12}>
         <Card size="small" title="Access & features" style={{ height: '100%' }}>
           <Descriptions column={1} size="small" colon={false} items={access} styles={{ label: { width: 140, whiteSpace: 'nowrap', paddingRight: 12 } }} />
         </Card>
       </Col>
       <Col span={24}>
-        <Card size="small" title="Default view">
+        <Card size="small" title={<>Default view<VersionTag version={tagVersion} /></>}>
           <div style={{ marginBottom: 12 }}>
             <DefaultViewEditor dataset={dataset} store={store} version={version} onChanged={onChanged} />
           </div>

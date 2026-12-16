@@ -107,7 +107,7 @@ describe('BindingPicker', () => {
     renderPicker(ds(), cellType, { store: 'draft', version: 2 })
     open('Cell type')
     fireEvent.click(await screen.findByText('author_cell_type'))
-    expect(await screen.findByText('Saved to v2')).toBeTruthy()
+    expect(await screen.findByText('Saved to version 2')).toBeTruthy()
   })
 
   it('says so when the save worked but the reload after it failed', async () => {

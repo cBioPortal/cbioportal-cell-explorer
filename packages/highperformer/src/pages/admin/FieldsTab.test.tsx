@@ -103,11 +103,14 @@ function ds(obs_columns: ObsColumn[] | null, bindings: B[] = sampleBindings): Ad
   } as unknown as AdminDataset
 }
 
+/** Opens the Other columns section, which starts closed. */
+const openOthers = () => fireEvent.click(screen.getByRole('button', { name: /Other columns/ }))
+
 function renderTab(
   dataset: AdminDataset,
   reload = vi.fn(async () => {}),
   replaceDataset = vi.fn(),
-  props: { store?: string; version?: number; liveVersion?: number; onChanged?: () => Promise<void> } = {},
+  props: { store?: string; version?: number; onChanged?: () => Promise<void> } = {},
 ) {
   const value = {
     status: 'ready', replaceDataset, reload, filters: [], saving: new Set<string>(), setSaving: () => {},
@@ -132,7 +135,7 @@ describe('FieldsTab', () => {
     const keys = screen.getAllByTestId(/^field-/).map((el) => el.dataset.testid)
     expect(keys).toEqual(sampleBindings.map((b) => `field-${b.field}`))
     for (const f of fields) expect(within(row(f.key)).getByLabelText(`${f.label} source`)).toBeTruthy()
-    expect(screen.getByText("Where each field's values come from in this dataset. Changes save immediately.")).toBeTruthy()
+    expect(screen.getByText('Cell Explorer uses these fields for filters, search and chat. Each one reads its values from a column in this dataset. Changes save immediately.')).toBeTruthy()
   })
 
   it('tags the four turned-on filters', () => {
@@ -219,18 +222,21 @@ describe('FieldsTab', () => {
     expect(reload).not.toHaveBeenCalled()
   })
 
-  it('says the links belong to the draft only while a draft is shown', () => {
-    const note = "These links belong to v2. Visitors keep v1's links until you make v2 live."
+  it('shows no note about versions; the page tags the tab instead', () => {
+    renderTab(ds(sample), undefined, undefined, { store: 'draft', version: 2 })
+    expect(screen.queryByText(/column links apply to|this draft|active store|activate it/)).toBeNull()
+  })
+
+  it('keeps Other columns closed, showing how many there are, until opened', () => {
     renderTab(ds(sample))
-    expect(screen.queryByText(note)).toBeNull()
-    cleanup()
-    renderTab(ds(sample), undefined, undefined, { store: 'draft', version: 2, liveVersion: 1 })
-    expect(screen.getByText(note)).toBeTruthy()
-    expect(screen.queryByText(/this draft|active store|activate it/)).toBeNull()
+    expect(screen.queryByTestId('other-columns')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: /Other columns · \d+/ }))
+    expect(within(screen.getByTestId('other-columns')).getByText('ALK_Status')).toBeTruthy()
   })
 
   it('lists other columns (bound to no field), categorical by default', () => {
     renderTab(ds(sample))
+    openOthers()
     const other = screen.getByTestId('other-columns')
     expect(within(other).getByText('ALK_Status')).toBeTruthy()
     expect(within(other).getByText('cell_type')).toBeTruthy()
@@ -244,6 +250,7 @@ describe('FieldsTab', () => {
 
   it('searches other columns', () => {
     renderTab(ds([...sample, col('leiden', 'categorical', ['0'])]))
+    openOthers()
     fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'lei' } })
     const other = screen.getByTestId('other-columns')
     expect(within(other).getByText('leiden')).toBeTruthy()
@@ -270,6 +277,7 @@ describe('FieldsTab', () => {
   it('still lists fields when metadata is missing, so a constant can be set', async () => {
     renderTab(ds(null, [{ field: 'tissue' }, { field: 'organism' }]))
     expect(screen.getAllByTestId(/^field-/)).toHaveLength(2)
+    openOthers()
     expect(within(screen.getByTestId('other-columns')).getByText('Not harvested yet')).toBeTruthy()
     fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Organism source' }))
     fireEvent.click(await screen.findByText('Constant…'))
