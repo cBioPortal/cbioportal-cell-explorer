@@ -593,6 +593,35 @@ describe('AdminDataset', () => {
         expect(screen.queryByText(/These links belong to this draft/)).toBeNull()
       })
 
+      it("a draft's tabs wait for its store: nothing to edit while the stores load", async () => {
+        vi.mocked(listStores).mockReturnValue(new Promise(() => {}))
+        for (const tab of ['fields', 'ontology', 'config']) {
+          renderAt(`/admin/datasets/alpha?store=b&tab=${tab}`, [live()], undefined, undefined, undefined, [cellType])
+          expect(screen.getByText('Loading the store…')).toBeTruthy()
+          expect(screen.queryByRole('combobox', { name: 'Cell type source' })).toBeNull()
+          expect(screen.queryByRole('button', { name: /back to auto/ })).toBeNull()
+          expect(screen.queryByRole('button', { name: 'Edit JSON' })).toBeNull()
+          cleanup()
+        }
+        expect(setBinding).not.toHaveBeenCalled()
+        expect(getValueMap).not.toHaveBeenCalled()
+      })
+
+      it("a draft's tabs show the stores error instead of editing the live store", async () => {
+        vi.mocked(listStores).mockResolvedValue({ error: 'stores unreachable' })
+        renderAt('/admin/datasets/alpha?store=b&tab=fields', [live()], undefined, undefined, undefined, [cellType])
+        expect(await screen.findByText('stores unreachable')).toBeTruthy()
+        expect(screen.getByText('Could not load stores')).toBeTruthy()
+        expect(screen.queryByRole('combobox', { name: 'Cell type source' })).toBeNull()
+      })
+
+      it('without ?store=, Fields shows the live store before the stores load', () => {
+        vi.mocked(listStores).mockReturnValue(new Promise(() => {}))
+        renderAt('/admin/datasets/alpha?tab=fields', [live()], undefined, undefined, undefined, [cellType])
+        expect(screen.getByRole('combobox', { name: 'Cell type source' })).toBeTruthy()
+        expect(screen.queryByText('Loading the store…')).toBeNull()
+      })
+
       it('saving a link on a draft writes to the draft and reloads the stores', async () => {
         renderAt('/admin/datasets/alpha?store=b&tab=fields', [live()], undefined, undefined, undefined, [cellType])
         await screen.findByText('v2 (inactive)')

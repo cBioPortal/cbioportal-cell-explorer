@@ -270,6 +270,10 @@ export default function AdminDataset() {
   const shown = forStore ?? dataset
   // A draft's id for the calls that target it; the live store (or the stand-in while stores load) needs none.
   const draftId = selected.is_active ? undefined : selected.id
+  // A URL naming a store waits for the stores, so an edit meant for a draft can't reach the live store.
+  const storesAlert = storesError && <Alert type="error" showIcon title="Could not load stores" description={storesError} />
+  const forSelected = (tab: ReactNode) =>
+    !params.get('store') || stores ? tab : (storesAlert || <Text type="secondary">Loading the store…</Text>)
   const harvest = harvestState(shown.metadata)
 
   const storeBar = stores && stores.length > 1 && (
@@ -288,13 +292,15 @@ export default function AdminDataset() {
           details={<DatasetDetailsCard dataset={dataset} />}
           storageExtra={<StoreRefreshButton dataset={dataset} store={selected} onRefreshed={() => void loadStores()} />}
         /> },
-    { key: 'fields', label: 'Fields', children: <FieldsTab dataset={shown} store={draftId} onChanged={refreshAll} /> },
+    { key: 'fields', label: 'Fields', children: forSelected(<FieldsTab dataset={shown} store={draftId} onChanged={refreshAll} />) },
     {
       key: 'ontology',
       label: 'Ontology mapping',
-      children: <OntologyTab dataset={shown} store={draftId} onChanged={refreshAll} onOpen={(tab) => openTab(tab)} onMapChanged={bumpConformance} />,
+      children: forSelected(
+        <OntologyTab dataset={shown} store={draftId} onChanged={refreshAll} onOpen={(tab) => openTab(tab)} onMapChanged={bumpConformance} />,
+      ),
     },
-    { key: 'config', label: 'Config', children: <ConfigTab dataset={shown} store={draftId} onChanged={refreshAll} /> },
+    { key: 'config', label: 'Config', children: forSelected(<ConfigTab dataset={shown} store={draftId} onChanged={refreshAll} />) },
     {
       key: 'stores',
       label: 'Stores',
@@ -309,9 +315,9 @@ export default function AdminDataset() {
           fields={fields}
           onActivated={activated}
         />
-      ) : storesError ? (
-        <Alert type="error" showIcon title="Could not load stores" description={storesError} />
-      ) : null,
+      ) : (
+        storesAlert || null
+      ),
     },
     {
       key: 'strata',
