@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import { versionName } from '../storeStage'
 import { Alert, Card, Col, Collapse, Descriptions, Row, Typography } from 'antd'
 import { AppConfigSchema } from '../../../config/schema'
 import { AccessEditor, AddendumEditor, ConfigSwitch, DefaultViewEditor, PrimaryEditor } from './ConfigControls'
@@ -21,12 +22,14 @@ interface Props {
   dataset: AdminDataset
   /** A draft store's id: the default view saves to that draft. Absent for the live store. */
   store?: string
+  /** The selected store's version, for the notes and messages; with `store`. */
+  version?: number
   /** After a draft's default view is saved, so the page reloads the stores. */
   onChanged?: () => Promise<void>
 }
 
 /** How the dataset is offered: who can open it, chat and MCP, and the view it opens with. */
-export default function ConfigTab({ dataset, store, onChanged }: Props) {
+export default function ConfigTab({ dataset, store, version, onChanged }: Props) {
   const view = dataset.default_view as Record<string, unknown> | null
   const viewKeys = view ? VIEWER_KEYS.filter((k) => k in view) : []
 
@@ -43,7 +46,7 @@ export default function ConfigTab({ dataset, store, onChanged }: Props) {
     <Row gutter={[16, 16]}>
       {store && (
         <Col span={24}>
-          <Alert type="info" showIcon title="Only the default view belongs to this draft. The other settings apply to the whole dataset." />
+          <Alert type="info" showIcon title={`Only the default view belongs to ${versionName(version)}. The other settings apply to every version.`} />
         </Col>
       )}
       <Col xs={24} lg={12}>
@@ -54,7 +57,7 @@ export default function ConfigTab({ dataset, store, onChanged }: Props) {
       <Col span={24}>
         <Card size="small" title="Default view">
           <div style={{ marginBottom: 12 }}>
-            <DefaultViewEditor dataset={dataset} store={store} onChanged={onChanged} />
+            <DefaultViewEditor dataset={dataset} store={store} version={version} onChanged={onChanged} />
           </div>
           {view == null ? (
             <Text>None (viewer defaults)</Text>

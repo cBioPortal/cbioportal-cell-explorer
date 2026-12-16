@@ -612,11 +612,11 @@ describe('AdminDataset', () => {
         await screen.findByText(V2)
         expect(source()).toContain('CellType')
         expect(source()).not.toMatch(/\bct\b/)
-        expect(screen.getByText("These links belong to this draft. Visitors keep the live store's links until you activate it.")).toBeTruthy()
+        expect(screen.getByText("These links belong to v2. Visitors keep v1's links until you make v2 live.")).toBeTruthy()
         fireEvent.click(screen.getByRole('button', { name: 'Switch to live' }))
         await waitFor(() => expect(source()).toMatch(/\bct\b/))
         expect(source()).not.toContain('CellType')
-        expect(screen.queryByText(/These links belong to this draft/)).toBeNull()
+        expect(screen.queryByText(/These links belong to/)).toBeNull()
       })
 
       it("a draft's tabs wait for its store: nothing to edit while the stores load", async () => {
@@ -677,7 +677,7 @@ describe('AdminDataset', () => {
       it("Config edits the draft's default view; the live store still saves through the dataset", async () => {
         renderAt('/admin/datasets/alpha?store=b&tab=config', [live()])
         await screen.findByText(V2)
-        expect(screen.getByText('Only the default view belongs to this draft. The other settings apply to the whole dataset.')).toBeTruthy()
+        expect(screen.getByText('Only the default view belongs to v2. The other settings apply to every version.')).toBeTruthy()
         expect(screen.getByText('None (viewer defaults)')).toBeTruthy()
         fireEvent.click(screen.getByRole('button', { name: 'Edit JSON' }))
         fireEvent.change(screen.getByLabelText('Default view JSON'), { target: { value: '{"pointSize": 5}' } })
@@ -688,7 +688,7 @@ describe('AdminDataset', () => {
         vi.mocked(updateDataset).mockResolvedValue(live())
         renderAt('/admin/datasets/alpha?tab=config', [live()])
         await screen.findByText('v1 · Live')
-        expect(screen.queryByText(/Only the default view belongs to this draft/)).toBeNull()
+        expect(screen.queryByText(/Only the default view belongs to/)).toBeNull()
         expect(screen.getByText(/"pointSize": 2/)).toBeTruthy()
         fireEvent.click(screen.getByRole('button', { name: 'Edit JSON' }))
         fireEvent.change(screen.getByLabelText('Default view JSON'), { target: { value: '{"pointSize": 5}' } })

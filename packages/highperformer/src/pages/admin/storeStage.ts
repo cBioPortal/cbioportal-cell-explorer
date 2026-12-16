@@ -14,6 +14,9 @@ export type StageInfo = { stage: StoreStage; notReady: string[] }
 
 export const stageLabel = (stage: StoreStage) => LABELS[stage]
 
+/** `v{n}`, or "this version" when the number isn't known. */
+export const versionName = (version?: number) => (version != null ? `v${version}` : 'this version')
+
 /** `v{n} · {Stage}`, then the store's label when it has one. */
 export const storeLabel = (store: Pick<AdminStore, 'version' | 'label'>, stage: StoreStage) =>
   [`v${store.version}`, stageLabel(stage), store.label].filter(Boolean).join(' · ')

@@ -1,4 +1,5 @@
 import { useMemo, useState, type HTMLAttributes } from 'react'
+import { versionName } from '../storeStage'
 import { Alert, Card, Checkbox, Input, Space, Table, Tag, Typography } from 'antd'
 import BindingPicker from '../BindingPicker'
 import { bindingState, isHarvested, usedBy } from '../filterMapping'
@@ -118,6 +119,10 @@ interface Props {
   dataset: AdminDataset
   /** A draft store's id: links save to that draft. Absent for the live store. */
   store?: string
+  /** The selected store's version, for the notes and messages; with `store`. */
+  version?: number
+  /** The live store's version. */
+  liveVersion?: number
   /** After a link is saved, so the page reloads the stores and the dataset. */
   onChanged?: () => Promise<void>
 }
@@ -127,7 +132,7 @@ interface Props {
  * version of a row in the Mapping grid on the Fields page), then the columns no
  * field uses. Mapping values to ontology terms is on the Ontology mapping tab.
  */
-export default function FieldsTab({ dataset, store, onChanged }: Props) {
+export default function FieldsTab({ dataset, store, version, liveVersion, onChanged }: Props) {
   const { fields, reload } = useAdminContext()
   const [query, setQuery] = useState('')
   const [categoricalOnly, setCategoricalOnly] = useState(true)
@@ -152,7 +157,13 @@ export default function FieldsTab({ dataset, store, onChanged }: Props) {
 
   return (
     <Space orientation="vertical" size="middle" style={{ width: '100%' }}>
-      {store && <Alert type="info" showIcon title="These links belong to this draft. Visitors keep the live store's links until you activate it." />}
+      {store && (
+        <Alert
+          type="info"
+          showIcon
+          title={`These links belong to ${versionName(version)}. Visitors keep ${liveVersion != null ? `v${liveVersion}'s` : "the live version's"} links until you make ${versionName(version)} live.`}
+        />
+      )}
       <Card
         size="small"
         title={
@@ -187,7 +198,7 @@ export default function FieldsTab({ dataset, store, onChanged }: Props) {
               key: 'source',
               width: 300,
               render: (_, r) => (
-                <BindingPicker dataset={dataset} field={r.field} binding={r.binding} store={store} onSaved={() => (onChanged ?? reload)()} />
+                <BindingPicker dataset={dataset} field={r.field} binding={r.binding} store={store} version={version} onSaved={() => (onChanged ?? reload)()} />
               ),
             },
             {

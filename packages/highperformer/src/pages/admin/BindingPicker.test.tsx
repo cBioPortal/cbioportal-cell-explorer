@@ -67,7 +67,7 @@ function ds(bindings: B[] = autoBindings, columns: object[] | null = baseCols, s
   return { id: slug, slug, bindings: bindings.map(bind), metadata } as unknown as AdminDataset
 }
 
-function renderPicker(dataset: AdminDataset, f: AdminField = cellType) {
+function renderPicker(dataset: AdminDataset, f: AdminField = cellType, draft?: { store: string; version: number }) {
   const onSaved = vi.fn(async () => {})
   const value = {
     status: 'ready', datasets: [dataset], collections: [], datasources: [], fields, filters: [],
@@ -76,7 +76,7 @@ function renderPicker(dataset: AdminDataset, f: AdminField = cellType) {
   const binding = dataset.bindings.find((b) => b.field === f.key)!
   render(
     <AdminDataContext.Provider value={value}>
-      <BindingPicker dataset={dataset} field={f} binding={binding} onSaved={onSaved} />
+      <BindingPicker dataset={dataset} field={f} binding={binding} onSaved={onSaved} store={draft?.store} version={draft?.version} />
     </AdminDataContext.Provider>,
   )
   return { onSaved }
@@ -100,6 +100,14 @@ describe('BindingPicker', () => {
     fireEvent.click(await screen.findByText('author_cell_type'))
     await waitFor(() => expect(onSaved).toHaveBeenCalledWith(saved))
     expect(setBinding).toHaveBeenCalledWith('alpha', 'cell_type', { state: 'column', column: 'author_cell_type' }, undefined)
+  })
+
+  it('on a version that is not live, says the link saved to that version', async () => {
+    save.impl = () => Promise.resolve(bind({ field: 'cell_type', state: 'column', column: 'author_cell_type' }))
+    renderPicker(ds(), cellType, { store: 'draft', version: 2 })
+    open('Cell type')
+    fireEvent.click(await screen.findByText('author_cell_type'))
+    expect(await screen.findByText('Saved to v2')).toBeTruthy()
   })
 
   it('says so when the save worked but the reload after it failed', async () => {

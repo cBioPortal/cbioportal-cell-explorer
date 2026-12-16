@@ -107,7 +107,7 @@ function renderTab(
   dataset: AdminDataset,
   reload = vi.fn(async () => {}),
   replaceDataset = vi.fn(),
-  props: { store?: string; onChanged?: () => Promise<void> } = {},
+  props: { store?: string; version?: number; liveVersion?: number; onChanged?: () => Promise<void> } = {},
 ) {
   const value = {
     status: 'ready', replaceDataset, reload, filters: [], saving: new Set<string>(), setSaving: () => {},
@@ -220,12 +220,13 @@ describe('FieldsTab', () => {
   })
 
   it('says the links belong to the draft only while a draft is shown', () => {
-    const note = "These links belong to this draft. Visitors keep the live store's links until you activate it."
+    const note = "These links belong to v2. Visitors keep v1's links until you make v2 live."
     renderTab(ds(sample))
     expect(screen.queryByText(note)).toBeNull()
     cleanup()
-    renderTab(ds(sample), undefined, undefined, { store: 'draft' })
+    renderTab(ds(sample), undefined, undefined, { store: 'draft', version: 2, liveVersion: 1 })
     expect(screen.getByText(note)).toBeTruthy()
+    expect(screen.queryByText(/this draft|active store|activate it/)).toBeNull()
   })
 
   it('lists other columns (bound to no field), categorical by default', () => {

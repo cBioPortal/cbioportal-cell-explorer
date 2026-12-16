@@ -1,4 +1,5 @@
 import { Fragment, useEffect, useState } from 'react'
+import { versionName } from '../storeStage'
 import { Link } from 'react-router-dom'
 import { Alert, Button, Input, Modal, Segmented, Select, Space, Switch, Typography, message } from 'antd'
 import { roleHref } from '../AdminRole'
@@ -346,14 +347,17 @@ function parseView(text: string): Parsed {
   return { ok: true, value: value as Record<string, unknown> }
 }
 
-/** The default view as the store being shown has it; on a draft (`store`), edits save to that draft only. */
+/** The default view as the store being shown has it; on a store that isn't live (`store`), edits save to that store only. */
 export function DefaultViewEditor({
   dataset,
   store,
+  version,
   onChanged,
 }: {
   dataset: AdminDataset
   store?: string
+  /** The store's version, for the messages; with `store`. */
+  version?: number
   onChanged?: () => Promise<void>
 }) {
   const { saving, save } = useDatasetSave(dataset)
@@ -375,7 +379,7 @@ export function DefaultViewEditor({
         if (toastError) message.error(r.error)
         return r.error
       }
-      message.success('Saved to this draft')
+      message.success(`Saved to ${versionName(version)}`)
       try {
         await onChanged?.()
       } catch (e) {
@@ -469,7 +473,7 @@ export function DefaultViewEditor({
         onCancel={() => setClearing(false)}
         destroyOnHidden
       >
-        {store ? "This draft will open with the viewer's defaults." : "Visitors will see the viewer's defaults for this dataset."}
+        {store ? `${versionName(version)} will open with the viewer's defaults.` : "Visitors will see the viewer's defaults for this dataset."}
       </Modal>
     </Space>
   )

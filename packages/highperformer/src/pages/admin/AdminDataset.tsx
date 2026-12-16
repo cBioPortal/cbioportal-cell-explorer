@@ -312,15 +312,15 @@ export default function AdminDataset() {
           details={<DatasetDetailsCard dataset={dataset} />}
           storageExtra={<StoreRefreshButton dataset={dataset} store={selected} onRefreshed={() => void loadStores()} />}
         /> },
-    { key: 'fields', label: 'Fields', children: forSelected(<FieldsTab dataset={shown} store={draftId} onChanged={refreshAll} />) },
+    { key: 'fields', label: 'Fields', children: forSelected(<FieldsTab dataset={shown} store={draftId} version={selected.version} liveVersion={activeStore?.version} onChanged={refreshAll} />) },
     {
       key: 'ontology',
       label: 'Ontology mapping',
       children: forSelected(
-        <OntologyTab dataset={shown} store={draftId} onChanged={refreshOrWarn} onOpen={(tab) => openTab(tab)} onMapChanged={bumpConformance} />,
+        <OntologyTab dataset={shown} store={draftId} version={selected.version} onChanged={refreshOrWarn} onOpen={(tab) => openTab(tab)} onMapChanged={bumpConformance} />,
       ),
     },
-    { key: 'config', label: 'Config', children: forSelected(<ConfigTab dataset={shown} store={draftId} onChanged={refreshAll} />) },
+    { key: 'config', label: 'Config', children: forSelected(<ConfigTab dataset={shown} store={draftId} version={selected.version} onChanged={refreshAll} />) },
     {
       key: 'stores',
       label: 'Stores',

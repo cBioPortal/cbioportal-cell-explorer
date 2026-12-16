@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
+import { versionName } from './storeStage'
 import { Button, Input, Select, Space, Typography, message } from 'antd'
 import { setBinding } from './bindingsApi'
 import { bindingState, canEdit, isEligible, suggestionsFor, usedBy } from './filterMapping'
@@ -37,12 +38,14 @@ interface Props {
   binding: FieldBinding
   /** A draft store's id: the link saves to that draft only. Absent for the live store. */
   store?: string
+  /** The store's version, for the saved message; with `store`. */
+  version?: number
   /** Called after a successful save; the picker stays locked until it settles (e.g. a reload). */
   onSaved: (binding: FieldBinding) => void | Promise<void>
 }
 
 /** Where one field's values come from in one dataset: Auto, a column, a constant, or None. */
-export default function BindingPicker({ dataset, field, binding, store, onSaved }: Props) {
+export default function BindingPicker({ dataset, field, binding, store, version, onSaved }: Props) {
   const { fields, saving: savingSlugs, setSaving } = useAdminContext()
   const saving = savingSlugs.has(dataset.slug)
   const editable = canEdit(dataset)
@@ -84,7 +87,7 @@ export default function BindingPicker({ dataset, field, binding, store, onSaved 
     setSaving(dataset.slug, true)
     try {
       const saved = await setBinding(dataset.slug, field.key, body, store)
-      message.success(store ? 'Saved to this draft' : 'Saved · live for visitors on next page load')
+      message.success(store ? `Saved to ${versionName(version)}` : 'Saved · live for visitors on next page load')
       try {
         await onSaved(saved)
       } catch (e) {

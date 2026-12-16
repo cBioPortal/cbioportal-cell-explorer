@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
+import { versionName } from '../storeStage'
 import { useSearchParams } from 'react-router-dom'
 import { Alert, Button, Card, Space, Typography, message } from 'antd'
 import MapHistoryCard from '../MapHistoryCard'
@@ -55,6 +56,8 @@ interface Props {
   dataset: AdminDataset
   /** A draft store's id: values come from that draft. Absent for the live store. */
   store?: string
+  /** The selected store's version, for the notes and messages; with `store`. */
+  version?: number
   /** After the selected store's metadata is refreshed, so the page reloads the stores and the dataset. */
   onChanged?: () => Promise<void>
   /** Open another tab of the dataset page. */
@@ -64,7 +67,7 @@ interface Props {
 }
 
 /** One dataset's ontology mapping: pick a bound field, map its values to terms, see and undo changes. */
-export default function OntologyTab({ dataset, store, onChanged, onOpen, onMapChanged }: Props) {
+export default function OntologyTab({ dataset, store, version, onChanged, onOpen, onMapChanged }: Props) {
   const { fields } = useAdminContext()
   const [params, setParams] = useSearchParams()
   const [valueMap, setValueMap] = useState<ValueMap | null>(null)
@@ -150,7 +153,7 @@ export default function OntologyTab({ dataset, store, onChanged, onOpen, onMapCh
         <Alert
           type="info"
           showIcon
-          title="Values come from this draft. Mappings are shared with the live store, so a mapping set here applies to both."
+          title={`Values come from ${versionName(version)}. Mappings are shared with every version, so a mapping set here applies to all of them.`}
         />
       )}
       <Alert

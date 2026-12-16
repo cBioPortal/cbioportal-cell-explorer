@@ -96,6 +96,7 @@ function renderTab(
   bindings: AdminDataset['bindings'] = [],
   onMapChanged = vi.fn(),
   store?: string,
+  version?: number,
 ) {
   const value = {
     status: 'ready', replaceDataset, reload: vi.fn(), filters: [], saving: new Set<string>(), setSaving: () => {},
@@ -104,7 +105,7 @@ function renderTab(
   const ui = (d: AdminDataset) => (
     <MemoryRouter initialEntries={[`/admin/datasets/alpha${search}`]}>
       <AdminDataContext.Provider value={value}>
-        <OntologyTab dataset={d} onOpen={onOpen} onMapChanged={onMapChanged} store={store} />
+        <OntologyTab dataset={d} onOpen={onOpen} onMapChanged={onMapChanged} store={store} version={version} />
         <Location />
       </AdminDataContext.Provider>
     </MemoryRouter>
@@ -277,16 +278,17 @@ describe('OntologyTab', () => {
   })
 
   it('says mappings are shared only while a draft is shown', async () => {
-    const note = 'Values come from this draft. Mappings are shared with the live store, so a mapping set here applies to both.'
+    const note = 'Values come from v2. Mappings are shared with every version, so a mapping set here applies to all of them.'
     vm.getValueMap.mockResolvedValue(crcMap)
     renderTab()
     expect(await heading()).toBe('Disease')
     expect(vm.getValueMap).toHaveBeenCalledWith('alpha', undefined)
     expect(screen.queryByText(note)).toBeNull()
     cleanup()
-    renderTab('', undefined, undefined, [], undefined, 'draft')
+    renderTab('', undefined, undefined, [], undefined, 'draft', 2)
     expect(await heading()).toBe('Disease')
     expect(screen.getByText(note)).toBeTruthy()
+    expect(screen.queryByText(/this draft|live store/)).toBeNull()
   })
 
   it('starts restore at the shown field, after switching fields too', async () => {
