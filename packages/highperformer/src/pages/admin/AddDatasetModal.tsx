@@ -24,6 +24,7 @@ export default function AddDatasetModal({ open, onClose, collectionId = null }: 
   const [error, setError] = useState<string | null>(null)
 
   const close = () => {
+    form.resetFields()
     setSlugEdited(false)
     setError(null)
     onClose()

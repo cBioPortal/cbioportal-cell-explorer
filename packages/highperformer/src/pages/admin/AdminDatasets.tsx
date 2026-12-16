@@ -69,7 +69,7 @@ export default function AdminDatasets() {
   const { datasets, collections, fields, status } = useAdminContext()
   const facets = useMemo(() => enabledFilters(fields), [fields])
   const [params] = useSearchParams()
-  // ?q= lets the dataset page's collection breadcrumb land on that collection.
+  // ?q= starts the list searched.
   const [query, setQuery] = useState(() => params.get('q') ?? '')
   const [problem, setProblem] = useState<Problem | null>(null)
   const [adding, setAdding] = useState(false)
@@ -80,7 +80,7 @@ export default function AdminDatasets() {
   const summary = useMemo(() => summarise(datasets), [datasets])
   const counts = useMemo(() => problemCounts(datasets, facets), [datasets, facets])
   const groups = useMemo(
-    () => asItemGroups(groupDatasets(datasets, collections, { query, problem }, facets)),
+    () => asItemGroups(groupDatasets(datasets, collections, { query, problem, includeEmpty: true }, facets)),
     [datasets, collections, query, problem, facets],
   )
 

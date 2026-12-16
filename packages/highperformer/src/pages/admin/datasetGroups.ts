@@ -100,7 +100,7 @@ export function summarise(datasets: AdminDataset[]) {
 export function groupDatasets(
   datasets: AdminDataset[],
   collections: AdminCollection[],
-  { query, problem }: { query: string; problem: Problem | null },
+  { query, problem, includeEmpty = false }: { query: string; problem: Problem | null; includeEmpty?: boolean },
   filters: AdminField[],
 ): DatasetGroup[] {
   const q = query.trim().toLowerCase()
@@ -119,6 +119,11 @@ export function groupDatasets(
     group.datasets.push(d)
     const n = d.metadata?.n_obs
     if (n != null) group.cells = (group.cells ?? 0) + n
+  }
+
+  // With includeEmpty and no filter on, every collection gets a heading, so an empty one can still be opened (and deleted).
+  if (includeEmpty && !q && !problem) {
+    for (const c of collections) if (!groups.has(c.id)) groups.set(c.id, { id: c.id, name: c.name, datasets: [], cells: null })
   }
 
   const list = [...groups.values()]

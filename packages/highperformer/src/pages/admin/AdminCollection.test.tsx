@@ -133,6 +133,54 @@ describe('AdminCollection', () => {
     expect(screen.getByRole('heading', { name: 'Coll One' })).toBeTruthy()
   })
 
+  it('never shows "No collection" while moving to a renamed slug', async () => {
+    renamed = 'renamed'
+    vi.mocked(updateCollection).mockResolvedValue({ ...c1, slug: 'renamed' })
+    let flashed = false
+    const seen = new MutationObserver(() => { if (document.body.textContent?.includes('No collection')) flashed = true })
+    seen.observe(document.body, { childList: true, subtree: true, characterData: true })
+    renderAt('/admin/collections/coll-one')
+    fireEvent.click(screen.getByRole('button', { name: 'Edit' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Edit collection' })
+    fireEvent.change(within(dialog).getByLabelText('Slug'), { target: { value: 'renamed' } })
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(screen.getByTestId('where').textContent).toBe('/admin/collections/renamed'))
+    seen.disconnect()
+    expect(flashed).toBe(false)
+  })
+
+  it('never shows "No collection" after deleting', async () => {
+    vi.mocked(deleteCollection).mockResolvedValue()
+    let flashed = false
+    const seen = new MutationObserver(() => { if (document.body.textContent?.includes('No collection')) flashed = true })
+    seen.observe(document.body, { childList: true, subtree: true, characterData: true })
+    renderAt('/admin/collections/empty', {})
+    reload = vi.fn(async () => {})
+    fireEvent.click(screen.getByRole('button', { name: 'Delete' }))
+    const pop = await screen.findByRole('tooltip')
+    fireEvent.click(within(pop).getByRole('button', { name: 'Delete' }))
+    await waitFor(() => expect(screen.getByTestId('where').textContent).toBe('/admin'))
+    seen.disconnect()
+    expect(flashed).toBe(false)
+  })
+
+  it('a cancelled edit is gone when Edit opens again', async () => {
+    renderAt('/admin/collections/coll-one')
+    fireEvent.click(screen.getByRole('button', { name: 'Edit' }))
+    let dialog = await screen.findByRole('dialog', { name: 'Edit collection' })
+    fireEvent.change(within(dialog).getByLabelText('Name'), { target: { value: 'Unsaved' } })
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }))
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Edit collection' })).toBeNull())
+    fireEvent.click(screen.getByRole('button', { name: 'Edit' }))
+    dialog = await screen.findByRole('dialog', { name: 'Edit collection' })
+    expect((within(dialog).getByLabelText('Name') as HTMLInputElement).value).toBe('Coll One')
+  })
+
+  it('lists its datasets without a fold row', () => {
+    renderAt('/admin/collections/coll-one')
+    expect(screen.queryByText('2 datasets')).toBeNull()
+  })
+
   it('unknown slug says so', () => {
     renderAt('/admin/collections/nope')
     expect(screen.getByText('No collection nope')).toBeTruthy()
@@ -142,5 +190,6 @@ describe('AdminCollection', () => {
   it('waits while admin data loads', () => {
     renderAt('/admin/collections/coll-one', { status: 'loading', collections: [] } as Partial<AdminData>)
     expect(screen.queryByText(/No collection/)).toBeNull()
+    expect(document.querySelector('.ant-spin')).toBeTruthy()
   })
 })

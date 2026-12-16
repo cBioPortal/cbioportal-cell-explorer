@@ -36,6 +36,7 @@ export default function CollectionModal({ collection, open, onClose, onSaved }: 
 
   const close = () => {
     setError(null)
+    form.resetFields()
     onClose()
   }
 

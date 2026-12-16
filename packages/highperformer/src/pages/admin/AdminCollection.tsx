@@ -1,15 +1,13 @@
-import { useMemo, useState, type ReactNode } from 'react'
+import { useMemo, useRef, useState, type ReactNode } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
-import { Button, Card, Descriptions, Popconfirm, Space, Spin, Tooltip, Typography, message } from 'antd'
+import { Button, Card, Descriptions, Popconfirm, Space, Spin, Table, Tooltip, Typography, message } from 'antd'
 import AddDatasetModal from './AddDatasetModal'
 import BackLink from './BackLink'
-import CollectionGroupedTable from './CollectionGroupedTable'
 import CollectionModal from './CollectionModal'
 import { deleteCollection } from './collectionsApi'
-import { datasetColumns } from './datasetColumns'
+import { datasetColumns, type DatasetRow } from './datasetColumns'
 import { asItemGroups, groupDatasets } from './datasetGroups'
 import { enabledFilters } from './filterMapping'
-import { plural } from './statusIcons'
 import { useAdminContext } from './useAdminData'
 
 const { Text, Title } = Typography
@@ -24,17 +22,22 @@ export default function AdminCollection() {
   const { collections, datasets, fields, status, reload } = useAdminContext()
   const [editing, setEditing] = useState(false)
   const [adding, setAdding] = useState(false)
-  const collection = collections.find((c) => c.slug === slug)
+  // Remember which collection this page shows: after a rename or delete the data
+  // reloads before the address changes, and the old slug must not read as unknown.
+  const shownId = useRef<string | null>(null)
+  const leaving = useRef(false)
+  const collection = collections.find((c) => c.slug === slug) ?? collections.find((c) => c.id === shownId.current)
+  if (collection) shownId.current = collection.id
   const facets = useMemo(() => enabledFilters(fields), [fields])
 
-  const groups = useMemo(() => {
+  const rows = useMemo<DatasetRow[]>(() => {
     if (!collection) return []
-    const found = groupDatasets(datasets, collections, { query: '', problem: null }, facets).filter((g) => g.id === collection.id)
-    return asItemGroups(found.length ? found : [{ id: collection.id, name: collection.name, datasets: [], cells: null }])
+    const [group] = asItemGroups(groupDatasets(datasets, collections, { query: '', problem: null }, facets).filter((g) => g.id === collection.id))
+    return group ? group.items.map((item) => ({ kind: 'item', key: item.dataset.id, item, group })) : []
   }, [collection, collections, datasets, facets])
 
   if (!collection) {
-    if (status === 'loading') return <Spin />
+    if (status === 'loading' || leaving.current) return <Spin />
     return (
       <Space orientation="vertical">
         <BackLink to="/admin" label="Datasets" />
@@ -43,7 +46,7 @@ export default function AdminCollection() {
     )
   }
 
-  const count = groups[0]?.items.length ?? 0
+  const count = rows.length
 
   return (
     <Space orientation="vertical" size="middle" style={{ width: '100%' }}>
@@ -67,8 +70,9 @@ export default function AdminCollection() {
               onConfirm={() =>
                 deleteCollection(collection.slug).then(
                   async () => {
-                    await reload()
+                    leaving.current = true
                     navigate('/admin')
+                    await reload()
                   },
                   (e: Error) => { message.error(e.message) },
                 )
@@ -93,11 +97,13 @@ export default function AdminCollection() {
         <Text strong>Datasets ({count})</Text>
         <Button type="primary" onClick={() => setAdding(true)}>Add dataset here</Button>
       </div>
-      <CollectionGroupedTable
-        groups={groups}
-        columns={datasetColumns(facets, null)}
-        heading={(g) => <Text type="secondary">{plural(g.datasets.length, 'dataset')}</Text>}
+      <Table<DatasetRow>
+        rowKey="key"
+        size="small"
+        pagination={false}
         tableLayout="fixed"
+        columns={datasetColumns(facets, null)}
+        dataSource={rows}
       />
       <CollectionModal
         key={collection.id}

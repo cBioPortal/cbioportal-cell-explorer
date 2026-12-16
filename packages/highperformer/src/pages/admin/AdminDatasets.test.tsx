@@ -218,6 +218,26 @@ describe('AdminDatasets', () => {
     expect(await screen.findByText('collection page')).toBeTruthy()
   })
 
+  it('a cancelled Add collection starts empty next time', async () => {
+    renderPage()
+    fireEvent.click(screen.getByRole('button', { name: 'Add collection' }))
+    let dialog = await screen.findByRole('dialog', { name: 'Add collection' })
+    fireEvent.change(within(dialog).getByLabelText('Name'), { target: { value: 'Half typed' } })
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }))
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Add collection' })).toBeNull())
+    fireEvent.click(screen.getByRole('button', { name: 'Add collection' }))
+    dialog = await screen.findByRole('dialog', { name: 'Add collection' })
+    expect((within(dialog).getByLabelText('Name') as HTMLInputElement).value).toBe('')
+  })
+
+  it('collection name click does not fold the group', () => {
+    renderPage()
+    const link = screen.getByRole('link', { name: 'Coll One' })
+    link.addEventListener('click', (e) => e.preventDefault())
+    fireEvent.click(link)
+    expect(screen.getByText('Alpha Atlas')).toBeTruthy()
+  })
+
   it('No collection heading is not a link', () => {
     renderPage()
     expect(screen.queryByRole('link', { name: 'No collection' })).toBeNull()
