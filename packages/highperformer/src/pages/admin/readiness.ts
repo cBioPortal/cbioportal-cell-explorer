@@ -65,16 +65,7 @@ export function readiness(dataset: AdminDataset, store: AdminStore, fields: Admi
   if (!harvested) filterItem = { key: 'filters', status: 'todo', text: 'Filters: harvest first', tab: 'fields' }
   else if (filters.length === 0) filterItem = { key: 'filters', status: 'info', text: 'No filters', tab: 'fields' }
   else {
-    // Bindings are resolved against the active store; a previewed store must
-    // also hold the column a column-fed filter reads.
-    const columns = new Set((dataset.metadata?.obs_columns ?? []).map((c) => c.name))
-    const isSet = (f: AdminField) => {
-      const state = filterState(dataset, f)
-      if (state.kind === 'constant' || state.kind === 'none') return true
-      if (state.kind !== 'auto' && state.kind !== 'set') return false
-      return store.is_active || columns.has(state.column.name)
-    }
-    const set = filters.filter(isSet).length
+    const set = filters.length - unsetFilters(dataset, store, fields).length
     const text = `Filters ${set}/${filters.length} set`
     filterItem = { key: 'filters', status: set === filters.length ? 'ok' : 'warn', text, tab: 'fields' }
   }
@@ -106,6 +97,23 @@ export function readiness(dataset: AdminDataset, store: AdminStore, fields: Admi
   const chat: ReadinessItem = { key: 'chat', status: anonymous ? 'warn' : 'info', text: chatText, tab: 'config' }
 
   return [harvest, levelItem, filterItem, strata, access, chat]
+}
+
+/**
+ * The enabled filters not set on `store`. `dataset` is the dataset as that
+ * store describes it. A filter counts as set when something feeds it or it is
+ * explicitly None; a column-fed filter on a store that isn't live also needs
+ * the column in that store.
+ */
+export function unsetFilters(dataset: AdminDataset, store: AdminStore, fields: AdminField[]): AdminField[] {
+  const columns = new Set((dataset.metadata?.obs_columns ?? []).map((c) => c.name))
+  const isSet = (f: AdminField) => {
+    const state = filterState(dataset, f)
+    if (state.kind === 'constant' || state.kind === 'none') return true
+    if (state.kind !== 'auto' && state.kind !== 'set') return false
+    return store.is_active || columns.has(state.column.name)
+  }
+  return enabledFilters(fields).filter((f) => !isSet(f))
 }
 
 const LEVELS = {
