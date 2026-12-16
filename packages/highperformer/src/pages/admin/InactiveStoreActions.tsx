@@ -1,15 +1,25 @@
 import { useState } from 'react'
-import { Button, Modal, Space, Tooltip, message } from 'antd'
-import { ExportOutlined } from '@ant-design/icons'
-import { Link } from 'react-router-dom'
+import { Button, Modal, Tooltip, message } from 'antd'
 import { driftLines } from './driftLines'
+import type { StageInfo } from './storeStage'
 import { activateStore, preflightStore, type AdminStore } from './storesApi'
 
-/** Preview and Activate, shown while an inactive store is selected. */
-export default function InactiveStoreActions({ slug, store, onActivated }: { slug: string; store: AdminStore; onActivated: () => void }) {
+interface Props {
+  slug: string
+  store: AdminStore
+  /** The store's stage: a Draft's confirm lists what is not ready. */
+  info: StageInfo
+  /** The live store's version, for the confirm. */
+  liveVersion?: number
+  onActivated: () => void
+}
+
+/** Make live, with a confirm that says what changes, shown while a store that isn't live is selected. */
+export default function InactiveStoreActions({ slug, store, info, liveVersion, onActivated }: Props) {
   const [busy, setBusy] = useState(false)
   const [warnings, setWarnings] = useState<string[] | null>(null)
   const problems = store.explorable_problems
+  const v = `v${store.version}`
 
   const start = async () => {
     setBusy(true)
@@ -28,26 +38,33 @@ export default function InactiveStoreActions({ slug, store, onActivated }: { slu
   }
 
   return (
-    <Space size={8}>
-      <Link to={`/view?dataset=${encodeURIComponent(slug)}&store=${encodeURIComponent(store.id)}`} target="_blank">
-        <span>Preview</span> <ExportOutlined />
-      </Link>
+    <>
       <Tooltip title={problems.length ? problems.join('; ') : undefined}>
         <span>
           <Button size="small" type="primary" disabled={problems.length > 0} loading={busy} onClick={start}>
-            Activate
+            Make live
           </Button>
         </span>
       </Tooltip>
       <Modal
         open={warnings != null}
-        title="Activate this store?"
-        okText="Activate"
+        title={`Make ${v} live?`}
+        okText="Make live"
         confirmLoading={busy}
         onOk={confirm}
         onCancel={() => setWarnings(null)}
       >
-        <p>Visitors will see this store.</p>
+        <p>{liveVersion != null ? `Visitors will see ${v} instead of v${liveVersion}.` : `Visitors will see ${v}.`}</p>
+        {info.stage === 'draft' && info.notReady.length > 0 && (
+          <>
+            <p style={{ marginBottom: 4 }}>Not ready yet:</p>
+            <ul>
+              {info.notReady.map((x) => (
+                <li key={x}>{x}</li>
+              ))}
+            </ul>
+          </>
+        )}
         {warnings && warnings.length > 0 && (
           <ul>
             {warnings.map((w) => (
@@ -56,6 +73,6 @@ export default function InactiveStoreActions({ slug, store, onActivated }: { slu
           </ul>
         )}
       </Modal>
-    </Space>
+    </>
   )
 }

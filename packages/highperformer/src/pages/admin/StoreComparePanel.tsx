@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { Card, Descriptions, Typography } from 'antd'
 import InactiveStoreActions from './InactiveStoreActions'
+import type { StageInfo } from './storeStage'
 import { compareStores, type Change } from './storeCompare'
 import { preflightStore, type AdminStore } from './storesApi'
 import type { AdminField } from './types'
@@ -12,6 +13,8 @@ interface Props {
   active: AdminStore
   candidate: AdminStore
   fields: AdminField[]
+  /** The candidate's stage, for the Make live confirm. */
+  info: StageInfo
   onActivated: () => void
 }
 
@@ -30,8 +33,8 @@ function Lines({ items, danger }: { items: string[]; danger?: boolean }) {
   )
 }
 
-/** The selected inactive store against the active one: what changes for visitors if it is activated. */
-export default function StoreComparePanel({ slug, active, candidate, fields, onActivated }: Props) {
+/** The selected version against the live one: what changes for visitors if it is made live. */
+export default function StoreComparePanel({ slug, active, candidate, fields, info, onActivated }: Props) {
   const diff = compareStores(active, candidate, fields)
   const [warnings, setWarnings] = useState<string[] | null>(null)
   const [warningsError, setWarningsError] = useState<string | null>(null)
@@ -94,14 +97,14 @@ export default function StoreComparePanel({ slug, active, candidate, fields, onA
   return (
     <Card
       size="small"
-      title="Compared with the active store"
-      extra={<InactiveStoreActions slug={slug} store={candidate} onActivated={onActivated} />}
+      title={`v${candidate.version} compared with live (v${active.version})`}
+      extra={<InactiveStoreActions slug={slug} store={candidate} info={info} liveVersion={active.version} onActivated={onActivated} />}
       style={{ marginBottom: 16 }}
     >
       {diff.kind === 'unharvested' ? (
         <Text type="secondary">Can't compare until both stores are harvested. Use Refresh on the store.</Text>
       ) : (
-        items.length === 2 && <Text type="secondary">Same as the active store.</Text>
+        items.length === 2 && <Text type="secondary">Same as live.</Text>
       )}
       <Descriptions size="small" column={1} items={items} />
     </Card>

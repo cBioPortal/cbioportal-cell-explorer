@@ -9,6 +9,9 @@ export type StoreStage = 'live' | 'previous' | 'ready' | 'draft'
 
 const LABELS = { live: 'Live', previous: 'Previous', ready: 'Ready', draft: 'Draft' } as const
 
+/** A store's stage and, for a store never live, what it still lacks. */
+export type StageInfo = { stage: StoreStage; notReady: string[] }
+
 export const stageLabel = (stage: StoreStage) => LABELS[stage]
 
 /** `v{n} · {Stage}`, then the store's label when it has one. */
@@ -21,7 +24,7 @@ export const storeLabel = (store: Pick<AdminStore, 'version' | 'label'>, stage: 
  * filter set, else a Draft. `notReady` says what a never-live store lacks.
  * `dataset` is the dataset as the live store describes it.
  */
-export function storeStage(dataset: AdminDataset, store: AdminStore, fields: AdminField[]): { stage: StoreStage; notReady: string[] } {
+export function storeStage(dataset: AdminDataset, store: AdminStore, fields: AdminField[]): StageInfo {
   if (store.is_active) return { stage: 'live', notReady: [] }
   if (store.last_live_at) return { stage: 'previous', notReady: [] }
   const notReady: string[] = []

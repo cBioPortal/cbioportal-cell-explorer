@@ -5,7 +5,8 @@ import { Link, useHref, useNavigate, useParams, useSearchParams } from 'react-ro
 import { formatCount } from '../../utils/formatCount'
 import { collectionName, harvestState } from './adminFormat'
 import { displayName } from './datasetGroups'
-import StoreSelector, { storeShortName } from './StoreSelector'
+import StoreSelector from './StoreSelector'
+import { stageLabel, storeStage, type StageInfo } from './storeStage'
 import StoreRefreshButton from './StoreRefreshButton'
 import DatasetDetailsCard from './DatasetDetailsCard'
 import { listStores, type AdminStore } from './storesApi'
@@ -51,7 +52,9 @@ function activeFromDataset(d: Dataset): AdminStore {
     datasource_id: d.datasource_id,
     path: d.path,
     label: null,
+    version: 0,
     is_active: true,
+    last_live_at: null,
     created_at: '',
     metadata: d.metadata ?? null,
     explorable_problems: [],
@@ -67,6 +70,7 @@ function Header({
   collection,
   storeBar,
   status,
+  viewStore,
 }: {
   dataset: Dataset
   /** The dataset as the selected store describes it: counts, harvest and strata. */
@@ -75,12 +79,14 @@ function Header({
   storeBar?: ReactNode
   /** What is done and what is left; each chip opens the tab where it is changed. */
   status: ReactNode
+  /** The selected store when it isn't live: Open in viewer opens that version. */
+  viewStore?: string
 }) {
   const md = shown.metadata
   const { collections } = useAdminContext()
   const navigate = useNavigate()
   const collectionSlug = collections.find((c) => c.id === dataset.collection_id)?.slug
-  const viewer = `/view?dataset=${encodeURIComponent(dataset.slug)}`
+  const viewer = `/view?dataset=${encodeURIComponent(dataset.slug)}${viewStore ? `&store=${encodeURIComponent(viewStore)}` : ''}`
   // Under the app's base path, so a copied or new-tab link works too.
   const viewerHref = useHref(viewer)
   return (
@@ -239,6 +245,8 @@ export default function AdminDataset() {
   // `?store=<id>`; absent or unknown means the active store.
   const known = stores?.length ? stores : [activeFromDataset(dataset)]
   const activeStore = known.find((x) => x.is_active)
+  // Each store's stage: Live, Previous, Ready or Draft.
+  const stages: Record<string, StageInfo> = Object.fromEntries(known.map((x) => [x.id, storeStage(dataset, x, fields)]))
   const selected = pickStore(known, params.get('store'))!
   const selectStore = (id: string) =>
     setParams(
@@ -291,8 +299,7 @@ export default function AdminDataset() {
 
   const storeBar = stores && stores.length > 1 && (
     <>
-      <StoreSelector stores={stores} selectedId={selected.id} onSelect={selectStore} />
-      {!selected.is_active && <InactiveStoreActions slug={dataset.slug} store={selected} onActivated={activated} />}
+      <StoreSelector stores={stores} stages={stages} selectedId={selected.id} onSelect={selectStore} />
     </>
   )
 
@@ -321,6 +328,7 @@ export default function AdminDataset() {
         <StoresTab
           slug={dataset.slug}
           stores={stores}
+          stages={stages}
           datasources={datasources}
           onChanged={refreshOrWarn}
           onSelect={selectStore}
@@ -358,20 +366,28 @@ export default function AdminDataset() {
         collection={collection}
         storeBar={storeBar}
         status={<ReadinessStrip items={readiness(shown, selected, fields, conformance)} onOpen={openTab} />}
+        viewStore={draftId}
       />
       {!selected.is_active && (
         <Alert
           type="warning"
           showIcon
-          title={`Previewing ${storeShortName(selected)}: not live`}
-          description={`Visitors see ${activeStore ? storeShortName(activeStore) : 'the active store'}. Every tab shows this draft. Its column links and default view are its own; name, access, chat and ontology mappings are shared.`}
+          title={`v${selected.version} · ${stageLabel(stages[selected.id].stage)}.${activeStore ? ` Visitors see v${activeStore.version}.` : ''}`}
+          description={`Every tab shows v${selected.version}. Its column links and default view are its own; name, access, chat and ontology mappings are shared with every version.`}
           action={
             <Space size={8}>
               <Button size="small" onClick={() => openTab('stores')}>
-                Compare
+                Compare with live
               </Button>
+              <InactiveStoreActions
+                slug={dataset.slug}
+                store={selected}
+                info={stages[selected.id]}
+                liveVersion={activeStore?.version}
+                onActivated={activated}
+              />
               <Button size="small" onClick={() => activeStore && selectStore(activeStore.id)}>
-                Back to active
+                Switch to live
               </Button>
             </Space>
           }

@@ -5,7 +5,7 @@ import type { AdminDataset, FieldBinding } from './types'
 
 const link = (field: string, column: string): FieldBinding => ({ field, state: 'column', column, constant: null, values: null, problem: null })
 const store = (o: Partial<AdminStore>): AdminStore => ({
-  id: 's', datasource_id: 'src', path: 'p.zarr', label: null, is_active: false, created_at: '',
+  id: 's', datasource_id: 'src', path: 'p.zarr', label: null, version: 2, is_active: false, last_live_at: null, created_at: '',
   metadata: null, explorable_problems: [], descriptors: null, bindings: [], default_view: null, ...o,
 })
 const dataset = {
