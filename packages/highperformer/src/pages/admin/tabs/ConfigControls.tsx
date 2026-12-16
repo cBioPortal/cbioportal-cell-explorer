@@ -366,15 +366,21 @@ export function DefaultViewEditor({
   /** Resolves null when saved, else the error (also toasted unless `toastError` is false). */
   const saveView = async (next: Record<string, unknown> | null, { toastError = true } = {}): Promise<string | null> => {
     if (!store) return save({ default_view: next }, { toastError })
+    const text = (e: unknown) => (e instanceof Error ? e.message : String(e))
     setSaving(dataset.slug, true)
     try {
-      const r = await saveStoreView(dataset.slug, store, next)
+      // A network failure reads like an HTTP one.
+      const r = await saveStoreView(dataset.slug, store, next).catch((e: unknown) => ({ error: text(e) }))
       if ('error' in r) {
         if (toastError) message.error(r.error)
         return r.error
       }
       message.success('Saved to this draft')
-      await onChanged?.()
+      try {
+        await onChanged?.()
+      } catch (e) {
+        message.warning(`Saved, but reloading failed: ${text(e)}`)
+      }
       return null
     } finally {
       setSaving(dataset.slug, false)

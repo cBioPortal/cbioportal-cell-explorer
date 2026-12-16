@@ -59,7 +59,7 @@ export default function StoreComparePanel({ slug, active, candidate, fields, onA
     if (added(diff.embeddings).length) items.push({ key: 'emb', label: 'Embeddings', children: <Lines items={added(diff.embeddings)} /> })
     if (added(diff.obsColumns).length) items.push({ key: 'obs', label: 'Obs columns', children: <Lines items={added(diff.obsColumns)} /> })
     if (diff.lostFields.length)
-      items.push({ key: 'fields', label: 'Fields losing their column', children: <Lines danger items={diff.lostFields.map((f) => `${f.label}: ${f.column}`)} /> })
+      items.push({ key: 'fields', label: 'Fields losing their source', children: <Lines danger items={diff.lostFields.map((f) => `${f.label}: ${f.column}`)} /> })
     if (diff.switchedFields.length)
       items.push({ key: 'switched', label: 'Fields switching source', children: <Lines items={diff.switchedFields.map((f) => `${f.label}: ${f.from} → ${f.to}`)} /> })
     if (diff.descriptors.length)

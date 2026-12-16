@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { Alert, Button, Space, Tabs, Typography } from 'antd'
+import { Alert, Button, Space, Tabs, Typography, message } from 'antd'
 import { ExportOutlined } from '@ant-design/icons'
 import { Link, useHref, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { formatCount } from '../../utils/formatCount'
@@ -185,11 +185,24 @@ export default function AdminDataset() {
   const conformance = useConformance(slug, loaded?.id, conformanceVersion)
   // The dataset as the selected store describes it, kept stable so tabs don't reload on every render.
   const forStore = useMemo(() => (dataset && loaded ? datasetForStore(dataset, loaded) : dataset), [dataset, loaded])
-  /** After a store changes: its list, and the dataset (the active store's summary shows in the header). */
+  /**
+   * After a store changes: its list, and the dataset (the active store's summary shows in the header).
+   * Both reload even if one fails; then it rejects with the first failure, so a caller can warn.
+   */
   const refreshAll = useCallback(async () => {
-    await Promise.allSettled([loadStores(), reload()])
+    const results = await Promise.allSettled([loadStores(), reload()])
     bumpConformance()
+    const failed = results.find((r): r is PromiseRejectedResult => r.status === 'rejected')
+    if (failed) throw failed.reason
   }, [loadStores, reload, bumpConformance])
+  /** refreshAll for callers that don't report a failure themselves. */
+  const refreshOrWarn = useCallback(
+    () =>
+      refreshAll().catch((e: unknown) => {
+        message.warning(`Reloading failed: ${e instanceof Error ? e.message : String(e)}`)
+      }),
+    [refreshAll],
+  )
 
   /** A descriptor change returns the store: swap it in, and reload the dataset (the header summary). */
   const storeChanged = (updated: AdminStore) => {
@@ -260,7 +273,7 @@ export default function AdminDataset() {
       },
       { replace: true },
     )
-    await refreshAll()
+    await refreshOrWarn()
   }
 
   const datasource = datasources.find((d) => d.id === selected.datasource_id)
@@ -297,7 +310,7 @@ export default function AdminDataset() {
       key: 'ontology',
       label: 'Ontology mapping',
       children: forSelected(
-        <OntologyTab dataset={shown} store={draftId} onChanged={refreshAll} onOpen={(tab) => openTab(tab)} onMapChanged={bumpConformance} />,
+        <OntologyTab dataset={shown} store={draftId} onChanged={refreshOrWarn} onOpen={(tab) => openTab(tab)} onMapChanged={bumpConformance} />,
       ),
     },
     { key: 'config', label: 'Config', children: forSelected(<ConfigTab dataset={shown} store={draftId} onChanged={refreshAll} />) },
@@ -309,7 +322,7 @@ export default function AdminDataset() {
           slug={dataset.slug}
           stores={stores}
           datasources={datasources}
-          onChanged={refreshAll}
+          onChanged={refreshOrWarn}
           onSelect={selectStore}
           selected={selected}
           fields={fields}

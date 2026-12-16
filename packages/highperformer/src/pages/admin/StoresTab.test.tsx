@@ -164,4 +164,22 @@ describe('StoresTab', () => {
     rerender(ui({ ...b, default_view: { pointSize: 4 } }))
     expect(await screen.findByText('No problems')).toBeTruthy()
   })
+
+  it('lists fields losing their source, a constant included', async () => {
+    vi.mocked(preflightStore).mockResolvedValue({ data: { explorable_problems: [], warnings: [] } })
+    const m = { n_obs: 10, n_vars: 5, obsm_keys: [], obs_columns: [], fetched_at: '2026-12-01T00:00:00Z', status: 'ok' } as unknown as AdminStore['metadata']
+    const constant: FieldBinding = { field: 'organism', state: 'constant', column: null, constant: 'NCBITaxon:9606', values: null, problem: null }
+    const a = { ...active, metadata: m, bindings: [constant] }
+    const b = { ...inactive, explorable_problems: [], metadata: m, bindings: [] }
+    const fields = [{ key: 'organism', label: 'Organism' }] as AdminField[]
+    render(
+      <MemoryRouter>
+        <StoresTab slug="alpha" stores={[a, b]} datasources={datasources} onChanged={() => {}} selected={b} fields={fields} onActivated={() => {}} />
+      </MemoryRouter>,
+    )
+    expect(screen.getByText('Fields losing their source')).toBeTruthy()
+    expect(screen.queryByText('Fields losing their column')).toBeNull()
+    expect(screen.getByText("Organism: the constant 'NCBITaxon:9606'")).toBeTruthy()
+    await waitFor(() => expect(preflightStore).toHaveBeenCalled())
+  })
 })

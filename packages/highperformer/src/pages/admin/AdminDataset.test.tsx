@@ -631,6 +631,16 @@ describe('AdminDataset', () => {
         await waitFor(() => expect(vi.mocked(listStores).mock.calls.length).toBeGreaterThan(calls))
       })
 
+      it('a link save whose reload fails says so, and still reloads the stores', async () => {
+        const reload = vi.fn(() => Promise.reject(new Error('catalogue down')))
+        renderAt('/admin/datasets/alpha?store=b&tab=fields', [live()], undefined, reload, undefined, [cellType])
+        await screen.findByText('v2 (inactive)')
+        const calls = vi.mocked(listStores).mock.calls.length
+        fireEvent.click(screen.getByRole('button', { name: /back to auto/ }))
+        expect(await screen.findByText('Saved, but reloading failed: catalogue down')).toBeTruthy()
+        expect(vi.mocked(listStores).mock.calls.length).toBeGreaterThan(calls)
+      })
+
       it("Ontology mapping reads the draft's values", async () => {
         renderAt('/admin/datasets/alpha?store=b&tab=ontology', [live()], undefined, undefined, undefined, [cellType])
         await screen.findByText('v2 (inactive)')
