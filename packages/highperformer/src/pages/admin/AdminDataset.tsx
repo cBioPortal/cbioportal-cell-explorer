@@ -8,11 +8,10 @@ import { collectionName, harvestState, relativeTime, strataState } from './admin
 import { displayName } from './datasetGroups'
 import StoreSelector, { storeShortName } from './StoreSelector'
 import StoreRefreshButton from './StoreRefreshButton'
-import CollectionEditor from './CollectionEditor'
+import DatasetDetailsModal from './DatasetDetailsModal'
 import { listStores, type AdminStore } from './storesApi'
 import InactiveStoreActions from './InactiveStoreActions'
 import { Features, Harvest, PrivateIcon, Strata, plural, rolesText } from './statusIcons'
-import { DescriptionEditor, NameEditor } from './tabs/ConfigControls'
 import OverviewTab from './tabs/OverviewTab'
 import StoresTab from './tabs/StoresTab'
 import FieldsTab from './tabs/FieldsTab'
@@ -25,7 +24,7 @@ import { useConformance } from './conformanceApi'
 import type { AdminDataset as Dataset } from './types'
 import { useAdminContext } from './useAdminData'
 
-const { Text, Title } = Typography
+const { Paragraph, Text, Title } = Typography
 
 const TAB_KEYS = ['overview', 'fields', 'ontology', 'config', 'stores', 'strata', 'diagnostics']
 // Links from before Info merged into Overview and before Tags became Fields.
@@ -92,21 +91,23 @@ function Header({
 }) {
   const md = shown.metadata
   const harvested = harvestState(md).kind === 'ok'
+  const { collections } = useAdminContext()
+  const collectionSlug = collections.find((c) => c.id === dataset.collection_id)?.slug
+  const [editing, setEditing] = useState(false)
   return (
     <div data-testid="dataset-header" style={{ marginBottom: 8 }}>
       <BackLink to="/admin" label="Datasets" />
       <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'baseline', justifyContent: 'space-between', gap: 8, marginTop: 8 }}>
-        <NameEditor dataset={dataset}>
-          <Title level={4} style={{ margin: 0 }}>
-            {displayName(dataset.name, collection)}
-            {!dataset.is_public && (
-              <span style={{ fontSize: 16, marginLeft: 8 }}>
-                <PrivateIcon d={dataset} />
-              </span>
-            )}
-          </Title>
-        </NameEditor>
+        <Title level={4} style={{ margin: 0 }}>
+          {displayName(dataset.name, collection)}
+          {!dataset.is_public && (
+            <span style={{ fontSize: 16, marginLeft: 8 }}>
+              <PrivateIcon d={dataset} />
+            </span>
+          )}
+        </Title>
         <Space size={12}>
+          <Button onClick={() => setEditing(true)}>Edit</Button>
           {actions}
           <Link to={`/view?dataset=${encodeURIComponent(dataset.slug)}`}>
             <span>Open in viewer</span> <ExportOutlined />
@@ -114,16 +115,23 @@ function Header({
         </Space>
       </div>
       <Space size={8} wrap style={{ marginTop: 4, display: 'flex' }}>
-        <CollectionEditor dataset={dataset} collection={collection} />
+        {collection && collectionSlug ? (
+          <Link to={`/admin/collections/${collectionSlug}`}>{collection}</Link>
+        ) : (
+          <Text type="secondary">{collection ?? 'No collection'}</Text>
+        )}
         {SEP}
         <Text type="secondary" code copyable style={{ fontSize: 12 }}>
           {dataset.slug}
         </Text>
         {storeBar}
       </Space>
-      <div style={{ marginTop: 8 }}>
-        <DescriptionEditor dataset={dataset} />
-      </div>
+      {dataset.description && (
+        <Paragraph type="secondary" ellipsis={{ rows: 2, expandable: true }} style={{ margin: '8px 0 0' }}>
+          {dataset.description}
+        </Paragraph>
+      )}
+      <DatasetDetailsModal dataset={dataset} open={editing} onClose={() => setEditing(false)} />
       <Space size={8} wrap style={{ marginTop: 8, display: 'flex' }}>
         {md?.n_obs != null && <Text>{formatCount(md.n_obs)} cells</Text>}
         {md?.n_vars != null && (

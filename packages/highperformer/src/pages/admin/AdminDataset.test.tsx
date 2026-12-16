@@ -523,12 +523,14 @@ describe('AdminDataset', () => {
     expect(screen.getByText('Removes this dataset from the catalogue. Files in the datasource are not touched.')).toBeTruthy()
   })
 
-  it('sets the collection from the header', async () => {
-    vi.mocked(updateDataset).mockResolvedValue(dataset({ collection_id: null, metadata: metadata() }))
+  it('header has one Edit button and no pencils', async () => {
     renderAt('/admin/datasets/alpha', [dataset({ collection_id: 'c1', metadata: metadata() })])
-    fireEvent.click(within(screen.getByTestId('dataset-header')).getByRole('button', { name: 'Change collection' }))
-    fireEvent.mouseDown(screen.getByLabelText('Collection'))
-    fireEvent.click(await screen.findByTitle('No collection'))
-    await waitFor(() => expect(updateDataset).toHaveBeenCalledWith('alpha', { collection_id: null }))
+    const header = screen.getByTestId('dataset-header')
+    for (const name of ['Edit name', 'Change collection', 'Edit description', 'Add a description']) {
+      expect(within(header).queryByRole('button', { name })).toBeNull()
+    }
+    expect(within(header).getByRole('link', { name: 'Coll One' }).getAttribute('href')).toBe('/admin/collections/coll-one')
+    fireEvent.click(within(header).getByRole('button', { name: 'Edit' }))
+    expect(await screen.findByRole('dialog', { name: 'Edit dataset' })).toBeTruthy()
   })
 })
