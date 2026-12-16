@@ -119,7 +119,7 @@ export default function StoresTab({ slug, stores, datasources, onChanged, onSele
           { title: 'Created', key: 'created', render: (_, s) => relativeTime(s.created_at) },
           { title: 'Status', key: 'status', render: (_, s) => (s.is_active ? <Tag color="green">Active</Tag> : null) },
           { title: 'Harvest', key: 'harvest', render: (_, s) => <HarvestCell store={s} /> },
-          { title: 'Explorable', key: 'explorable', render: (_, s) => <ExplorableCell store={s} /> },
+          { title: 'Opens in viewer', key: 'explorable', render: (_, s) => <ExplorableCell store={s} /> },
           {
             title: '',
             key: 'actions',

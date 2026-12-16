@@ -16,6 +16,7 @@ describe('levelTag', () => {
     expect(tagOf('harmonised').className).toContain('ant-tag-green')
     const explorable = tagOf('explorable')
     expect(explorable.className).not.toContain('ant-tag-gold')
-    expect(explorable.textContent).toBe('Explorable')
+    expect(explorable.textContent).toBe('Opens in viewer')
+    expect(tagOf('not_explorable').textContent).toBe("Can't open")
   })
 })
