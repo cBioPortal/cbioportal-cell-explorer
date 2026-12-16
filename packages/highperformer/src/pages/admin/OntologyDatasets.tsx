@@ -430,7 +430,7 @@ export default function OntologyDatasets() {
         })}
       />
       <Text type="secondary" style={{ fontSize: 12 }}>
-        Mapped/total values per core field; "sugg." is suggestions waiting for a confirm. Hover a count for the raw values behind it. Click a row to open that dataset's Ontology tab at the field with the most left to do.
+        Mapped/total values per core field; "sugg." is suggestions waiting for a confirm. Hover a count for the raw values behind it. Click a row to open that dataset's Ontology mapping tab at the field with the most left to do.
       </Text>
     </div>
   )

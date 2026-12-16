@@ -1,7 +1,7 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
-import AdminOntology from './AdminOntology'
+import AdminReferenceData from './AdminReferenceData'
 import type { ReferenceField, ReferenceSource } from './ontologyApi'
 import { AdminDataContext, type AdminData } from './useAdminData'
 
@@ -65,11 +65,11 @@ const labelled = [
   { key: 'organism', label: 'Organism' }, { key: 'development_stage', label: 'Development stage' },
 ]
 
-const renderAt = (url = '/admin/ontology?tab=sources') =>
+const renderAt = (url = '/admin/reference-data') =>
   render(
     <AdminDataContext.Provider value={{ datasets: [], fields: labelled } as unknown as AdminData}>
       <MemoryRouter initialEntries={[url]}>
-        <AdminOntology />
+        <AdminReferenceData />
       </MemoryRouter>
     </AdminDataContext.Provider>,
   )
@@ -83,9 +83,9 @@ beforeEach(() => {
 })
 
 describe('OntologySources', () => {
-  it('tab is linkable', async () => {
+  it('opens on the Reference data page', async () => {
     renderAt()
-    expect(screen.getByRole('tab', { name: 'Sources', selected: true })).toBeTruthy()
+    expect(screen.getByRole('heading', { name: 'Reference data' })).toBeTruthy()
     await screen.findByText('Cell Ontology')
   })
 

@@ -90,7 +90,7 @@ function Where() {
   const l = useLocation()
   return <div data-testid="where">{l.pathname + l.search}</div>
 }
-function renderIt(url = '/admin/ontology', datasets: { slug: string; name: string }[] = []) {
+function renderIt(url = '/admin/ontology-mapping', datasets: { slug: string; name: string }[] = []) {
   return render(
     <AdminDataContext.Provider value={{ datasets } as unknown as AdminData}>
       <MemoryRouter initialEntries={[url]}>
@@ -103,7 +103,7 @@ function renderIt(url = '/admin/ontology', datasets: { slug: string; name: strin
 const slugs = () => Array.from(document.querySelectorAll('tbody tr[data-row-key]')).map((r) => r.getAttribute('data-row-key'))
 const tr = (slug: string) => document.querySelector(`tr[data-row-key="${slug}"]`) as HTMLElement
 const box = () => screen.getByRole('combobox', { name: 'Terms' })
-const both = `/admin/ontology?term=${MAC}&term=${NB}`
+const both = `/admin/ontology-mapping?term=${MAC}&term=${NB}`
 
 beforeEach(() => {
   getCoverage.mockReset()
@@ -147,7 +147,7 @@ describe('OntologyDatasets, no term chosen', () => {
       row('orphan', { primary_status: 'derived', derived_from: [] }),
       row('kid', { primary_status: 'derived', derived_from: ['parent'] }),
     ])
-    renderIt('/admin/ontology', [{ slug: 'parent', name: 'Parent Atlas' }])
+    renderIt('/admin/ontology-mapping', [{ slug: 'parent', name: 'Parent Atlas' }])
     await screen.findByText('ORPHAN')
     expect(within(tr('orphan')).getByText('derived')).toBeTruthy()
     expect(within(tr('kid')).getByText('derived from Parent Atlas')).toBeTruthy()
@@ -199,7 +199,7 @@ describe('OntologyDatasets, no term chosen', () => {
     expect(await screen.findByText('Bind a field')).toBeTruthy()
   })
 
-  it('row opens the dataset Ontology tab at the busiest field', async () => {
+  it('row opens the dataset Ontology mapping tab at the busiest field', async () => {
     renderIt()
     await screen.findByText('CRC atlas')
     fireEvent.click(tr('crc'))
@@ -270,7 +270,7 @@ describe('OntologyDatasets, terms chosen', () => {
   })
 
   it('include suggestions refetches', async () => {
-    renderIt(`/admin/ontology?term=${MAC}`)
+    renderIt(`/admin/ontology-mapping?term=${MAC}`)
     await waitFor(() => expect(termSearch).toHaveBeenCalledWith([MAC], false))
     fireEvent.click(screen.getByRole('switch', { name: 'Include suggestions' }))
     await waitFor(() => expect(termSearch).toHaveBeenCalledWith([MAC], true))
@@ -287,14 +287,14 @@ describe('OntologyDatasets, terms chosen', () => {
 
   it('says nothing about no matches before the search result arrives', async () => {
     termSearch.mockReturnValue(new Promise(() => {}))
-    renderIt(`/admin/ontology?term=${MAC}`)
+    renderIt(`/admin/ontology-mapping?term=${MAC}`)
     await waitFor(() => expect(termSearch).toHaveBeenCalled())
     expect(screen.queryByText(/No datasets/)).toBeNull()
   })
 
   it('empty state follows Include suggestions, for one term and for several', async () => {
     termSearch.mockResolvedValue({ terms: response.terms, datasets: [] })
-    renderIt(`/admin/ontology?term=${MAC}`)
+    renderIt(`/admin/ontology-mapping?term=${MAC}`)
     expect(await screen.findByText('No datasets have a confirmed mapping to this term. Turn on Include suggestions to count suggested ones too.')).toBeTruthy()
     cleanup()
     renderIt(both)
@@ -306,7 +306,7 @@ describe('OntologyDatasets, terms chosen', () => {
 
   it('says all matching datasets are derived when Hide derived hides every row', async () => {
     termSearch.mockResolvedValue({ ...response, datasets: [response.datasets[1]] })
-    renderIt(`/admin/ontology?term=${MAC}`)
+    renderIt(`/admin/ontology-mapping?term=${MAC}`)
     await screen.findByText('Macrophages')
     fireEvent.click(screen.getByRole('switch', { name: 'Hide derived' }))
     expect(await screen.findByText('All matching datasets are derived. Turn off Hide derived to see them.')).toBeTruthy()
@@ -324,7 +324,7 @@ describe('OntologyDatasets, terms chosen', () => {
 
   it('shows a term search error', async () => {
     termSearch.mockRejectedValue(new Error('search broke'))
-    renderIt(`/admin/ontology?term=${MAC}`)
+    renderIt(`/admin/ontology-mapping?term=${MAC}`)
     expect(await screen.findByText('search broke')).toBeTruthy()
   })
 
@@ -366,7 +366,7 @@ describe('OntologyDatasets, terms chosen', () => {
       ids.length === 1 ? new Promise((r) => { late = r }) : Promise.resolve({ ...response, datasets: [response.datasets[0]] }),
     )
     searchAnyTerms.mockResolvedValue([{ term_id: NB, label: 'neuroblastoma', ontology: 'MONDO', matched: null }])
-    renderIt(`/admin/ontology?term=${MAC}`)
+    renderIt(`/admin/ontology-mapping?term=${MAC}`)
     await waitFor(() => expect(termSearch).toHaveBeenCalledWith([MAC], false))
     fireEvent.mouseDown(box())
     fireEvent.change(box(), { target: { value: 'neuro' } })
@@ -400,11 +400,11 @@ describe('OntologyDatasets, result count', () => {
 
   it('words the count for one term and for three or more', async () => {
     termSearch.mockResolvedValue({ ...response, terms: [response.terms[0]] })
-    renderIt(`/admin/ontology?term=${MAC}`)
+    renderIt(`/admin/ontology-mapping?term=${MAC}`)
     expect(await screen.findByText('3 datasets have this term')).toBeTruthy()
     cleanup()
     termSearch.mockResolvedValue({ ...response, terms: [...response.terms, { term_id: 'X:1', label: 'x' }] })
-    renderIt(`/admin/ontology?term=${MAC}&term=${NB}&term=X:1`)
+    renderIt(`/admin/ontology-mapping?term=${MAC}&term=${NB}&term=X:1`)
     expect(await screen.findByText('3 datasets have all 3 terms')).toBeTruthy()
   })
 })
