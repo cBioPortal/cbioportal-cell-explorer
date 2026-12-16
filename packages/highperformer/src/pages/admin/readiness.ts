@@ -53,7 +53,7 @@ export function readiness(dataset: AdminDataset, store: AdminStore, fields: Admi
 
   // Until conformance loads, the store's own explorable check decides between the two lowest levels.
   const levelItem: ReadinessItem = conformance
-    ? levelOf(conformance)
+    ? levelOf(conformance, harvested)
     : !harvested
       ? { key: 'level', status: 'todo', text: LEVELS.not_explorable.text, tab: 'stores' }
       : store.explorable_problems.length === 0
@@ -116,8 +116,10 @@ const LEVELS = {
 } as const
 
 /** The level with its ladder, linked to the tab of the first thing missing for the next level up. */
-function levelOf(c: Conformance): ReadinessItem {
-  const { status, text, next } = LEVELS[c.level]
+function levelOf(c: Conformance, harvested: boolean): ReadinessItem {
+  const { text, next } = LEVELS[c.level]
+  // Harvested but can't open is a problem to look at, not just a step still to do.
+  const status: ReadinessStatus = c.level === 'not_explorable' && harvested ? 'warn' : LEVELS[c.level].status
   const first = next ? c.missing[next]?.[0] : undefined
   const reachedUpTo = c.level === 'not_explorable' ? -1 : LADDER.indexOf(c.level)
   const ladder = LADDER.map((level, i) => ({

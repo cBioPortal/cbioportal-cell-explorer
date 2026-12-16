@@ -124,7 +124,6 @@ describe('readiness', () => {
       expect(levelOf(conf('harmonised'))).toMatchObject({ status: 'ok', text: 'Level: Ontology mapped' })
       expect(levelOf(conf('described'))).toMatchObject({ status: 'warn', text: 'Level: Core fields linked' })
       expect(levelOf(conf('explorable'))).toMatchObject({ status: 'warn', text: 'Level: Opens in viewer' })
-      expect(levelOf(conf('not_explorable'))).toMatchObject({ status: 'todo', text: "Level: Can't open" })
       expect(readiness(dataset(), store(), FIELDS, conf('harmonised')).map((i) => i.key).slice(0, 3)).toEqual(['harvest', 'level', 'filters'])
     })
 
@@ -134,6 +133,13 @@ describe('readiness', () => {
       expect(levelOf(conf('explorable', { described: [item('b', 'fields')], harmonised: [item('c', 'ontology')] }))?.tab).toBe('fields')
       expect(levelOf(conf('described', { harmonised: [item('c', 'ontology')] }))?.tab).toBe('ontology')
       expect(levelOf(conf('harmonised'))?.tab).toBe('overview')
+    })
+
+    it("a harvested dataset that can't open stays a warning once conformance loads", () => {
+      expect(levelOf(conf('not_explorable'))).toMatchObject({ status: 'warn', text: "Level: Can't open" })
+      expect(readiness(dataset({ metadata: null }), store(), FIELDS, conf('not_explorable')).find((i) => i.key === 'level')).toMatchObject({
+        status: 'todo',
+      })
     })
 
     it('level falls back to the explorable check until conformance loads', () => {

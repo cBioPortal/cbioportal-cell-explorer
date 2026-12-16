@@ -1,5 +1,5 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
-import { MemoryRouter, Route, Routes } from 'react-router-dom'
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import AdminDataset, { resolveTab } from './AdminDataset'
 import { AdminDataContext, type AdminData } from './useAdminData'
@@ -63,6 +63,10 @@ function dataset(overrides: Partial<DatasetT>): DatasetT {
   }
 }
 
+function Location() {
+  return <div data-testid="location">{useLocation().search}</div>
+}
+
 function renderAt(
   url: string,
   datasets: DatasetT[],
@@ -88,6 +92,7 @@ function renderAt(
           <Route path="/admin/datasets/:slug" element={<AdminDataset />} />
           <Route path="/admin" element={<div>dataset list</div>} />
         </Routes>
+        <Location />
       </AdminDataContext.Provider>
     </MemoryRouter>,
   )
@@ -134,6 +139,22 @@ describe('AdminDataset', () => {
     const before = latest()
     fireEvent.click(screen.getByRole('tab', { name: 'Config' }))
     await waitFor(() => expect(latest()).toBeGreaterThan(before))
+  })
+
+  it('a missing item in the level ladder opens its tab on its field', async () => {
+    useConformance.mockReturnValue({
+      schema_version: '1', level: 'described',
+      missing: { explorable: [], described: [], harmonised: [{ text: 'Disease: 3 values not confirmed', tab: 'ontology', field: 'disease' }] },
+    } as never)
+    try {
+      renderAt('/admin/datasets/alpha?tab=fields', [dataset({ metadata: metadata() })])
+      fireEvent.click(screen.getByText('Level: Core fields linked'))
+      fireEvent.click(await screen.findByRole('button', { name: 'Disease: 3 values not confirmed' }))
+      await waitFor(() => expect(screen.getByTestId('location').textContent).toContain('field=disease'))
+      expect(screen.getByTestId('location').textContent).toContain('tab=ontology')
+    } finally {
+      useConformance.mockReturnValue(undefined)
+    }
   })
 
   it('shows not-found for unknown slug', () => {

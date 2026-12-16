@@ -41,7 +41,7 @@ describe('ReadinessStrip', () => {
     render(<ReadinessStrip items={[level]} onOpen={onOpen} />)
     fireEvent.click(screen.getByText('Level: Opens in viewer'))
     fireEvent.click(await screen.findByRole('button', { name: 'Tissue: not bound' }))
-    expect(onOpen).toHaveBeenCalledWith('fields')
+    expect(onOpen).toHaveBeenCalledWith('fields', undefined, 'tissue')
     await waitFor(() => expect(document.querySelector('.ant-popover:not(.ant-popover-hidden) [data-testid="level-ladder"]')).toBeNull())
   })
 

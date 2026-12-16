@@ -194,13 +194,15 @@ export default function AdminDataset() {
   }
 
   const { tab: active, section } = resolveTab(params.get('tab'), params.get('section'))
-  const openTab = (tab: string, next?: DiagnosticSection) =>
+  const openTab = (tab: string, next?: DiagnosticSection, field?: string) =>
     setParams(
       (prev) => {
         const p = new URLSearchParams(prev)
         p.set('tab', tab)
         if (tab === 'diagnostics' && next) p.set('section', next)
         else p.delete('section')
+        // The Ontology mapping tab opens on `?field=`.
+        if (field) p.set('field', field)
         return p
       },
       { replace: true },

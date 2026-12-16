@@ -1,10 +1,10 @@
 import { Tag } from 'antd'
 
-/** The one table of readiness levels, lowest first: label, meaning and tag colour (none = default grey). */
+/** The one table of readiness levels, highest first (the filter lists them in this order): label, meaning and tag colour (none = default grey). */
 const LEVELS: Record<string, { label: string; meaning: string; color?: string }> = {
   harmonised: {
     label: 'Ontology mapped',
-    meaning: 'Every value of those five fields is confirmed against an ontology.',
+    meaning: 'Every value of those five fields is confirmed against an ontology, using current (not deprecated) terms.',
     color: 'green',
   },
   described: {

@@ -14,7 +14,7 @@ const LOOK: Record<ReadinessStatus, { color?: string; icon?: React.ReactNode }> 
 }
 
 /** Each level in order, reached or not, with what the next one still needs. */
-function Ladder({ steps, onOpen }: { steps: LadderStep[]; onOpen: (tab: string) => void }) {
+function Ladder({ steps, onOpen }: { steps: LadderStep[]; onOpen: (tab: string, field?: string) => void }) {
   return (
     <div data-testid="level-ladder" style={{ maxWidth: 380, display: 'flex', flexDirection: 'column', gap: 10 }}>
       {steps.map((s) => (
@@ -34,7 +34,7 @@ function Ladder({ steps, onOpen }: { steps: LadderStep[]; onOpen: (tab: string) 
                 <Text style={{ fontSize: 12 }}>Missing:</Text>
                 {s.missing.map((m, i) => (
                   <div key={`${m.tab}-${m.field ?? ''}-${i}`}>
-                    <Button type="link" size="small" style={{ padding: 0, height: 'auto', fontSize: 12 }} onClick={() => onOpen(m.tab)}>
+                    <Button type="link" size="small" style={{ padding: 0, height: 'auto', fontSize: 12 }} onClick={() => onOpen(m.tab, m.field ?? undefined)}>
                       {m.text}
                     </Button>
                   </div>
@@ -49,7 +49,14 @@ function Ladder({ steps, onOpen }: { steps: LadderStep[]; onOpen: (tab: string) 
 }
 
 /** One line of what is done and what is left; each item opens the tab where it is changed, the level its ladder. */
-export default function ReadinessStrip({ items, onOpen }: { items: ReadinessItem[]; onOpen: (tab: string, section?: DiagnosticSection) => void }) {
+export default function ReadinessStrip({
+  items,
+  onOpen,
+}: {
+  items: ReadinessItem[]
+  /** `field` comes from a ladder's missing item, for the tab to open on it. */
+  onOpen: (tab: string, section?: DiagnosticSection, field?: string) => void
+}) {
   const [ladderOpen, setLadderOpen] = useState(false)
   return (
     <Space size={[4, 4]} wrap data-testid="readiness-strip" style={{ marginBottom: 16 }}>
@@ -83,9 +90,9 @@ export default function ReadinessStrip({ items, onOpen }: { items: ReadinessItem
             content={
               <Ladder
                 steps={item.ladder}
-                onOpen={(tab) => {
+                onOpen={(tab, field) => {
                   setLadderOpen(false)
-                  onOpen(tab)
+                  onOpen(tab, undefined, field)
                 }}
               />
             }
