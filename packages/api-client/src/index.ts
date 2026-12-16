@@ -2762,8 +2762,12 @@ export interface components {
             path: string;
             /** Label */
             label: string | null;
+            /** Version */
+            version: number;
             /** Is Active */
             is_active: boolean;
+            /** Last Live At */
+            last_live_at: string | null;
             /**
              * Created At
              * Format: date-time
