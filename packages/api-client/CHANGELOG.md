@@ -1,5 +1,33 @@
 # @cbioportal-cell-explorer/api-client
 
+## 0.5.0
+
+### Minor Changes
+
+- [#353](https://github.com/cBioPortal/cbioportal-cell-explorer/pull/353) [`b655d4b`](https://github.com/cBioPortal/cbioportal-cell-explorer/commit/b655d4b4abbce0c0dc353dee958dbb0725cc16c1) Thanks [@hweej](https://github.com/hweej)! - Admin: read-only Datasources page; datasource responses carry `type_description`, and datasources can be deleted via the API
+
+- [#355](https://github.com/cBioPortal/cbioportal-cell-explorer/pull/355) [`9228ca1`](https://github.com/cBioPortal/cbioportal-cell-explorer/commit/9228ca1f4393ee9434b749a0a274db697f70cae5) Thanks [@hweej](https://github.com/hweej)! - Admin Logs page: browse recent server logs newest first, filter by level, kind, user, dataset, status or text (users are shown by email, with their name and id on hover), follow new lines live, load older lines (it keeps searching through empty pages and says how far back it looked), choose which columns show (User and Dataset start hidden), and open a record to see its full JSON, traceback and links to the user and dataset. API error messages now end with a request ref (from the server's X-Request-ID) so a report can be matched to its log lines.
+
+- [#354](https://github.com/cBioPortal/cbioportal-cell-explorer/pull/354) [`5f932e7`](https://github.com/cBioPortal/cbioportal-cell-explorer/commit/5f932e75a1863aab9fddade67f139c2b8783b9e0) Thanks [@hweej](https://github.com/hweej)! - Admin Users and Roles pages: create and describe roles, grant roles, disable users, revoke MCP access and see why a user can or can't open each dataset; a disabled account sees a notice instead of Sign in; edit a dataset's public/private access and allowed roles from the dataset page; role tags show whether each role comes from the identity provider or was granted in the app; service accounts are marked and can be filtered on the Users page.
+
+- [#357](https://github.com/cBioPortal/cbioportal-cell-explorer/pull/357) [`95121a3`](https://github.com/cBioPortal/cbioportal-cell-explorer/commit/95121a37e835cd69314651cbbb2faeac93e9abac) Thanks [@hweej](https://github.com/hweej)! - Admin dataset page: Stores tab to add, refresh and delete a dataset's Zarr stores, and a store selector so the header summary and the Overview, Strata, Storage and Performance tabs can inspect any store (with Preview and Activate for inactive ones).
+
+  The viewer honours `?dataset=<slug>&store=<id>` as an admin preview of an inactive store, with an info banner naming the store and dataset; chat is off during a preview, and visitors are unaffected.
+
+- [#359](https://github.com/cBioPortal/cbioportal-cell-explorer/pull/359) [`6739c17`](https://github.com/cBioPortal/cbioportal-cell-explorer/commit/6739c17c0a4dd6de77c54bb172e529c3c904b9ff) Thanks [@hweej](https://github.com/hweej)! - The viewer names genes by the gene symbol column the API records for each dataset instead of guessing from a list of column names. `GENE_SYMBOL_COLUMNS` is removed from zarrstore and `AnnDataStore.setGeneSymbolColumn` is added; datasets opened by raw URL show genes by var index until a label column is picked. The api-client gains the dataset descriptor types.
+
+  The admin Overview tab's Contents card gains four rows per store: expression values, gene names column, gene ID type and gene annotation, each with what was auto-detected, and an Edit mode to override or reset them.
+
+- [#360](https://github.com/cBioPortal/cbioportal-cell-explorer/pull/360) [`57d345f`](https://github.com/cBioPortal/cbioportal-cell-explorer/commit/57d345fec79cf436667239441a94711888301a6f) Thanks [@hweej](https://github.com/hweej)! - Fields and bindings: homepage filter values now come from the API (`filter_values`), so a filter can be fed by a constant as well as a column. The admin gets a Fields tab listing every field (schema fields plus admin-made custom fields; filters are the fields shown in the homepage bar), and each dataset sets its sources per field: a column, a constant, none, or auto. Requires the matching cell-explorer-py release; the backend and frontend ship together.
+
+- [#367](https://github.com/cBioPortal/cbioportal-cell-explorer/pull/367) [`1847190`](https://github.com/cBioPortal/cbioportal-cell-explorer/commit/1847190051ef05e634c3a5505b9cdb4cf69e9922) Thanks [@hweej](https://github.com/hweej)! - Admin: a new Reference data page (under System) lists every ontology and gene list with its version, publisher and mapping counts; a row opens provenance, licence, per-field limits, older releases still in use, and a term lookup.
+
+  The Ontology mapping page is one list of datasets: pick terms to narrow it, and filter by level, collection and suggestions. The dataset Ontology tab is renamed Ontology mapping.
+
+- [#366](https://github.com/cBioPortal/cbioportal-cell-explorer/pull/366) [`38a1c51`](https://github.com/cBioPortal/cbioportal-cell-explorer/commit/38a1c518cda04f875de5ca96818b8b2767dd3d20) Thanks [@hweej](https://github.com/hweej)! - Admin: datasets can be marked primary or derived on Config, the Overview shows each dataset's level, store changes show drift before activation, and a new Ontology mapping page searches datasets by term and shows mapping coverage.
+
+- [#365](https://github.com/cBioPortal/cbioportal-cell-explorer/pull/365) [`53e9fb8`](https://github.com/cBioPortal/cbioportal-cell-explorer/commit/53e9fb8a5cbbd20a146a28259be5b1a494bddd4e) Thanks [@hweej](https://github.com/hweej)! - Admin: map each dataset's raw column values to ontology terms, with suggestions, history, undo and restore.
+
 ## 0.4.0
 
 ### Minor Changes
