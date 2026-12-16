@@ -295,7 +295,7 @@ export default function AdminDataset() {
   const items = [
     { key: 'overview', label: 'Overview', children: <OverviewTab dataset={dataset} datasource={datasource} store={selected} onStoreChanged={storeChanged} readiness={readiness(shown, selected, fields, conformance)} onOpen={openTab} /> },
     { key: 'fields', label: 'Fields', children: <FieldsTab dataset={dataset} /> },
-    { key: 'ontology', label: 'Ontology', children: <OntologyTab dataset={dataset} onOpen={(tab) => openTab(tab)} /> },
+    { key: 'ontology', label: 'Ontology mapping', children: <OntologyTab dataset={dataset} onOpen={(tab) => openTab(tab)} /> },
     { key: 'config', label: 'Config', children: <ConfigTab dataset={dataset} /> },
     {
       key: 'stores',

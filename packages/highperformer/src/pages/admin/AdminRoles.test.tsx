@@ -142,9 +142,10 @@ describe('admin nav', () => {
       ['Catalogue', 'datasets'],
       ['Catalogue', 'collections'],
       ['Catalogue', 'fields'],
-      ['Catalogue', 'ontology'],
+      ['Catalogue', 'ontology-mapping'],
       ['Access', 'users'],
       ['Access', 'roles'],
+      ['System', 'reference-data'],
       ['System', 'datasources'],
       ['System', 'logs'],
     ])

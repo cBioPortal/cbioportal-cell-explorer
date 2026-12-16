@@ -1045,6 +1045,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/terms/{term_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Term */
+        get: operations["get_term_api_admin_terms__term_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/reference": {
         parameters: {
             query?: never;
@@ -2410,6 +2427,13 @@ export interface components {
             /** Flagged */
             flagged: number;
         };
+        /** MappingCounts */
+        MappingCounts: {
+            /** Confirmed */
+            confirmed: number;
+            /** Suggested */
+            suggested: number;
+        };
         /** McpGrant */
         McpGrant: {
             /**
@@ -2533,6 +2557,8 @@ export interface components {
             releases: components["schemas"]["ReleaseResponse"][];
             /** Fields */
             fields: components["schemas"]["FieldReferenceResponse"][];
+            /** Sources */
+            sources: components["schemas"]["SourceResponse"][];
         };
         /** RefreshResult */
         RefreshResult: {
@@ -2555,6 +2581,17 @@ export interface components {
             version: string;
             /** Active */
             active: boolean;
+        };
+        /** ReleaseUse */
+        ReleaseUse: {
+            /** Version */
+            version: string;
+            /** Active */
+            active: boolean;
+            /** Confirmed */
+            confirmed: number;
+            /** Suggested */
+            suggested: number;
         };
         /** ResolvedShare */
         ResolvedShare: {
@@ -2645,6 +2682,40 @@ export interface components {
             /** Reason */
             reason: string;
         };
+        /** SourceResponse */
+        SourceResponse: {
+            /** Name */
+            name: string;
+            /** Kind */
+            kind: string;
+            /** Organism */
+            organism: string | null;
+            /** Full Name */
+            full_name: string;
+            /** Publisher */
+            publisher: string;
+            /** Version */
+            version: string | null;
+            /** Licence */
+            licence: string | null;
+            /** Licence Url */
+            licence_url: string | null;
+            /** Download Url */
+            download_url: string | null;
+            /** Download Sha256 */
+            download_sha256: string | null;
+            /** Built */
+            built: string | null;
+            /** Term Count */
+            term_count: number | null;
+            /** Term Url */
+            term_url: string | null;
+            /** Fields */
+            fields: string[];
+            mappings: components["schemas"]["MappingCounts"];
+            /** Releases */
+            releases: components["schemas"]["ReleaseUse"][];
+        };
         /** StoreCreate */
         StoreCreate: {
             /**
@@ -2713,6 +2784,29 @@ export interface components {
             /** Field */
             field?: string | null;
         };
+        /** TermDetailResponse */
+        TermDetailResponse: {
+            /** Term Id */
+            term_id: string;
+            /** Label */
+            label: string;
+            /** Ontology */
+            ontology: string;
+            /** Description */
+            description: string | null;
+            /** Synonyms */
+            synonyms: string[];
+            /** Deprecated */
+            deprecated: boolean;
+            /** Replaced By */
+            replaced_by: string | null;
+            /** Parents */
+            parents: components["schemas"]["TermRefResponse"][];
+            /** Fields */
+            fields: string[];
+            /** Term Url */
+            term_url: string | null;
+        };
         /** TermHit */
         TermHit: {
             /** Cells */
@@ -2729,6 +2823,13 @@ export interface components {
             /** Label */
             label: string | null;
         };
+        /** TermRefResponse */
+        TermRefResponse: {
+            /** Term Id */
+            term_id: string;
+            /** Label */
+            label: string;
+        };
         /** TermResult */
         TermResult: {
             /** Term Id */
@@ -2739,6 +2840,13 @@ export interface components {
             ontology: string;
             /** Matched */
             matched: string | null;
+            /**
+             * Deprecated
+             * @default false
+             */
+            deprecated: boolean;
+            /** Fields */
+            fields?: string[] | null;
         };
         /** TermSearchDataset */
         TermSearchDataset: {
@@ -5070,6 +5178,7 @@ export interface operations {
             query: {
                 q: string;
                 field?: string | null;
+                ontology?: string | null;
                 limit?: number;
             };
             header?: never;
@@ -5085,6 +5194,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TermSearchResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_term_api_admin_terms__term_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                term_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TermDetailResponse"];
                 };
             };
             /** @description Validation Error */

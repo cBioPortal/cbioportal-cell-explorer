@@ -116,7 +116,7 @@ interface FieldRow {
 /**
  * One dataset's fields: where each field's values come from (the single-dataset
  * version of a row in the Mapping grid on the Fields page), then the columns no
- * field uses. Mapping values to ontology terms is on the Ontology tab.
+ * field uses. Mapping values to ontology terms is on the Ontology mapping tab.
  */
 export default function FieldsTab({ dataset }: { dataset: AdminDataset }) {
   const { fields, reload } = useAdminContext()
