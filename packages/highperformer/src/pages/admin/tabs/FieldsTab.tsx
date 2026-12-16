@@ -1,5 +1,5 @@
 import { useMemo, useState, type HTMLAttributes } from 'react'
-import { Card, Checkbox, Input, Space, Table, Tag, Typography } from 'antd'
+import { Alert, Card, Checkbox, Input, Space, Table, Tag, Typography } from 'antd'
 import BindingPicker from '../BindingPicker'
 import { bindingState, isHarvested, usedBy } from '../filterMapping'
 import { DANGER, plural } from '../statusIcons'
@@ -113,12 +113,21 @@ interface FieldRow {
   binding: FieldBinding
 }
 
+interface Props {
+  /** The dataset as the selected store describes it (its own columns and links). */
+  dataset: AdminDataset
+  /** A draft store's id: links save to that draft. Absent for the live store. */
+  store?: string
+  /** After a link is saved, so the page reloads the stores and the dataset. */
+  onChanged?: () => Promise<void>
+}
+
 /**
  * One dataset's fields: where each field's values come from (the single-dataset
  * version of a row in the Mapping grid on the Fields page), then the columns no
  * field uses. Mapping values to ontology terms is on the Ontology mapping tab.
  */
-export default function FieldsTab({ dataset }: { dataset: AdminDataset }) {
+export default function FieldsTab({ dataset, store, onChanged }: Props) {
   const { fields, reload } = useAdminContext()
   const [query, setQuery] = useState('')
   const [categoricalOnly, setCategoricalOnly] = useState(true)
@@ -143,6 +152,7 @@ export default function FieldsTab({ dataset }: { dataset: AdminDataset }) {
 
   return (
     <Space orientation="vertical" size="middle" style={{ width: '100%' }}>
+      {store && <Alert type="info" showIcon title="These links belong to this draft. Visitors keep the live store's links until you activate it." />}
       <Card
         size="small"
         title={
@@ -177,7 +187,7 @@ export default function FieldsTab({ dataset }: { dataset: AdminDataset }) {
               key: 'source',
               width: 300,
               render: (_, r) => (
-                <BindingPicker dataset={dataset} field={r.field} binding={r.binding} onSaved={() => reload()} />
+                <BindingPicker dataset={dataset} field={r.field} binding={r.binding} store={store} onSaved={() => (onChanged ?? reload)()} />
               ),
             },
             {

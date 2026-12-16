@@ -51,7 +51,12 @@ function Source({ map }: { map: FieldMap }) {
 }
 
 interface Props {
+  /** The dataset as the selected store describes it (its own columns and links). */
   dataset: AdminDataset
+  /** A draft store's id: values come from that draft. Absent for the live store. */
+  store?: string
+  /** After the selected store's metadata is refreshed, so the page reloads the stores and the dataset. */
+  onChanged?: () => Promise<void>
   /** Open another tab of the dataset page. */
   onOpen: (tab: string) => void
   /** After a value-map change, so the page can refresh the level. */
@@ -59,7 +64,7 @@ interface Props {
 }
 
 /** One dataset's ontology mapping: pick a bound field, map its values to terms, see and undo changes. */
-export default function OntologyTab({ dataset, onOpen, onMapChanged }: Props) {
+export default function OntologyTab({ dataset, store, onChanged, onOpen, onMapChanged }: Props) {
   const { fields } = useAdminContext()
   const [params, setParams] = useSearchParams()
   const [valueMap, setValueMap] = useState<ValueMap | null>(null)
@@ -73,14 +78,14 @@ export default function OntologyTab({ dataset, onOpen, onMapChanged }: Props) {
   const loadMap = useCallback(async () => {
     const id = ++latestLoad.current
     try {
-      const map = await getValueMap(dataset.slug)
+      const map = await getValueMap(dataset.slug, store)
       if (latestLoad.current !== id) return
       setValueMap(map)
       setMapError(null)
     } catch (e) {
       if (latestLoad.current === id) setMapError(e instanceof Error ? e.message : String(e))
     }
-  }, [dataset.slug])
+  }, [dataset.slug, store])
   const mapChanged = useCallback(async () => {
     await loadMap()
     setHistoryTick((n) => n + 1)
@@ -99,7 +104,7 @@ export default function OntologyTab({ dataset, onOpen, onMapChanged }: Props) {
   const suggestAll = async () => {
     setSuggesting(true)
     try {
-      await runSuggestions(dataset.slug, null)
+      await runSuggestions(dataset.slug, null, store)
       await mapChanged()
     } catch (e) {
       message.error(e instanceof Error ? e.message : String(e))
@@ -141,6 +146,13 @@ export default function OntologyTab({ dataset, onOpen, onMapChanged }: Props) {
 
   return (
     <Space orientation="vertical" size="middle" style={{ width: '100%' }}>
+      {store && (
+        <Alert
+          type="info"
+          showIcon
+          title="Values come from this draft. Mappings are shared with the live store, so a mapping set here applies to both."
+        />
+      )}
       <Alert
         type="info"
         title="Map each field's values to ontology terms. Suggestions are never used until confirmed."
@@ -151,7 +163,7 @@ export default function OntologyTab({ dataset, onOpen, onMapChanged }: Props) {
       {valueMap.recorded === false && (
         <Space size={8}>
           <Text type="secondary">Values not recorded yet — refresh this dataset's metadata.</Text>
-          <StoreRefreshButton dataset={dataset} />
+          <StoreRefreshButton dataset={dataset} store={store ? { id: store, is_active: false } : undefined} onRefreshed={() => void onChanged?.()} />
         </Space>
       )}
       {mapError && <Text type="danger">{`Value map: ${mapError}`}</Text>}
@@ -206,7 +218,7 @@ export default function OntologyTab({ dataset, onOpen, onMapChanged }: Props) {
                 <Title level={5} style={{ margin: 0 }} data-testid="ontology-pane-title">{labelOf(shown.field)}</Title>
                 <div style={{ marginBottom: 10 }}><Source map={shown} /></div>
                 {/* Keyed by field so the status filter starts at All for each field. */}
-                <ValueMapTable key={shown.field} slug={dataset.slug} map={shown} onChanged={mapChanged} />
+                <ValueMapTable key={shown.field} slug={dataset.slug} store={store} map={shown} onChanged={mapChanged} />
               </Card>
               <MapHistoryCard
                 slug={dataset.slug}

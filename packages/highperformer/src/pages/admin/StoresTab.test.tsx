@@ -3,7 +3,7 @@ import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import { addStore, deleteStore, preflightStore, refreshStore, type AdminStore } from './storesApi'
 import StoresTab from './tabs/StoresTab'
-import type { AdminDataset, AdminDatasource } from './types'
+import type { AdminDatasource, AdminField, FieldBinding } from './types'
 
 vi.mock('./storesApi', () => ({
   addStore: vi.fn(),
@@ -128,10 +128,9 @@ describe('StoresTab', () => {
       ({ n_obs: 10, n_vars: 5, obsm_keys: obsm, obs_columns: [], fetched_at: '2026-12-01T00:00:00Z', status: 'ok' }) as unknown as AdminStore['metadata']
     const a = { ...active, metadata: m(['X_umap']) }
     const b = { ...inactive, explorable_problems: [], metadata: m(['X_umap', 'X_pca']) }
-    const ds = { slug: 'alpha', bindings: [] } as unknown as AdminDataset
     const { rerender } = render(
       <MemoryRouter>
-        <StoresTab slug="alpha" stores={[a, b]} datasources={datasources} onChanged={() => {}} selected={b} dataset={ds} fields={[]} onActivated={() => {}} />
+        <StoresTab slug="alpha" stores={[a, b]} datasources={datasources} onChanged={() => {}} selected={b} fields={[]} onActivated={() => {}} />
       </MemoryRouter>,
     )
     expect(screen.getByText('Compared with the active store')).toBeTruthy()
@@ -141,10 +140,28 @@ describe('StoresTab', () => {
     expect(screen.getByRole('link', { name: /Preview/ })).toBeTruthy()
     rerender(
       <MemoryRouter>
-        <StoresTab slug="alpha" stores={[a, b]} datasources={datasources} onChanged={() => {}} selected={a} dataset={ds} fields={[]} onActivated={() => {}} />
+        <StoresTab slug="alpha" stores={[a, b]} datasources={datasources} onChanged={() => {}} selected={a} fields={[]} onActivated={() => {}} />
       </MemoryRouter>,
     )
     expect(screen.queryByText('Compared with the active store')).toBeNull()
   })
-})
 
+  it("the default view line reads the draft's own view, and switched links come from each store's own links", async () => {
+    vi.mocked(preflightStore).mockResolvedValue({ data: { explorable_problems: [], warnings: [] } })
+    const m = { n_obs: 10, n_vars: 5, obsm_keys: [], obs_columns: [], fetched_at: '2026-12-01T00:00:00Z', status: 'ok' } as unknown as AdminStore['metadata']
+    const link = (column: string): FieldBinding => ({ field: 'cell_type', state: 'column', column, constant: null, values: null, problem: null })
+    const a = { ...active, metadata: m, default_view: { pointSize: 2 }, bindings: [link('ct')] }
+    const b = { ...inactive, explorable_problems: [], metadata: m, default_view: null, bindings: [link('CellType')] }
+    const fields = [{ key: 'cell_type', label: 'Cell type' }] as AdminField[]
+    const ui = (x: AdminStore) => (
+      <MemoryRouter>
+        <StoresTab slug="alpha" stores={[a, x]} datasources={datasources} onChanged={() => {}} selected={x} fields={fields} onActivated={() => {}} />
+      </MemoryRouter>
+    )
+    const { rerender } = render(ui(b))
+    expect(screen.getByText('Cell type: ct → CellType')).toBeTruthy()
+    expect(await screen.findByText('None (viewer defaults)')).toBeTruthy()
+    rerender(ui({ ...b, default_view: { pointSize: 4 } }))
+    expect(await screen.findByText('No problems')).toBeTruthy()
+  })
+})

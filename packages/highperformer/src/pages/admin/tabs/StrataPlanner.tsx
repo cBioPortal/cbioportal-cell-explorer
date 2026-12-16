@@ -129,7 +129,13 @@ export default function StrataPlanner({ dataset, store, mode, counts = null, ope
   const add = async () => {
     setAdding(true)
     setAddError(null)
-    const r = await addStore(dataset.slug, { datasource_id: store.datasource_id, path: newPath.trim(), label: 'with strata' })
+    // The copy starts with the selected store's links and default view (none to name while the stores load).
+    const r = await addStore(dataset.slug, {
+      datasource_id: store.datasource_id,
+      path: newPath.trim(),
+      label: 'with strata',
+      ...(store.id ? { copy_from: store.id } : {}),
+    })
     setAdding(false)
     if ('error' in r) setAddError(r.error)
     else onStoreAdded(r.data.id)

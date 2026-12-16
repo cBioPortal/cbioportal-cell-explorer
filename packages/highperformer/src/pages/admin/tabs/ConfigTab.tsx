@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { Card, Col, Collapse, Descriptions, Row, Typography } from 'antd'
+import { Alert, Card, Col, Collapse, Descriptions, Row, Typography } from 'antd'
 import { AppConfigSchema } from '../../../config/schema'
 import { AccessEditor, AddendumEditor, ConfigSwitch, DefaultViewEditor, PrimaryEditor } from './ConfigControls'
 import RemoveDataset from '../RemoveDataset'
@@ -16,8 +16,17 @@ function summarise(v: unknown): string {
 
 type Item = { key: string; label: ReactNode; children: ReactNode }
 
+interface Props {
+  /** The dataset as the selected store describes it: the default view is that store's. */
+  dataset: AdminDataset
+  /** A draft store's id: the default view saves to that draft. Absent for the live store. */
+  store?: string
+  /** After a draft's default view is saved, so the page reloads the stores. */
+  onChanged?: () => Promise<void>
+}
+
 /** How the dataset is offered: who can open it, chat and MCP, and the view it opens with. */
-export default function ConfigTab({ dataset }: { dataset: AdminDataset }) {
+export default function ConfigTab({ dataset, store, onChanged }: Props) {
   const view = dataset.default_view as Record<string, unknown> | null
   const viewKeys = view ? VIEWER_KEYS.filter((k) => k in view) : []
 
@@ -32,6 +41,11 @@ export default function ConfigTab({ dataset }: { dataset: AdminDataset }) {
 
   return (
     <Row gutter={[16, 16]}>
+      {store && (
+        <Col span={24}>
+          <Alert type="info" showIcon title="Only the default view belongs to this draft. The other settings apply to the whole dataset." />
+        </Col>
+      )}
       <Col xs={24} lg={12}>
         <Card size="small" title="Access & features" style={{ height: '100%' }}>
           <Descriptions column={1} size="small" colon={false} items={access} styles={{ label: { width: 140, whiteSpace: 'nowrap', paddingRight: 12 } }} />
@@ -40,7 +54,7 @@ export default function ConfigTab({ dataset }: { dataset: AdminDataset }) {
       <Col span={24}>
         <Card size="small" title="Default view">
           <div style={{ marginBottom: 12 }}>
-            <DefaultViewEditor dataset={dataset} />
+            <DefaultViewEditor dataset={dataset} store={store} onChanged={onChanged} />
           </div>
           {view == null ? (
             <Text>None (viewer defaults)</Text>

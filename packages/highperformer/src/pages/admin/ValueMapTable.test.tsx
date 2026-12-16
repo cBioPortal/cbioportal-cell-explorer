@@ -100,7 +100,7 @@ describe('ValueMapTable', () => {
     const onChanged = renderTable(disease)
     fireEvent.click(screen.getByRole('button', { name: 'Confirm 3 suggestions' }))
     await waitFor(() => expect(onChanged).toHaveBeenCalled())
-    expect(api.confirmSuggestions).toHaveBeenCalledWith('crc', 'disease', null)
+    expect(api.confirmSuggestions).toHaveBeenCalledWith('crc', 'disease', null, undefined)
   })
 
   it('disables Confirm with no suggestions', () => {
@@ -119,7 +119,7 @@ describe('ValueMapTable', () => {
     const onChanged = renderTable(cancerType)
     fireEvent.click(screen.getByRole('button', { name: 'Suggest' }))
     await waitFor(() => expect(onChanged).toHaveBeenCalled())
-    expect(api.runSuggestions).toHaveBeenCalledWith('crc', 'cancer_type')
+    expect(api.runSuggestions).toHaveBeenCalledWith('crc', 'cancer_type', undefined)
   })
 
   it('saves a picked target as confirmed, then reloads', async () => {
@@ -143,7 +143,7 @@ describe('ValueMapTable', () => {
     expect(within(valueRow('healthy')).getByRole('button', { name: 'Confirm' })).toBeTruthy()
     fireEvent.click(within(valueRow('healthy')).getByRole('button', { name: 'Confirm' }))
     await waitFor(() => expect(onChanged).toHaveBeenCalled())
-    expect(api.confirmSuggestions).toHaveBeenCalledWith('crc', 'disease', ['healthy'])
+    expect(api.confirmSuggestions).toHaveBeenCalledWith('crc', 'disease', ['healthy'], undefined)
   })
 
   it('offers no row confirm on confirmed or unmapped values', () => {
@@ -235,7 +235,7 @@ describe('ValueMapTable', () => {
     }))
     fireEvent.click(screen.getByRole('button', { name: 'Confirm 1 suggestion' }))
     await waitFor(() => expect(onChanged).toHaveBeenCalled())
-    expect(api.confirmSuggestions).toHaveBeenCalledWith('crc', 'disease', null)
+    expect(api.confirmSuggestions).toHaveBeenCalledWith('crc', 'disease', null, undefined)
   })
 
   it('filters values by status', () => {

@@ -93,6 +93,8 @@ function ValueHistory({ slug, field, value }: { slug: string; field: string; val
 
 interface Props {
   slug: string
+  /** A draft store's id: suggest and confirm read that draft's values. Absent for the live store. */
+  store?: string
   map: FieldMap
   /** Reload the map after a change. */
   onChanged: () => Promise<void>
@@ -102,7 +104,7 @@ interface Props {
  * One field's raw values and what each maps to. Picks save at once as
  * confirmed; suggestions are confirmed together from the header.
  */
-export default function ValueMapTable({ slug, map, onChanged }: Props) {
+export default function ValueMapTable({ slug, store, map, onChanged }: Props) {
   const [busy, setBusy] = useState(false)
   const [historyOpen, setHistoryOpen] = useState<string[]>([])
   const [filter, setFilter] = useState<Filter>('all')
@@ -129,7 +131,7 @@ export default function ValueMapTable({ slug, map, onChanged }: Props) {
     // A cleared value has no history link left to close its panel.
     if (saved && target === null) setHistoryOpen((open) => open.filter((v) => v !== value))
   }
-  const confirmOne = (value: string) => void run(() => confirmSuggestions(slug, map.field, [value]))
+  const confirmOne = (value: string) => void run(() => confirmSuggestions(slug, map.field, [value], store))
   const toggleHistory = (value: string) =>
     setHistoryOpen((open) => (open.includes(value) ? open.filter((v) => v !== value) : [...open, value]))
 
@@ -221,14 +223,14 @@ export default function ValueMapTable({ slug, map, onChanged }: Props) {
           <Segmented<Filter> size="small" value={filter} onChange={setFilter} options={options} />
         </Space>
         <Space size={8}>
-          <Button size="small" disabled={busy} onClick={() => void run(() => runSuggestions(slug, map.field))}>
+          <Button size="small" disabled={busy} onClick={() => void run(() => runSuggestions(slug, map.field, store))}>
             Suggest
           </Button>
           <Button
             size="small"
             type="primary"
             disabled={busy || map.counts.suggested === 0}
-            onClick={() => void run(() => confirmSuggestions(slug, map.field, null))}
+            onClick={() => void run(() => confirmSuggestions(slug, map.field, null, store))}
           >
             {`Confirm ${plural(map.counts.suggested, 'suggestion')}`}
           </Button>

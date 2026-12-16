@@ -89,7 +89,14 @@ function Location() {
   return <div data-testid="location">{useLocation().search}</div>
 }
 
-function renderTab(search = '', onOpen = vi.fn(), replaceDataset = vi.fn(), bindings: AdminDataset['bindings'] = [], onMapChanged = vi.fn()) {
+function renderTab(
+  search = '',
+  onOpen = vi.fn(),
+  replaceDataset = vi.fn(),
+  bindings: AdminDataset['bindings'] = [],
+  onMapChanged = vi.fn(),
+  store?: string,
+) {
   const value = {
     status: 'ready', replaceDataset, reload: vi.fn(), filters: [], saving: new Set<string>(), setSaving: () => {},
     datasets: [dataset], collections: [], datasources: [], fields,
@@ -97,7 +104,7 @@ function renderTab(search = '', onOpen = vi.fn(), replaceDataset = vi.fn(), bind
   const ui = (d: AdminDataset) => (
     <MemoryRouter initialEntries={[`/admin/datasets/alpha${search}`]}>
       <AdminDataContext.Provider value={value}>
-        <OntologyTab dataset={d} onOpen={onOpen} onMapChanged={onMapChanged} />
+        <OntologyTab dataset={d} onOpen={onOpen} onMapChanged={onMapChanged} store={store} />
         <Location />
       </AdminDataContext.Provider>
     </MemoryRouter>
@@ -136,7 +143,7 @@ describe('OntologyTab', () => {
     expect(item('organism').textContent).toContain('set on Fields tab')
     expect(item('is_primary').textContent).toContain('set on Fields tab')
     expect(screen.queryByTestId('ontology-field-treatment')).toBeNull()
-    expect(vm.getValueMap).toHaveBeenCalledWith('alpha')
+    expect(vm.getValueMap).toHaveBeenCalledWith('alpha', undefined)
   })
 
   it('shows the selected field and writes it to the URL', async () => {
@@ -240,7 +247,7 @@ describe('OntologyTab', () => {
     await waitFor(() => expect(vm.listMapHistory).toHaveBeenCalledWith('alpha'))
     fireEvent.click(screen.getByRole('button', { name: 'Suggest all' }))
     await waitFor(() => expect(vm.getValueMap).toHaveBeenCalledTimes(2))
-    expect(vm.runSuggestions).toHaveBeenCalledWith('alpha', null)
+    expect(vm.runSuggestions).toHaveBeenCalledWith('alpha', null, undefined)
     await waitFor(() => expect(vm.listMapHistory).toHaveBeenCalledTimes(2))
   })
 
@@ -250,8 +257,36 @@ describe('OntologyTab', () => {
     expect(await heading()).toBe('Disease')
     fireEvent.click(screen.getByRole('button', { name: 'Confirm 3 suggestions' }))
     await waitFor(() => expect(vm.getValueMap).toHaveBeenCalledTimes(2))
-    expect(vm.confirmSuggestions).toHaveBeenCalledWith('alpha', 'disease', null)
+    expect(vm.confirmSuggestions).toHaveBeenCalledWith('alpha', 'disease', null, undefined)
     await waitFor(() => expect(vm.listMapHistory).toHaveBeenCalledTimes(2))
+  })
+
+  it("on a draft, reads the draft's values and suggests and confirms against them", async () => {
+    vm.getValueMap.mockResolvedValue(crcMap)
+    renderTab('', undefined, undefined, [], undefined, 'draft')
+    expect(await heading()).toBe('Disease')
+    expect(vm.getValueMap).toHaveBeenCalledWith('alpha', 'draft')
+    fireEvent.click(screen.getByRole('button', { name: 'Suggest all' }))
+    await waitFor(() => expect(vm.runSuggestions).toHaveBeenCalledWith('alpha', null, 'draft'))
+    await waitFor(() => expect(vm.getValueMap).toHaveBeenCalledTimes(2))
+    fireEvent.click(screen.getByRole('button', { name: 'Suggest' }))
+    await waitFor(() => expect(vm.runSuggestions).toHaveBeenCalledWith('alpha', 'disease', 'draft'))
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Confirm 3 suggestions' }).hasAttribute('disabled')).toBe(false))
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm 3 suggestions' }))
+    await waitFor(() => expect(vm.confirmSuggestions).toHaveBeenCalledWith('alpha', 'disease', null, 'draft'))
+  })
+
+  it('says mappings are shared only while a draft is shown', async () => {
+    const note = 'Values come from this draft. Mappings are shared with the live store, so a mapping set here applies to both.'
+    vm.getValueMap.mockResolvedValue(crcMap)
+    renderTab()
+    expect(await heading()).toBe('Disease')
+    expect(vm.getValueMap).toHaveBeenCalledWith('alpha', undefined)
+    expect(screen.queryByText(note)).toBeNull()
+    cleanup()
+    renderTab('', undefined, undefined, [], undefined, 'draft')
+    expect(await heading()).toBe('Disease')
+    expect(screen.getByText(note)).toBeTruthy()
   })
 
   it('starts restore at the shown field, after switching fields too', async () => {

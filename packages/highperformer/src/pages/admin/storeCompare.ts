@@ -1,5 +1,5 @@
 import type { AdminStore } from './storesApi'
-import type { AdminDataset, AdminField } from './types'
+import type { AdminField, FieldBinding } from './types'
 
 export type Change<T> = { from: T; to: T }
 export type StoreDiff =
@@ -10,7 +10,10 @@ export type StoreDiff =
       genes: Change<number | null>
       embeddings: { added: string[]; removed: string[] }
       obsColumns: { added: string[]; removed: string[] }
+      /** Fields the active store feeds that the candidate, by its own links, does not. */
       lostFields: { label: string; column: string }[]
+      /** Fields the candidate's own links feed from another column or constant. */
+      switchedFields: { label: string; from: string; to: string }[]
       descriptors: { key: string; from: string | null; to: string | null }[]
     }
 
@@ -31,17 +34,31 @@ function setDiff(from: string[], to: string[]) {
   return { added: to.filter((x) => !a.has(x)), removed: from.filter((x) => !b.has(x)) }
 }
 
-/** How `candidate` differs from the active store, from their harvested metadata and descriptors. */
-export function compareStores(active: AdminStore, candidate: AdminStore, dataset: AdminDataset, fields: AdminField[]): StoreDiff {
+/** What feeds a field in a store, as shown: its column, `the constant 'v'`, or null for nothing. */
+function source(b: FieldBinding | undefined): string | null {
+  if (!b) return null
+  if (b.problem == null && b.column != null) return b.column
+  return b.constant != null ? `the constant '${b.constant}'` : null
+}
+
+/** How `candidate` differs from the active store, from their harvested metadata, descriptors and each store's own links. */
+export function compareStores(active: AdminStore, candidate: AdminStore, fields: AdminField[]): StoreDiff {
   const a = harvested(active)
   const c = harvested(candidate)
   if (!a || !c) return { kind: 'unharvested', which: !a && !c ? 'both' : !a ? 'active' : 'candidate' }
   const am = active.metadata!
   const cm = candidate.metadata!
-  const candidateColumns = new Set(cm.obs_columns.map((x) => x.name))
-  const lostFields = (dataset.bindings ?? [])
-    .filter((b) => (b.state === 'auto' || b.state === 'column') && b.column != null && !candidateColumns.has(b.column))
-    .map((b) => ({ label: fields.find((f) => f.key === b.field)?.label ?? b.field, column: b.column! }))
+  const label = (key: string) => fields.find((f) => f.key === key)?.label ?? key
+  const after = new Map(candidate.bindings.map((b) => [b.field, source(b)]))
+  const lostFields: { label: string; column: string }[] = []
+  const switchedFields: { label: string; from: string; to: string }[] = []
+  for (const b of active.bindings) {
+    const from = source(b)
+    const to = after.get(b.field) ?? null
+    if (from == null || from === to) continue
+    if (to == null) lostFields.push({ label: label(b.field), column: from })
+    else switchedFields.push({ label: label(b.field), from, to })
+  }
   const ae = active.descriptors?.effective
   const ce = candidate.descriptors?.effective
   const descriptors =
@@ -57,6 +74,7 @@ export function compareStores(active: AdminStore, candidate: AdminStore, dataset
     embeddings: setDiff(am.obsm_keys, cm.obsm_keys),
     obsColumns: setDiff(am.obs_columns.map((x) => x.name), cm.obs_columns.map((x) => x.name)),
     lostFields,
+    switchedFields,
     descriptors,
   }
 }

@@ -11,7 +11,15 @@ import { useAdminContext } from './useAdminData'
  * store (or no store given) refreshes through the dataset, so the catalogue
  * entry updates too; an inactive store refreshes on its own.
  */
-export default function StoreRefreshButton({ dataset, store, onRefreshed }: { dataset: AdminDataset; store?: AdminStore; onRefreshed?: () => void }) {
+export default function StoreRefreshButton({
+  dataset,
+  store,
+  onRefreshed,
+}: {
+  dataset: AdminDataset
+  store?: Pick<AdminStore, 'id' | 'is_active'>
+  onRefreshed?: () => void
+}) {
   const { replaceDataset } = useAdminContext()
   const [busy, setBusy] = useState(false)
 

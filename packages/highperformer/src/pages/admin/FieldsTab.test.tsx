@@ -103,7 +103,12 @@ function ds(obs_columns: ObsColumn[] | null, bindings: B[] = sampleBindings): Ad
   } as unknown as AdminDataset
 }
 
-function renderTab(dataset: AdminDataset, reload = vi.fn(async () => {}), replaceDataset = vi.fn()) {
+function renderTab(
+  dataset: AdminDataset,
+  reload = vi.fn(async () => {}),
+  replaceDataset = vi.fn(),
+  props: { store?: string; onChanged?: () => Promise<void> } = {},
+) {
   const value = {
     status: 'ready', replaceDataset, reload, filters: [], saving: new Set<string>(), setSaving: () => {},
     datasets: [dataset], collections: [], datasources: [], fields,
@@ -111,7 +116,7 @@ function renderTab(dataset: AdminDataset, reload = vi.fn(async () => {}), replac
   const ui = (d: AdminDataset) => (
     <MemoryRouter>
       <AdminDataContext.Provider value={value}>
-        <FieldsTab dataset={d} />
+        <FieldsTab dataset={d} {...props} />
       </AdminDataContext.Provider>
     </MemoryRouter>
   )
@@ -198,7 +203,29 @@ describe('FieldsTab', () => {
     fireEvent.change(input, { target: { value: 'Homo sapiens' } })
     fireEvent.keyDown(input, { key: 'Enter', code: 'Enter' })
     await waitFor(() => expect(reload).toHaveBeenCalled())
-    expect(setBinding).toHaveBeenCalledWith('alpha', 'organism', { state: 'constant', constant: 'Homo sapiens' })
+    expect(setBinding).toHaveBeenCalledWith('alpha', 'organism', { state: 'constant', constant: 'Homo sapiens' }, undefined)
+  })
+
+  it('on a draft, saves the link to that draft and reloads through the page', async () => {
+    const onChanged = vi.fn(async () => {})
+    const { reload } = renderTab(ds(sample, [{ field: 'organism' }]), undefined, undefined, { store: 'draft', onChanged })
+    fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Organism source' }))
+    fireEvent.click(await screen.findByText('Constant…'))
+    const input = await screen.findByRole('textbox', { name: 'Organism constant' })
+    fireEvent.change(input, { target: { value: 'Homo sapiens' } })
+    fireEvent.keyDown(input, { key: 'Enter', code: 'Enter' })
+    await waitFor(() => expect(onChanged).toHaveBeenCalled())
+    expect(setBinding).toHaveBeenCalledWith('alpha', 'organism', { state: 'constant', constant: 'Homo sapiens' }, 'draft')
+    expect(reload).not.toHaveBeenCalled()
+  })
+
+  it('says the links belong to the draft only while a draft is shown', () => {
+    const note = "These links belong to this draft. Visitors keep the live store's links until you activate it."
+    renderTab(ds(sample))
+    expect(screen.queryByText(note)).toBeNull()
+    cleanup()
+    renderTab(ds(sample), undefined, undefined, { store: 'draft' })
+    expect(screen.getByText(note)).toBeTruthy()
   })
 
   it('lists other columns (bound to no field), categorical by default', () => {
@@ -248,7 +275,7 @@ describe('FieldsTab', () => {
     const input = await screen.findByRole('textbox', { name: 'Organism constant' })
     fireEvent.change(input, { target: { value: 'Homo sapiens' } })
     fireEvent.keyDown(input, { key: 'Enter', code: 'Enter' })
-    await waitFor(() => expect(setBinding).toHaveBeenCalledWith('alpha', 'organism', { state: 'constant', constant: 'Homo sapiens' }))
+    await waitFor(() => expect(setBinding).toHaveBeenCalledWith('alpha', 'organism', { state: 'constant', constant: 'Homo sapiens' }, undefined))
   })
 
   it('shows a constant already set on an unharvested dataset', () => {

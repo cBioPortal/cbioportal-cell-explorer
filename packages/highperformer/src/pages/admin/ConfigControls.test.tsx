@@ -18,6 +18,9 @@ vi.mock('./saveDataset', () => ({
   },
 }))
 
+const saveStoreView = vi.hoisted(() => vi.fn())
+vi.mock('./storesApi', () => ({ saveStoreView }))
+
 beforeAll(() => {
   window.matchMedia = ((query: string) => ({
     matches: true, media: query, onchange: null,
@@ -29,6 +32,7 @@ beforeAll(() => {
 afterEach(cleanup)
 beforeEach(() => {
   updateDataset.mockReset()
+  saveStoreView.mockReset()
   listRoles.mockReset()
   listRoles.mockResolvedValue([{ name: 'reader' }, { name: 'editor' }])
   save.impl = () => Promise.resolve(undefined)
@@ -196,6 +200,39 @@ describe('DefaultViewEditor', () => {
     fireEvent.change(screen.getByLabelText('Default view JSON'), { target: { value: '{"pointSize":3}' } })
     fireEvent.click(screen.getByRole('button', { name: 'Format' }))
     expect((screen.getByLabelText('Default view JSON') as HTMLTextAreaElement).value).toBe('{\n  "pointSize": 3\n}')
+  })
+
+  it("on a draft, saves the draft's own view and reloads through the page", async () => {
+    saveStoreView.mockResolvedValue({ data: {} })
+    const onChanged = vi.fn(async () => {})
+    const { replaceDataset } = renderWith(<DefaultViewEditor dataset={ds()} store="draft" onChanged={onChanged} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Edit JSON' }))
+    fireEvent.change(screen.getByLabelText('Default view JSON'), { target: { value: '{"pointSize": 3}' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Save JSON' }))
+    await waitFor(() => expect(onChanged).toHaveBeenCalled())
+    expect(saveStoreView).toHaveBeenCalledWith('alpha', 'draft', { pointSize: 3 })
+    expect(updateDataset).not.toHaveBeenCalled()
+    expect(replaceDataset).not.toHaveBeenCalled()
+    expect(screen.queryByLabelText('Default view JSON')).toBeNull()
+  })
+
+  it("on a draft, shows the server's error and keeps the editor open", async () => {
+    saveStoreView.mockResolvedValue({ error: 'invalid default_view: unknown key foo' })
+    renderWith(<DefaultViewEditor dataset={ds()} store="draft" onChanged={async () => {}} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Edit JSON' }))
+    fireEvent.change(screen.getByLabelText('Default view JSON'), { target: { value: '{"foo": 1}' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Save JSON' }))
+    expect(await screen.findAllByText('invalid default_view: unknown key foo')).toHaveLength(1)
+    expect(screen.getByLabelText('Default view JSON')).toBeTruthy()
+  })
+
+  it("on a draft, clearing clears the draft's view", async () => {
+    saveStoreView.mockResolvedValue({ data: {} })
+    renderWith(<DefaultViewEditor dataset={ds({ default_view: view })} store="draft" onChanged={async () => {}} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Clear' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Clear default view' }))
+    await waitFor(() => expect(saveStoreView).toHaveBeenCalledWith('alpha', 'draft', null))
+    expect(updateDataset).not.toHaveBeenCalled()
   })
 
   it('clears the default view after confirmation', async () => {

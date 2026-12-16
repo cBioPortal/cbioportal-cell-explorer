@@ -87,17 +87,20 @@ describe('StrataPlanner', () => {
     expect(obsCodes).not.toHaveBeenCalled()
   })
 
-  it('Add as store adds the new path and opens it', async () => {
+  it('Add as store adds the new path, copying the selected store, and opens it', async () => {
     vi.mocked(addStore).mockResolvedValue({ data: { ...store(), id: 'new', is_active: false } })
     const onStoreAdded = vi.fn()
     const { openStores } = opener([0, 1, 2, 2, 2])
-    render(<StrataPlanner dataset={dataset} store={store()} mode="new" openStores={openStores} onStoreAdded={onStoreAdded} />)
+    const draft = { ...store(), id: 'draft', is_active: false }
+    render(<StrataPlanner dataset={dataset} store={draft} mode="new" openStores={openStores} onStoreAdded={onStoreAdded} />)
     await pickCellType()
     fireEvent.click(screen.getByRole('button', { name: /Count groups/ }))
     await screen.findByText('3 groups')
     expect((screen.getByLabelText('New store path') as HTMLInputElement).value).toBe('group/ds-strata.zarr')
     fireEvent.click(screen.getByRole('button', { name: 'Add as store' }))
     await waitFor(() => expect(onStoreAdded).toHaveBeenCalledWith('new'))
-    expect(addStore).toHaveBeenCalledWith('alpha', { datasource_id: 'src', path: 'group/ds-strata.zarr', label: 'with strata' })
+    expect(addStore).toHaveBeenCalledWith('alpha', {
+      datasource_id: 'src', path: 'group/ds-strata.zarr', label: 'with strata', copy_from: 'draft',
+    })
   })
 })

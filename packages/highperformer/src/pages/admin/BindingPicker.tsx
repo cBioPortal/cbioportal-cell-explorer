@@ -35,12 +35,14 @@ interface Props {
   dataset: AdminDataset
   field: AdminField
   binding: FieldBinding
+  /** A draft store's id: the link saves to that draft only. Absent for the live store. */
+  store?: string
   /** Called after a successful save; the picker stays locked until it settles (e.g. a reload). */
   onSaved: (binding: FieldBinding) => void | Promise<void>
 }
 
 /** Where one field's values come from in one dataset: Auto, a column, a constant, or None. */
-export default function BindingPicker({ dataset, field, binding, onSaved }: Props) {
+export default function BindingPicker({ dataset, field, binding, store, onSaved }: Props) {
   const { fields, saving: savingSlugs, setSaving } = useAdminContext()
   const saving = savingSlugs.has(dataset.slug)
   const editable = canEdit(dataset)
@@ -81,8 +83,8 @@ export default function BindingPicker({ dataset, field, binding, onSaved }: Prop
     inFlight.current = true
     setSaving(dataset.slug, true)
     try {
-      const saved = await setBinding(dataset.slug, field.key, body)
-      message.success('Saved · live for visitors on next page load')
+      const saved = await setBinding(dataset.slug, field.key, body, store)
+      message.success(store ? 'Saved to this draft' : 'Saved · live for visitors on next page load')
       try {
         await onSaved(saved)
       } catch (e) {

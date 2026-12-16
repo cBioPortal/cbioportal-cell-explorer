@@ -3,7 +3,7 @@ import { Card, Descriptions, Typography } from 'antd'
 import InactiveStoreActions from './InactiveStoreActions'
 import { compareStores, type Change } from './storeCompare'
 import { preflightStore, type AdminStore } from './storesApi'
-import type { AdminDataset, AdminField } from './types'
+import type { AdminField } from './types'
 
 const { Text } = Typography
 
@@ -11,7 +11,6 @@ interface Props {
   slug: string
   active: AdminStore
   candidate: AdminStore
-  dataset: AdminDataset
   fields: AdminField[]
   onActivated: () => void
 }
@@ -32,8 +31,8 @@ function Lines({ items, danger }: { items: string[]; danger?: boolean }) {
 }
 
 /** The selected inactive store against the active one: what changes for visitors if it is activated. */
-export default function StoreComparePanel({ slug, active, candidate, dataset, fields, onActivated }: Props) {
-  const diff = compareStores(active, candidate, dataset, fields)
+export default function StoreComparePanel({ slug, active, candidate, fields, onActivated }: Props) {
+  const diff = compareStores(active, candidate, fields)
   const [warnings, setWarnings] = useState<string[] | null>(null)
   const [warningsError, setWarningsError] = useState<string | null>(null)
   useEffect(() => {
@@ -61,6 +60,8 @@ export default function StoreComparePanel({ slug, active, candidate, dataset, fi
     if (added(diff.obsColumns).length) items.push({ key: 'obs', label: 'Obs columns', children: <Lines items={added(diff.obsColumns)} /> })
     if (diff.lostFields.length)
       items.push({ key: 'fields', label: 'Fields losing their column', children: <Lines danger items={diff.lostFields.map((f) => `${f.label}: ${f.column}`)} /> })
+    if (diff.switchedFields.length)
+      items.push({ key: 'switched', label: 'Fields switching source', children: <Lines items={diff.switchedFields.map((f) => `${f.label}: ${f.from} → ${f.to}`)} /> })
     if (diff.descriptors.length)
       items.push({
         key: 'desc',
@@ -77,6 +78,9 @@ export default function StoreComparePanel({ slug, active, candidate, dataset, fi
       <Text type="secondary">Checking…</Text>
     ) : warnings.length ? (
       <Lines items={warnings} />
+    ) : candidate.default_view == null ? (
+      // The draft's own view: without one, it opens with the viewer's defaults.
+      'None (viewer defaults)'
     ) : (
       'No problems'
     ),

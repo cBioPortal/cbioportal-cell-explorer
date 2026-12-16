@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { Alert, Button, Input, Modal, Segmented, Select, Space, Switch, Typography, message } from 'antd'
 import { roleHref } from '../AdminRole'
 import { listRoles, type RoleSummary } from '../rolesApi'
+import { saveStoreView } from '../storesApi'
 import { updateDataset, type DatasetPatch } from '../saveDataset'
 import { WARN, plural } from '../statusIcons'
 import type { AdminDataset } from '../types'
@@ -345,12 +346,40 @@ function parseView(text: string): Parsed {
   return { ok: true, value: value as Record<string, unknown> }
 }
 
-export function DefaultViewEditor({ dataset }: { dataset: AdminDataset }) {
+/** The default view as the store being shown has it; on a draft (`store`), edits save to that draft only. */
+export function DefaultViewEditor({
+  dataset,
+  store,
+  onChanged,
+}: {
+  dataset: AdminDataset
+  store?: string
+  onChanged?: () => Promise<void>
+}) {
   const { saving, save } = useDatasetSave(dataset)
+  const { setSaving } = useAdminContext()
   const [draft, setDraft] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [clearing, setClearing] = useState(false)
   const view = dataset.default_view as Record<string, unknown> | null
+
+  /** Resolves null when saved, else the error (also toasted unless `toastError` is false). */
+  const saveView = async (next: Record<string, unknown> | null, { toastError = true } = {}): Promise<string | null> => {
+    if (!store) return save({ default_view: next }, { toastError })
+    setSaving(dataset.slug, true)
+    try {
+      const r = await saveStoreView(dataset.slug, store, next)
+      if ('error' in r) {
+        if (toastError) message.error(r.error)
+        return r.error
+      }
+      message.success('Saved to this draft')
+      await onChanged?.()
+      return null
+    } finally {
+      setSaving(dataset.slug, false)
+    }
+  }
 
   const open = () => {
     setError(null)
@@ -364,7 +393,7 @@ export function DefaultViewEditor({ dataset }: { dataset: AdminDataset }) {
     setError(null)
     // An empty object means "no default"; store null so the admin view says so.
     const next = Object.keys(parsed.value).length === 0 ? null : parsed.value
-    const failure = await save({ default_view: next }, { toastError: false })
+    const failure = await saveView(next, { toastError: false })
     if (failure == null) setDraft(null)
     else setError(failure)
   }
@@ -429,12 +458,12 @@ export function DefaultViewEditor({ dataset }: { dataset: AdminDataset }) {
         okButtonProps={{ danger: true }}
         onOk={() => {
           setClearing(false)
-          void save({ default_view: null })
+          void saveView(null)
         }}
         onCancel={() => setClearing(false)}
         destroyOnHidden
       >
-        Visitors will see the viewer's defaults for this dataset.
+        {store ? "This draft will open with the viewer's defaults." : "Visitors will see the viewer's defaults for this dataset."}
       </Modal>
     </Space>
   )

@@ -5,9 +5,14 @@ import AdminDataset, { resolveTab } from './AdminDataset'
 import { AdminDataContext, type AdminData } from './useAdminData'
 import type { AdminDataset as DatasetT } from './types'
 import { refreshMetadata, deleteDataset, updateDataset } from './saveDataset'
-import { activateStore, listStores, preflightStore, refreshStore, type AdminStore } from './storesApi'
+import { activateStore, listStores, preflightStore, refreshStore, saveStoreView, type AdminStore } from './storesApi'
+import { setBinding } from './bindingsApi'
+import { getValueMap } from './valueMapApi'
+import type { AdminField, FieldBinding } from './types'
 
-vi.mock('./storesApi', () => ({ listStores: vi.fn(), preflightStore: vi.fn(), activateStore: vi.fn(), refreshStore: vi.fn() }))
+vi.mock('./storesApi', () => ({ listStores: vi.fn(), preflightStore: vi.fn(), activateStore: vi.fn(), refreshStore: vi.fn(), saveStoreView: vi.fn() }))
+vi.mock('./bindingsApi', () => ({ setBinding: vi.fn() }))
+vi.mock('./valueMapApi', async (orig) => ({ ...(await orig<object>()), getValueMap: vi.fn(), listMapHistory: vi.fn(async () => []) }))
 const useConformance = vi.hoisted(() => vi.fn((..._a: unknown[]) => undefined))
 vi.mock('./conformanceApi', () => ({ useConformance }))
 vi.mock('./saveDataset', async (orig) => ({ ...(await orig<object>()), refreshMetadata: vi.fn(), deleteDataset: vi.fn(), updateDataset: vi.fn() }))
@@ -73,6 +78,7 @@ function renderAt(
   replaceDataset: (d: DatasetT) => void = () => {},
   reload: () => Promise<void> = async () => {},
   basename?: string,
+  fields: AdminField[] = [],
 ) {
   const value: AdminData = {
     status: 'ready',
@@ -84,7 +90,7 @@ function renderAt(
     datasets,
     collections: [{ id: 'c1', name: 'Coll One', slug: 'coll-one' } as AdminData['collections'][number]],
     datasources: [{ id: 'src', name: 'Src Name', base_url: 'https://cdn.example/root' } as AdminData['datasources'][number]],
-    fields: [],
+    fields,
   }
   render(
     <MemoryRouter initialEntries={[basename ? `${basename}${url}` : url]} basename={basename}>
@@ -441,7 +447,11 @@ describe('AdminDataset', () => {
       vi.mocked(preflightStore).mockResolvedValue({ data: { explorable_problems: [], warnings: [] } })
       renderAt('/admin/datasets/alpha?store=b', [dataset({ metadata: metadata() })])
       expect(await screen.findByText('Previewing v2: not live')).toBeTruthy()
-      expect(screen.getByText('Visitors see v1. Every tab shows this store.')).toBeTruthy()
+      expect(
+        screen.getByText(
+          'Visitors see v1. Every tab shows this draft. Its column links and default view are its own; name, access, chat and ontology mappings are shared.',
+        ),
+      ).toBeTruthy()
       fireEvent.click(screen.getByRole('button', { name: 'Compare' }))
       expect(screen.getByRole('tab', { name: 'Stores', selected: true })).toBeTruthy()
       fireEvent.click(screen.getByRole('button', { name: 'Back to active' }))
@@ -553,6 +563,74 @@ describe('AdminDataset', () => {
       await screen.findByText('v1 (active)')
       expect(within(screen.getByTestId('dataset-header')).getByText(/373K cells/)).toBeTruthy()
       expect(screen.queryByRole('alert')).toBeNull()
+    })
+
+    describe('tabs follow the selected store', () => {
+      const cellType = { key: 'cell_type', label: 'Cell type', kind: 'schema', canonical: 'cell_type', suggested: [], ontologies: [], release: null, description: null, filter: null } as unknown as AdminField
+      const link = (column: string): FieldBinding => ({ field: 'cell_type', state: 'column', column, constant: null, values: ['T'], problem: null })
+      const cols = (name: string) => [{ name, dtype: 'categorical' as const, values: ['T'], cardinality: 1 }]
+      const live = () => dataset({ metadata: metadata({ obs_columns: cols('ct') }), bindings: [link('ct')], default_view: { pointSize: 2 } })
+      const liveStore = { ...activeStore, metadata: metadata({ obs_columns: cols('ct') }), bindings: [link('ct')], default_view: { pointSize: 2 } }
+      const draft = { ...newStore, metadata: metadata({ obs_columns: cols('CellType') }), bindings: [link('CellType')], default_view: null }
+      beforeEach(() => {
+        vi.mocked(listStores).mockResolvedValue({ data: [liveStore, draft] })
+        vi.mocked(setBinding).mockReset().mockResolvedValue({ ...link('CellType'), state: 'auto' })
+        vi.mocked(saveStoreView).mockReset().mockResolvedValue({ data: draft })
+        vi.mocked(updateDataset).mockReset()
+        vi.mocked(getValueMap).mockReset().mockResolvedValue({ recorded: true, fields: [] })
+      })
+      const source = () => within(screen.getByTestId('field-cell_type')).getAllByText(/ct|CellType/).map((x) => x.textContent).join(' ')
+
+      it("Fields shows the draft's links, and the live ones again after switching back", async () => {
+        renderAt('/admin/datasets/alpha?store=b&tab=fields', [live()], undefined, undefined, undefined, [cellType])
+        await screen.findByText('v2 (inactive)')
+        expect(source()).toContain('CellType')
+        expect(source()).not.toMatch(/\bct\b/)
+        expect(screen.getByText("These links belong to this draft. Visitors keep the live store's links until you activate it.")).toBeTruthy()
+        fireEvent.click(screen.getByRole('button', { name: 'Back to active' }))
+        await waitFor(() => expect(source()).toMatch(/\bct\b/))
+        expect(source()).not.toContain('CellType')
+        expect(screen.queryByText(/These links belong to this draft/)).toBeNull()
+      })
+
+      it('saving a link on a draft writes to the draft and reloads the stores', async () => {
+        renderAt('/admin/datasets/alpha?store=b&tab=fields', [live()], undefined, undefined, undefined, [cellType])
+        await screen.findByText('v2 (inactive)')
+        const calls = vi.mocked(listStores).mock.calls.length
+        fireEvent.click(screen.getByRole('button', { name: /back to auto/ }))
+        await waitFor(() => expect(setBinding).toHaveBeenCalledWith('alpha', 'cell_type', { state: 'auto' }, 'b'))
+        await waitFor(() => expect(vi.mocked(listStores).mock.calls.length).toBeGreaterThan(calls))
+      })
+
+      it("Ontology mapping reads the draft's values", async () => {
+        renderAt('/admin/datasets/alpha?store=b&tab=ontology', [live()], undefined, undefined, undefined, [cellType])
+        await screen.findByText('v2 (inactive)')
+        await waitFor(() => expect(getValueMap).toHaveBeenCalledWith('alpha', 'b'))
+        expect(getValueMap).not.toHaveBeenCalledWith('alpha', '')
+      })
+
+      it("Config edits the draft's default view; the live store still saves through the dataset", async () => {
+        renderAt('/admin/datasets/alpha?store=b&tab=config', [live()])
+        await screen.findByText('v2 (inactive)')
+        expect(screen.getByText('Only the default view belongs to this draft. The other settings apply to the whole dataset.')).toBeTruthy()
+        expect(screen.getByText('None (viewer defaults)')).toBeTruthy()
+        fireEvent.click(screen.getByRole('button', { name: 'Edit JSON' }))
+        fireEvent.change(screen.getByLabelText('Default view JSON'), { target: { value: '{"pointSize": 5}' } })
+        fireEvent.click(screen.getByRole('button', { name: 'Save JSON' }))
+        await waitFor(() => expect(saveStoreView).toHaveBeenCalledWith('alpha', 'b', { pointSize: 5 }))
+        expect(updateDataset).not.toHaveBeenCalled()
+        cleanup()
+        vi.mocked(updateDataset).mockResolvedValue(live())
+        renderAt('/admin/datasets/alpha?tab=config', [live()])
+        await screen.findByText('v1 (active)')
+        expect(screen.queryByText(/Only the default view belongs to this draft/)).toBeNull()
+        expect(screen.getByText(/"pointSize": 2/)).toBeTruthy()
+        fireEvent.click(screen.getByRole('button', { name: 'Edit JSON' }))
+        fireEvent.change(screen.getByLabelText('Default view JSON'), { target: { value: '{"pointSize": 5}' } })
+        fireEvent.click(screen.getByRole('button', { name: 'Save JSON' }))
+        await waitFor(() => expect(updateDataset).toHaveBeenCalledWith('alpha', { default_view: { pointSize: 5 } }))
+        expect(saveStoreView).toHaveBeenCalledTimes(1)
+      })
     })
 
     it('keeps the selected store when changing tabs', async () => {

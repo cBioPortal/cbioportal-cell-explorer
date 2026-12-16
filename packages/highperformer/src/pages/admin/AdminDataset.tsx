@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Alert, Button, Space, Tabs, Typography } from 'antd'
 import { ExportOutlined } from '@ant-design/icons'
 import { Link, useHref, useNavigate, useParams, useSearchParams } from 'react-router-dom'
@@ -9,6 +9,7 @@ import StoreSelector, { storeShortName } from './StoreSelector'
 import StoreRefreshButton from './StoreRefreshButton'
 import DatasetDetailsCard from './DatasetDetailsCard'
 import { listStores, type AdminStore } from './storesApi'
+import { datasetForStore } from './storeView'
 import InactiveStoreActions from './InactiveStoreActions'
 import { PrivateIcon } from './statusIcons'
 import OverviewTab from './tabs/OverviewTab'
@@ -55,8 +56,8 @@ function activeFromDataset(d: Dataset): AdminStore {
     metadata: d.metadata ?? null,
     explorable_problems: [],
     descriptors: null,
-    bindings: [],
-    default_view: null,
+    bindings: d.bindings ?? [],
+    default_view: d.default_view ?? null,
   }
 }
 
@@ -179,7 +180,11 @@ export default function AdminDataset() {
     if (firstRun.current) firstRun.current = false
     else bumpConformance()
   }, [dataset, currentTab, bumpConformance])
-  const conformance = useConformance(slug, stores ? pickStore(stores, params.get('store'))?.id : undefined, conformanceVersion)
+  // The selected store once the stores load; until then the dataset stands in for the active one.
+  const loaded = stores?.length ? pickStore(stores, params.get('store')) : undefined
+  const conformance = useConformance(slug, loaded?.id, conformanceVersion)
+  // The dataset as the selected store describes it, kept stable so tabs don't reload on every render.
+  const forStore = useMemo(() => (dataset && loaded ? datasetForStore(dataset, loaded) : dataset), [dataset, loaded])
   /** After a store changes: its list, and the dataset (the active store's summary shows in the header). */
   const refreshAll = useCallback(async () => {
     await Promise.allSettled([loadStores(), reload()])
@@ -260,9 +265,11 @@ export default function AdminDataset() {
 
   const datasource = datasources.find((d) => d.id === selected.datasource_id)
   const collection = collectionName(dataset.collection_id, collections)
-  // The header summary describes the selected store. The active store's
+  // Every tab and the header describe the selected store. The active store's
   // metadata comes from the dataset, which a metadata refresh updates.
-  const shown = selected.is_active ? dataset : { ...dataset, metadata: selected.metadata }
+  const shown = forStore ?? dataset
+  // A draft's id for the calls that target it; the live store (or the stand-in while stores load) needs none.
+  const draftId = selected.is_active ? undefined : selected.id
   const harvest = harvestState(shown.metadata)
 
   const storeBar = stores && stores.length > 1 && (
@@ -281,9 +288,13 @@ export default function AdminDataset() {
           details={<DatasetDetailsCard dataset={dataset} />}
           storageExtra={<StoreRefreshButton dataset={dataset} store={selected} onRefreshed={() => void loadStores()} />}
         /> },
-    { key: 'fields', label: 'Fields', children: <FieldsTab dataset={dataset} /> },
-    { key: 'ontology', label: 'Ontology mapping', children: <OntologyTab dataset={dataset} onOpen={(tab) => openTab(tab)} onMapChanged={bumpConformance} /> },
-    { key: 'config', label: 'Config', children: <ConfigTab dataset={dataset} /> },
+    { key: 'fields', label: 'Fields', children: <FieldsTab dataset={shown} store={draftId} onChanged={refreshAll} /> },
+    {
+      key: 'ontology',
+      label: 'Ontology mapping',
+      children: <OntologyTab dataset={shown} store={draftId} onChanged={refreshAll} onOpen={(tab) => openTab(tab)} onMapChanged={bumpConformance} />,
+    },
+    { key: 'config', label: 'Config', children: <ConfigTab dataset={shown} store={draftId} onChanged={refreshAll} /> },
     {
       key: 'stores',
       label: 'Stores',
@@ -295,7 +306,6 @@ export default function AdminDataset() {
           onChanged={refreshAll}
           onSelect={selectStore}
           selected={selected}
-          dataset={dataset}
           fields={fields}
           onActivated={activated}
         />
@@ -335,7 +345,7 @@ export default function AdminDataset() {
           type="warning"
           showIcon
           title={`Previewing ${storeShortName(selected)}: not live`}
-          description={`Visitors see ${activeStore ? storeShortName(activeStore) : 'the active store'}. Every tab shows this store.`}
+          description={`Visitors see ${activeStore ? storeShortName(activeStore) : 'the active store'}. Every tab shows this draft. Its column links and default view are its own; name, access, chat and ontology mappings are shared.`}
           action={
             <Space size={8}>
               <Button size="small" onClick={() => openTab('stores')}>

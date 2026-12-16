@@ -3,7 +3,7 @@ import { Alert, Button, Form, Input, Popconfirm, Select, Space, Table, Tag, Typo
 import { harvestState, relativeTime } from '../adminFormat'
 import { addStore, deleteStore, refreshStore, type AdminStore, type StoreResult } from '../storesApi'
 import StoreComparePanel from '../StoreComparePanel'
-import type { AdminDataset, AdminDatasource, AdminField } from '../types'
+import type { AdminDatasource, AdminField } from '../types'
 
 const { Text } = Typography
 
@@ -17,7 +17,6 @@ interface Props {
   onSelect?: (storeId: string) => void
   /** The store the page shows; when inactive, it is compared with the active one. */
   selected?: AdminStore
-  dataset?: AdminDataset
   fields?: AdminField[]
   onActivated?: () => void
 }
@@ -49,7 +48,7 @@ function ExplorableCell({ store }: { store: AdminStore }) {
   )
 }
 
-export default function StoresTab({ slug, stores, datasources, onChanged, onSelect, selected, dataset, fields, onActivated }: Props) {
+export default function StoresTab({ slug, stores, datasources, onChanged, onSelect, selected, fields, onActivated }: Props) {
   const rows = useMemo(() => ordered(stores), [stores])
   const activeStore = rows.find((s) => s.is_active)
   const defaultSource = activeStore?.datasource_id ?? datasources[0]?.id
@@ -94,8 +93,8 @@ export default function StoresTab({ slug, stores, datasources, onChanged, onSele
 
   return (
     <div data-testid="stores-tab">
-      {selected && !selected.is_active && activeStore && dataset && fields && onActivated && (
-        <StoreComparePanel slug={slug} active={activeStore} candidate={selected} dataset={dataset} fields={fields} onActivated={onActivated} />
+      {selected && !selected.is_active && activeStore && fields && onActivated && (
+        <StoreComparePanel slug={slug} active={activeStore} candidate={selected} fields={fields} onActivated={onActivated} />
       )}
       {error && <Alert type="error" showIcon title={error} closable={{ onClose: () => setError(null) }} style={{ marginBottom: 12 }} />}
       <Table<AdminStore>
