@@ -470,7 +470,10 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        /** Set Binding */
+        /**
+         * Set Binding
+         * @description Set what feeds `key` on one store (default: the active one).
+         */
         put: operations["set_binding_api_admin_datasets__slug__fields__key__put"];
         post?: never;
         delete?: never;
@@ -560,7 +563,8 @@ export interface paths {
          *     With no values named, only suggestions for the values the field has now
          *     (recorded values, or its constant) are confirmed: orphaned ones are left.
          *     A suggested target no longer allowed (e.g. after a release upgrade) is
-         *     skipped and reported. Other entries are left alone.
+         *     skipped and reported. Other entries are left alone. `store` picks whose
+         *     values count as current (default: the active store's).
          */
         post: operations["confirm_suggestions_api_admin_datasets__slug__value_map__field__confirm_post"];
         delete?: never;
@@ -580,7 +584,7 @@ export interface paths {
         put?: never;
         /**
          * Suggest Values
-         * @description Suggest targets for the recorded values of one field or every listed field, as one batch.
+         * @description Suggest targets for one store's recorded values (default: the active store's), as one batch.
          */
         post: operations["suggest_values_api_admin_datasets__slug__value_map_suggest_post"];
         delete?: never;
@@ -959,6 +963,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/datasets/{slug}/stores/{store_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Update Store
+         * @description Set this store's default view (None clears it).
+         */
+        put: operations["update_store_api_admin_datasets__slug__stores__store_id__put"];
+        post?: never;
+        /** Delete Store */
+        delete: operations["delete_store_api_admin_datasets__slug__stores__store_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/datasets/{slug}/stores/{store_id}/descriptors/{name}": {
         parameters: {
             query?: never;
@@ -1006,23 +1031,6 @@ export interface paths {
         /** Activate */
         post: operations["activate_api_admin_datasets__slug__stores__store_id__activate_post"];
         delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/admin/datasets/{slug}/stores/{store_id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        /** Delete Store */
-        delete: operations["delete_store_api_admin_datasets__slug__stores__store_id__delete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -2727,6 +2735,8 @@ export interface components {
             path: string;
             /** Label */
             label?: string | null;
+            /** Copy From */
+            copy_from?: string | null;
         };
         /** StoreDescriptors */
         StoreDescriptors: {
@@ -2763,6 +2773,19 @@ export interface components {
             /** Explorable Problems */
             explorable_problems: string[];
             descriptors: components["schemas"]["StoreDescriptors"] | null;
+            /** Bindings */
+            bindings: components["schemas"]["FieldBindingResponse"][];
+            /** Default View */
+            default_view: {
+                [key: string]: unknown;
+            } | null;
+        };
+        /** StoreUpdate */
+        StoreUpdate: {
+            /** Default View */
+            default_view: {
+                [key: string]: unknown;
+            } | null;
         };
         /** StrataSummary */
         StrataSummary: {
@@ -4074,7 +4097,9 @@ export interface operations {
     };
     set_binding_api_admin_datasets__slug__fields__key__put: {
         parameters: {
-            query?: never;
+            query?: {
+                store?: string | null;
+            };
             header?: never;
             path: {
                 slug: string;
@@ -4130,7 +4155,9 @@ export interface operations {
     };
     get_value_map_api_admin_datasets__slug__value_map_get: {
         parameters: {
-            query?: never;
+            query?: {
+                store?: string | null;
+            };
             header?: never;
             path: {
                 slug: string;
@@ -4197,7 +4224,9 @@ export interface operations {
     };
     confirm_suggestions_api_admin_datasets__slug__value_map__field__confirm_post: {
         parameters: {
-            query?: never;
+            query?: {
+                store?: string | null;
+            };
             header?: never;
             path: {
                 slug: string;
@@ -4233,7 +4262,9 @@ export interface operations {
     };
     suggest_values_api_admin_datasets__slug__value_map_suggest_post: {
         parameters: {
-            query?: never;
+            query?: {
+                store?: string | null;
+            };
             header?: never;
             path: {
                 slug: string;
@@ -5009,6 +5040,72 @@ export interface operations {
             };
         };
     };
+    update_store_api_admin_datasets__slug__stores__store_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: string;
+                store_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StoreUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StoreResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_store_api_admin_datasets__slug__stores__store_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: string;
+                store_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     put_descriptor_api_admin_datasets__slug__stores__store_id__descriptors__name__put: {
         parameters: {
             query?: never;
@@ -5131,36 +5228,6 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["DatasetAdminResponse"];
                 };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    delete_store_api_admin_datasets__slug__stores__store_id__delete: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                slug: string;
-                store_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
             };
             /** @description Validation Error */
             422: {
