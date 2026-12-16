@@ -1,5 +1,15 @@
 # @cbioportal-cell-explorer/zarrstore
 
+## 0.6.0
+
+### Minor Changes
+
+- [#359](https://github.com/cBioPortal/cbioportal-cell-explorer/pull/359) [`6739c17`](https://github.com/cBioPortal/cbioportal-cell-explorer/commit/6739c17c0a4dd6de77c54bb172e529c3c904b9ff) Thanks [@hweej](https://github.com/hweej)! - The viewer names genes by the gene symbol column the API records for each dataset instead of guessing from a list of column names. `GENE_SYMBOL_COLUMNS` is removed from zarrstore and `AnnDataStore.setGeneSymbolColumn` is added; datasets opened by raw URL show genes by var index until a label column is picked. The api-client gains the dataset descriptor types.
+
+  The admin Overview tab's Contents card gains four rows per store: expression values, gene names column, gene ID type and gene annotation, each with what was auto-detected, and an Edit mode to override or reset them.
+
+- [#364](https://github.com/cBioPortal/cbioportal-cell-explorer/pull/364) [`6721ee9`](https://github.com/cBioPortal/cbioportal-cell-explorer/commit/6721ee913583203638431721dd9dfd3d86d623c2) Thanks [@hweej](https://github.com/hweej)! - AnnDataStore.obsCodes reads a categorical obs column's codes and categories without decoding every cell.
+
 ## 0.5.0
 
 ### Minor Changes
