@@ -34,11 +34,19 @@ const dataset = {
 
 function Harness() {
   const [open, setOpen] = useState(true)
+  const [saving, setSavingSet] = useState(new Set<string>())
+  const setSaving = (slug: string, on: boolean) =>
+    setSavingSet((prev) => {
+      const next = new Set(prev)
+      if (on) next.add(slug)
+      else next.delete(slug)
+      return next
+    })
   return (
     <AdminDataContext.Provider
       value={{
-        saving: new Set<string>(),
-        setSaving: () => {},
+        saving,
+        setSaving,
         replaceDataset: () => {},
         collections: [{ id: 'c1', name: 'Coll One', slug: 'coll-one' }, { id: 'c2', name: 'Coll Two', slug: 'coll-two' }],
       } as unknown as AdminData}
@@ -107,5 +115,17 @@ describe('DatasetDetailsModal', () => {
     fireEvent.click(within(dialog()).getByRole('button', { name: 'Save' }))
     expect(await within(dialog()).findByText('Name already taken')).toBeTruthy()
     expect(field('Name').value).toBe('Other')
+  })
+
+  it("can't be closed while saving, so a failed save still shows its error", async () => {
+    let fail: (e: Error) => void = () => {}
+    save.impl = () => new Promise((_, reject) => { fail = reject })
+    render(<Harness />)
+    fireEvent.click(within(dialog()).getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(updateDataset).toHaveBeenCalled())
+    expect(within(dialog()).queryByRole('button', { name: 'Close' })).toBeNull()
+    fireEvent.keyDown(dialog(), { key: 'Escape' })
+    fail(new Error('Name already taken'))
+    expect(await within(dialog()).findByText('Name already taken')).toBeTruthy()
   })
 })

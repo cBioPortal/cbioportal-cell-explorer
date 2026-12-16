@@ -10,8 +10,19 @@ type Values = { name: string; collection_id: string | null; description?: string
 
 /** Edit a dataset's name, collection and description in one form; the slug is fixed. */
 export default function DatasetDetailsModal({ dataset, open, onClose }: { dataset: AdminDataset; open: boolean; onClose: () => void }) {
+  // While a save runs the dialog stays open, so a failure has somewhere to show.
+  const { saving } = useDatasetSave(dataset)
   return (
-    <Modal open={open} title="Edit dataset" onCancel={onClose} footer={null} destroyOnHidden>
+    <Modal
+      open={open}
+      title="Edit dataset"
+      onCancel={onClose}
+      closable={!saving}
+      keyboard={!saving}
+      mask={{ closable: !saving }}
+      footer={null}
+      destroyOnHidden
+    >
       {/* A fresh form each time it opens, so it always starts from the saved values. */}
       {open && <DetailsForm dataset={dataset} onClose={onClose} />}
     </Modal>
