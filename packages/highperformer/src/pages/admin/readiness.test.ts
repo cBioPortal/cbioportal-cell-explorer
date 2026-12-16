@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { readiness } from './readiness'
+import { relativeTime } from './adminFormat'
 import type { Conformance } from './conformanceApi'
 import type { AdminStore } from './storesApi'
 import type { AdminDataset, AdminField, FieldBinding } from './types'
@@ -33,7 +34,7 @@ describe('readiness', () => {
     const items = readiness(dataset(), store(), FIELDS)
     expect(items.map((i) => i.key)).toEqual(['harvest', 'explorable', 'filters', 'strata', 'access', 'chat'])
     expect(items.map((i) => i.status)).toEqual(['ok', 'ok', 'ok', 'ok', 'info', 'info'])
-    expect(items.map((i) => i.text)).toEqual(['Harvested', 'Explorable', 'Filters 4/4 set', '2 strata tables', 'Public', 'Chat on'])
+    expect(items.map((i) => i.text)).toEqual([`Harvested ${relativeTime('2026-12-01T00:00:00')}`, 'Explorable', 'Filters 4/4 set', '2 strata tables', 'Public', 'Chat on'])
   })
 
   it('a never-harvested dataset asks for a harvest first', () => {
@@ -44,8 +45,18 @@ describe('readiness', () => {
     expect(r.strata).toMatchObject({ status: 'todo', text: 'Strata: harvest first' })
   })
 
-  it('a failed harvest warns', () => {
-    expect(byKey(dataset({ metadata: md({ status: 'error', error: 'boom' }) })).harvest).toMatchObject({ status: 'warn', text: 'Harvest failed' })
+  it('harvest chip says when', () => {
+    const at = '2026-12-01T00:00:00'
+    expect(byKey(dataset()).harvest).toMatchObject({ status: 'ok', text: `Harvested ${relativeTime(at)}` })
+    expect(byKey(dataset({ metadata: md({ status: 'error', error: 'boom' }) })).harvest).toMatchObject({
+      status: 'warn',
+      text: `Harvest failed ${relativeTime(at)}`,
+    })
+  })
+
+  it('chat chip lists anonymous chat and MCP', () => {
+    expect(byKey(dataset({ chat_enabled: true, anonymous_chat: true, mcp_enabled: true })).chat.text).toBe('Chat on · anonymous · MCP')
+    expect(byKey(dataset({ chat_enabled: false, mcp_enabled: true })).chat.text).toBe('Chat off · MCP')
   })
 
   it('a filter with no source leaves filters short', () => {

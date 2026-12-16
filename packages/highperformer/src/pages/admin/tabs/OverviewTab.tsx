@@ -3,9 +3,6 @@ import { Card, Col, Descriptions, Row, Typography } from 'antd'
 import { Link } from 'react-router-dom'
 import { formatServerTime } from '../adminFormat'
 import { useExpressionDataRows } from '../ExpressionDataRows'
-import ReadinessStrip from '../ReadinessStrip'
-import type { ReadinessItem } from '../readiness'
-import type { DiagnosticSection } from './DiagnosticsTab'
 import type { AdminStore } from '../storesApi'
 import type { AdminDataset, AdminDatasource } from '../types'
 
@@ -34,11 +31,9 @@ interface Props {
   /** Called with the updated store after an expression-data change. */
   onStoreChanged?: (store: AdminStore) => void
   /** What is done and what is left, shown above the cards. */
-  readiness?: ReadinessItem[]
-  onOpen?: (tab: string, section?: DiagnosticSection) => void
 }
 
-export default function OverviewTab({ dataset, datasource, store, onStoreChanged, readiness, onOpen }: Props) {
+export default function OverviewTab({ dataset, datasource, store, onStoreChanged }: Props) {
   const md = store.metadata
   const format = [md?.zarr_version != null ? `zarr v${md.zarr_version}` : null, md?.x_dtype, md?.x_encoding]
     .filter(Boolean)
@@ -85,7 +80,6 @@ export default function OverviewTab({ dataset, datasource, store, onStoreChanged
 
   return (
     <>
-    {readiness && <ReadinessStrip items={readiness} onOpen={(tab, section) => onOpen?.(tab, section)} />}
     <Row gutter={[16, 16]}>
       <Col xs={24} lg={12}>
         <Section title="Storage" items={storage} />

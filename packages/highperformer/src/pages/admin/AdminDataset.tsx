@@ -4,15 +4,16 @@ import { ExportOutlined } from '@ant-design/icons'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { formatCount } from '../../utils/formatCount'
 import BackLink from './BackLink'
-import { collectionName, harvestState, relativeTime, strataState } from './adminFormat'
+import { collectionName, harvestState } from './adminFormat'
 import { displayName } from './datasetGroups'
 import StoreSelector, { storeShortName } from './StoreSelector'
 import StoreRefreshButton from './StoreRefreshButton'
 import DatasetDetailsModal from './DatasetDetailsModal'
 import { listStores, type AdminStore } from './storesApi'
 import InactiveStoreActions from './InactiveStoreActions'
-import { Features, Harvest, PrivateIcon, Strata, plural, rolesText } from './statusIcons'
+import { PrivateIcon } from './statusIcons'
 import OverviewTab from './tabs/OverviewTab'
+import ReadinessStrip from './ReadinessStrip'
 import StoresTab from './tabs/StoresTab'
 import FieldsTab from './tabs/FieldsTab'
 import StrataTab from './tabs/StrataTab'
@@ -43,22 +44,6 @@ export function resolveTab(tab: string | null, section: string | null): { tab: s
 
 const SEP = <Text type="secondary">·</Text>
 
-function HarvestText({ d }: { d: Dataset }) {
-  const h = harvestState(d.metadata)
-  if (h.kind === 'unknown') return <Text type="warning">Never harvested</Text>
-  if (h.kind === 'error') return <Text type="danger">Harvest failed {relativeTime(h.at)}</Text>
-  return <Text type="secondary">harvested {relativeTime(h.at)}</Text>
-}
-
-function StrataText({ d }: { d: Dataset }) {
-  if (harvestState(d.metadata).kind !== 'ok') return null
-  const state = strataState(d.metadata)
-  if (state === 'none') return <Text type="secondary">no strata</Text>
-  if (state === 'unknown') return <Text type="warning">strata unknown</Text>
-  const s = d.metadata!.strata!
-  return <Text type="secondary">{plural((s.atomic ? 1 : 0) + s.coarse.length, 'strata table')}</Text>
-}
-
 /** The active store as the dataset itself describes it, until the stores load. */
 function activeFromDataset(d: Dataset): AdminStore {
   return {
@@ -80,6 +65,7 @@ function Header({
   collection,
   storeBar,
   actions,
+  status,
 }: {
   dataset: Dataset
   /** The dataset as the selected store describes it: counts, harvest and strata. */
@@ -88,9 +74,10 @@ function Header({
   storeBar?: ReactNode
   /** Buttons beside the viewer link, e.g. the store refresh. */
   actions?: ReactNode
+  /** What is done and what is left; each chip opens the tab where it is changed. */
+  status: ReactNode
 }) {
   const md = shown.metadata
-  const harvested = harvestState(md).kind === 'ok'
   const { collections } = useAdminContext()
   const collectionSlug = collections.find((c) => c.id === dataset.collection_id)?.slug
   const [editing, setEditing] = useState(false)
@@ -140,34 +127,8 @@ function Header({
             <Text>{formatCount(md.n_vars)} genes</Text>
           </>
         )}
-        {md && SEP}
-        <Space size={4}>
-          <Harvest d={shown} />
-          <HarvestText d={shown} />
-        </Space>
-        {harvested && (
-          <>
-            {SEP}
-            <Space size={4}>
-              {/* The list's strata indicator reads "none" when there are none; the text below already says so. */}
-              {strataState(md) !== 'none' && <Strata d={shown} />}
-              <StrataText d={shown} />
-            </Space>
-          </>
-        )}
-        {!dataset.is_public && (
-          <>
-            {SEP}
-            <Text type="warning">Private · {rolesText(dataset)}</Text>
-          </>
-        )}
-        {(dataset.chat_enabled || dataset.anonymous_chat || dataset.mcp_enabled) && (
-          <>
-            {SEP}
-            <Features d={dataset} />
-          </>
-        )}
       </Space>
+      <div style={{ marginTop: 8 }}>{status}</div>
     </div>
   )
 }
@@ -301,7 +262,7 @@ export default function AdminDataset() {
   )
 
   const items = [
-    { key: 'overview', label: 'Overview', children: <OverviewTab dataset={dataset} datasource={datasource} store={selected} onStoreChanged={storeChanged} readiness={readiness(shown, selected, fields, conformance)} onOpen={openTab} /> },
+    { key: 'overview', label: 'Overview', children: <OverviewTab dataset={dataset} datasource={datasource} store={selected} onStoreChanged={storeChanged} /> },
     { key: 'fields', label: 'Fields', children: <FieldsTab dataset={dataset} /> },
     { key: 'ontology', label: 'Ontology mapping', children: <OntologyTab dataset={dataset} onOpen={(tab) => openTab(tab)} /> },
     { key: 'config', label: 'Config', children: <ConfigTab dataset={dataset} /> },
@@ -349,6 +310,7 @@ export default function AdminDataset() {
         shown={shown}
         collection={collection}
         storeBar={storeBar}
+        status={<ReadinessStrip items={readiness(shown, selected, fields, conformance)} onOpen={openTab} />}
         actions={<StoreRefreshButton dataset={dataset} store={selected} onRefreshed={() => void loadStores()} />}
       />
       {!selected.is_active && (

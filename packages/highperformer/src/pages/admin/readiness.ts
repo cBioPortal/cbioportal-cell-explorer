@@ -1,5 +1,5 @@
 import type { Conformance } from './conformanceApi'
-import { harvestState, strataState } from './adminFormat'
+import { harvestState, relativeTime, strataState } from './adminFormat'
 import { levelLabel } from './ontologyLevel'
 import { enabledFilters, filterState, isHarvested } from './filterMapping'
 import { plural, rolesText } from './statusIcons'
@@ -26,13 +26,15 @@ export interface ReadinessItem {
  */
 export function readiness(dataset: AdminDataset, store: AdminStore, fields: AdminField[], conformance?: Conformance): ReadinessItem[] {
   const harvested = isHarvested(dataset)
-  const h = harvestState(dataset.metadata).kind
+  const hs = harvestState(dataset.metadata)
+  const h = hs.kind
 
+  const when = hs.kind === 'unknown' ? '' : ` ${relativeTime(hs.at)}`.trimEnd()
   const harvest: ReadinessItem =
     h === 'ok'
-      ? { key: 'harvest', status: 'ok', text: 'Harvested', tab: 'overview' }
+      ? { key: 'harvest', status: 'ok', text: `Harvested${when}`, tab: 'overview' }
       : h === 'error'
-        ? { key: 'harvest', status: 'warn', text: 'Harvest failed', tab: 'overview' }
+        ? { key: 'harvest', status: 'warn', text: `Harvest failed${when}`, tab: 'overview' }
         : { key: 'harvest', status: 'todo', text: 'Not harvested', tab: 'overview' }
 
   const explorable: ReadinessItem = !harvested
@@ -81,7 +83,12 @@ export function readiness(dataset: AdminDataset, store: AdminStore, fields: Admi
     text: dataset.is_public ? 'Public' : `Private · ${rolesText(dataset)}`,
     tab: 'config',
   }
-  const chat: ReadinessItem = { key: 'chat', status: 'info', text: dataset.chat_enabled ? 'Chat on' : 'Chat off', tab: 'config' }
+  const chatText = [
+    dataset.chat_enabled ? 'Chat on' : 'Chat off',
+    dataset.anonymous_chat && 'anonymous',
+    dataset.mcp_enabled && 'MCP',
+  ].filter(Boolean).join(' · ')
+  const chat: ReadinessItem = { key: 'chat', status: 'info', text: chatText, tab: 'config' }
 
   return [harvest, explorable, ...(levelItem ? [levelItem] : []), filterItem, strata, access, chat]
 }

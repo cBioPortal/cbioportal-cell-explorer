@@ -145,43 +145,43 @@ describe('AdminDataset', () => {
     expect(back.getAttribute('href')).toBe('/admin')
   })
 
-  it('summarises size and health in the header', () => {
+  it('summarises size in the header line and status in the strip', () => {
     renderAt('/admin/datasets/alpha', [dataset({ metadata: metadata() })])
     const header = screen.getByTestId('dataset-header')
     expect(within(header).getByText(/373K cells/)).toBeTruthy()
     expect(within(header).getByText(/21K genes/)).toBeTruthy()
-    expect(within(header).getByText(/2 strata tables/)).toBeTruthy()
-    expect(within(header).getByLabelText('Harvested')).toBeTruthy()
+    const strip = within(header).getByTestId('readiness-strip')
+    expect(within(strip).getByText('2 strata tables')).toBeTruthy()
+    expect(within(strip).getByText(/^Harvested /)).toBeTruthy()
   })
 
-  it('marks a private dataset in the header with its roles', () => {
-    renderAt('/admin/datasets/alpha', [dataset({ is_public: false, required_roles: ['lab', 'core'], metadata: metadata() })])
+  it('status strip is in the header on every tab', () => {
+    renderAt('/admin/datasets/alpha?tab=fields', [dataset({ metadata: metadata() })])
+    const strip = within(screen.getByTestId('dataset-header')).getByTestId('readiness-strip')
+    expect(within(strip).getByText('2 strata tables')).toBeTruthy()
+    expect(within(strip).getByText('Public')).toBeTruthy()
+  })
+
+  it('header shows each status once', () => {
+    renderAt('/admin/datasets/alpha', [dataset({ is_public: false, required_roles: ['lab', 'core'], chat_enabled: true, metadata: metadata() })])
     const header = screen.getByTestId('dataset-header')
-    expect(within(header).getByLabelText('Private: lab, core')).toBeTruthy()
+    expect(within(header).getAllByText(/strata table/)).toHaveLength(1)
+    expect(within(header).getAllByText(/Private/)).toHaveLength(1)
+    expect(within(header).getAllByText(/Chat on/)).toHaveLength(1)
+    expect(within(header).queryByLabelText('Harvested')).toBeNull()
     expect(within(header).getByText('Private · lab, core')).toBeTruthy()
+    expect(screen.getAllByTestId('readiness-strip')).toHaveLength(1)
   })
 
-  it('says nothing about access in the header for a public dataset', () => {
-    renderAt('/admin/datasets/alpha', [dataset({ metadata: metadata() })])
-    expect(within(screen.getByTestId('dataset-header')).queryByText(/Private/)).toBeNull()
-  })
-
-  it('says never harvested for a dataset with no metadata', () => {
+  it('says not harvested for a dataset with no metadata', () => {
     renderAt('/admin/datasets/alpha', [dataset({})])
-    expect(within(screen.getByTestId('dataset-header')).getByText(/Never harvested/)).toBeTruthy()
+    expect(within(screen.getByTestId('readiness-strip')).getByText('Not harvested')).toBeTruthy()
   })
 
   it('puts a harvest error in a banner under the header', () => {
     renderAt('/admin/datasets/alpha', [dataset({ metadata: metadata({ status: 'error', error: 'store unreachable' }) })])
     expect(within(screen.getByRole('alert')).getByText('Harvest failed')).toBeTruthy()
     expect(screen.getByText('store unreachable')).toBeTruthy()
-  })
-
-  it('says just "no strata" in the header for a dataset without strata', () => {
-    renderAt('/admin/datasets/alpha', [dataset({ metadata: metadata({ strata: { schema_version: null, atomic: null, coarse: [] } as never }) })])
-    const header = screen.getByTestId('dataset-header')
-    expect(within(header).getByText('no strata')).toBeTruthy()
-    expect(within(header).queryByText('none')).toBeNull()
   })
 
   it('renders without duplicate React keys', () => {
