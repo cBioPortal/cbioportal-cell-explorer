@@ -51,6 +51,8 @@ function dataset(overrides: Partial<AdminDataset>): AdminDataset {
     chat_enabled: false,
     anonymous_chat: false,
     mcp_enabled: false,
+    primary_status: 'primary',
+    derived_from: [],
     bindings: [],
     metadata: metadata(),
     ...overrides,

@@ -160,6 +160,12 @@ describe('OntologyTab', () => {
     expect(await heading()).toBe('Disease')
   })
 
+  it('opens the field named in the URL', async () => {
+    vm.getValueMap.mockResolvedValue(crcMap)
+    renderTab('?field=tissue')
+    expect(await heading()).toBe('Tissue')
+  })
+
   it('falls back when the selected field leaves the map', async () => {
     vm.getValueMap.mockResolvedValueOnce(crcMap).mockResolvedValue({ recorded: true, fields: [tissue, disease] })
     renderTab('?field=cancer_type')

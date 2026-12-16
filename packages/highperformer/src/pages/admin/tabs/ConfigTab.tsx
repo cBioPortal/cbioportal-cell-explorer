@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 import { Card, Col, Collapse, Descriptions, Row, Typography } from 'antd'
 import { AppConfigSchema } from '../../../config/schema'
-import { AccessEditor, AddendumEditor, ConfigSwitch, DefaultViewEditor } from './ConfigControls'
+import { AccessEditor, AddendumEditor, ConfigSwitch, DefaultViewEditor, PrimaryEditor } from './ConfigControls'
 import RemoveDataset from '../RemoveDataset'
 import type { AdminDataset } from '../types'
 
@@ -26,6 +26,7 @@ export default function ConfigTab({ dataset }: { dataset: AdminDataset }) {
     { key: 'chat', label: 'Chat', children: <ConfigSwitch dataset={dataset} field="chat_enabled" label="Chat" /> },
     { key: 'anon', label: 'Anonymous chat', children: <ConfigSwitch dataset={dataset} field="anonymous_chat" label="Anonymous chat" /> },
     { key: 'mcp', label: 'MCP', children: <ConfigSwitch dataset={dataset} field="mcp_enabled" label="MCP" /> },
+    { key: 'primary', label: 'Primary data', children: <PrimaryEditor dataset={dataset} /> },
     { key: 'addendum', label: 'Prompt addendum', children: <AddendumEditor dataset={dataset} /> },
   ]
 

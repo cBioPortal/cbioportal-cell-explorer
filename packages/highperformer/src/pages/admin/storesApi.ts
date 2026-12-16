@@ -9,6 +9,8 @@ export type NewStore = Schemas['StoreCreate']
 export interface Preflight {
   explorable_problems: string[]
   warnings: string[]
+  /** Value-map drift per field; null counts mean the store's values are not recorded. */
+  drift?: Schemas['FieldDrift'][]
 }
 
 export type StoreResult<T> = { data: T } | { error: string; problems?: string[] }

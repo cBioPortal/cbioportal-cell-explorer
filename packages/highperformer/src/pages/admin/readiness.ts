@@ -1,4 +1,6 @@
+import type { Conformance } from './conformanceApi'
 import { harvestState, strataState } from './adminFormat'
+import { levelLabel } from './ontologyLevel'
 import { enabledFilters, filterState, isHarvested } from './filterMapping'
 import { plural, rolesText } from './statusIcons'
 import type { AdminStore } from './storesApi'
@@ -8,7 +10,7 @@ import type { AdminDataset, AdminField } from './types'
 export type ReadinessStatus = 'ok' | 'warn' | 'todo' | 'info'
 
 export interface ReadinessItem {
-  key: 'harvest' | 'explorable' | 'filters' | 'strata' | 'access' | 'chat'
+  key: 'harvest' | 'explorable' | 'level' | 'filters' | 'strata' | 'access' | 'chat'
   status: ReadinessStatus
   text: string
   /** The dataset tab where the item is fixed or changed. */
@@ -22,7 +24,7 @@ export interface ReadinessItem {
  * selected store. A filter counts as set when something feeds it or it is
  * explicitly None ("this dataset has no X" is a decision, not a gap).
  */
-export function readiness(dataset: AdminDataset, store: AdminStore, fields: AdminField[]): ReadinessItem[] {
+export function readiness(dataset: AdminDataset, store: AdminStore, fields: AdminField[], conformance?: Conformance): ReadinessItem[] {
   const harvested = isHarvested(dataset)
   const h = harvestState(dataset.metadata).kind
 
@@ -38,6 +40,8 @@ export function readiness(dataset: AdminDataset, store: AdminStore, fields: Admi
     : store.explorable_problems.length === 0
       ? { key: 'explorable', status: 'ok', text: 'Explorable', tab: 'stores' }
       : { key: 'explorable', status: 'warn', text: 'Not explorable', tab: 'stores' }
+
+  const levelItem = conformance && levelOf(conformance)
 
   const filters = enabledFilters(fields)
   let filterItem: ReadinessItem
@@ -79,5 +83,19 @@ export function readiness(dataset: AdminDataset, store: AdminStore, fields: Admi
   }
   const chat: ReadinessItem = { key: 'chat', status: 'info', text: dataset.chat_enabled ? 'Chat on' : 'Chat off', tab: 'config' }
 
-  return [harvest, explorable, filterItem, strata, access, chat]
+  return [harvest, explorable, ...(levelItem ? [levelItem] : []), filterItem, strata, access, chat]
+}
+
+const LEVELS = {
+  not_explorable: { status: 'todo', text: `Level: ${levelLabel('not_explorable')}`, next: 'explorable' },
+  explorable: { status: 'warn', text: `Level: ${levelLabel('explorable')}`, next: 'described' },
+  described: { status: 'warn', text: `Level: ${levelLabel('described')}`, next: 'harmonised' },
+  harmonised: { status: 'ok', text: `Level: ${levelLabel('harmonised')}`, next: null },
+} as const
+
+/** The level, linked to the tab of the first thing missing for the next level up. */
+function levelOf(c: Conformance): ReadinessItem {
+  const { status, text, next } = LEVELS[c.level]
+  const first = next ? c.missing[next]?.[0] : undefined
+  return { key: 'level', status, text, tab: first?.tab ?? 'overview' }
 }

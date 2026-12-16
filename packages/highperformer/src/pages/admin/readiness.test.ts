@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { readiness } from './readiness'
+import type { Conformance } from './conformanceApi'
 import type { AdminStore } from './storesApi'
 import type { AdminDataset, AdminField, FieldBinding } from './types'
 
@@ -91,5 +92,33 @@ describe('readiness', () => {
 
   it('no enabled filters is just information', () => {
     expect(byKey(dataset(), store(), []).filters).toMatchObject({ status: 'info', text: 'No filters' })
+  })
+
+  describe('level', () => {
+    const conf = (level: Conformance['level'], missing: Partial<Conformance['missing']> = {}): Conformance => ({
+      schema_version: '1', level, missing: { explorable: [], described: [], harmonised: [], ...missing },
+    })
+    const levelOf = (c?: Conformance) => readiness(dataset(), store(), FIELDS, c).find((i) => i.key === 'level')
+
+    it('level item reflects conformance', () => {
+      expect(levelOf(conf('harmonised'))).toMatchObject({ status: 'ok', text: 'Level: Harmonised' })
+      expect(levelOf(conf('described'))).toMatchObject({ status: 'warn', text: 'Level: Described' })
+      expect(levelOf(conf('explorable'))).toMatchObject({ status: 'warn', text: 'Level: Explorable' })
+      expect(levelOf(conf('not_explorable'))).toMatchObject({ status: 'todo', text: 'Level: Not explorable' })
+      expect(readiness(dataset(), store(), FIELDS, conf('harmonised')).map((i) => i.key).slice(0, 3)).toEqual(['harvest', 'explorable', 'level'])
+    })
+
+    it('level item links to the first missing tab', () => {
+      const item = (text: string, tab: 'fields' | 'ontology' | 'overview' | 'stores') => ({ text, tab, field: null })
+      expect(levelOf(conf('not_explorable', { explorable: [item('a', 'stores')], described: [item('b', 'fields')] }))?.tab).toBe('stores')
+      expect(levelOf(conf('explorable', { described: [item('b', 'fields')], harmonised: [item('c', 'ontology')] }))?.tab).toBe('fields')
+      expect(levelOf(conf('described', { harmonised: [item('c', 'ontology')] }))?.tab).toBe('ontology')
+      expect(levelOf(conf('harmonised'))?.tab).toBe('overview')
+    })
+
+    it('no level item before conformance loads', () => {
+      expect(levelOf(undefined)).toBeUndefined()
+      expect(readiness(dataset(), store(), FIELDS).map((i) => i.key)).not.toContain('level')
+    })
   })
 })

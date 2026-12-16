@@ -1,7 +1,7 @@
 import { Fragment, useEffect, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { EditOutlined } from '@ant-design/icons'
-import { Alert, Button, Input, Modal, Select, Space, Switch, Typography, message } from 'antd'
+import { Alert, Button, Input, Modal, Segmented, Select, Space, Switch, Typography, message } from 'antd'
 import { roleHref } from '../AdminRole'
 import { listRoles, type RoleSummary } from '../rolesApi'
 import { updateDataset, type DatasetPatch } from '../saveDataset'
@@ -201,6 +201,73 @@ export function AccessEditor({ dataset }: { dataset: AdminDataset }) {
           ? `${dataset.name} has no allowed roles, so only admins will be able to open it until you add some.`
           : `Anyone, signed in or not, will be able to open ${dataset.name}.`}
       </Modal>
+    </Space>
+  )
+}
+
+/** Primary data, or derived from other datasets in the catalogue (the parents). */
+export function PrimaryEditor({ dataset }: { dataset: AdminDataset }) {
+  // Remount when the stored lineage changes so the local draft re-syncs.
+  return <PrimaryEditorBody key={`${dataset.primary_status}:${(dataset.derived_from ?? []).join(',')}`} dataset={dataset} />
+}
+
+function PrimaryEditorBody({ dataset }: { dataset: AdminDataset }) {
+  const { datasets } = useAdminContext()
+  const { saving, save } = useDatasetSave(dataset)
+  const storedStatus = dataset.primary_status === 'derived' ? 'derived' : 'primary'
+  const stored = dataset.derived_from ?? []
+  const [status, setStatus] = useState<'primary' | 'derived'>(storedStatus)
+  const [parents, setParents] = useState<string[]>(stored)
+  const [error, setError] = useState<string | null>(null)
+  const options = datasets.filter((d) => d.slug !== dataset.slug).map((d) => ({ value: d.slug, label: d.name }))
+  const dirty = status === 'derived' && (storedStatus !== 'derived' || !sameRoles([...parents].sort(), [...stored].sort()))
+
+  const choose = async (next: 'primary' | 'derived') => {
+    setStatus(next)
+    setError(null)
+    if (next === 'primary' && storedStatus === 'derived') {
+      const failure = await save({ primary_status: 'primary', derived_from: [] }, { toastError: false })
+      if (failure != null) {
+        setError(failure)
+        setStatus('derived')
+      }
+    }
+  }
+  const submit = async () => {
+    const failure = await save({ primary_status: 'derived', derived_from: parents }, { toastError: false })
+    setError(failure)
+  }
+
+  return (
+    <Space orientation="vertical" size={6} style={{ width: '100%' }}>
+      <Segmented
+        aria-label="Primary data"
+        value={status}
+        disabled={saving}
+        options={[{ value: 'primary', label: 'Primary' }, { value: 'derived', label: 'Derived' }]}
+        onChange={(v) => void choose(v as 'primary' | 'derived')}
+      />
+      {status === 'derived' && (
+        <>
+          <Select
+            mode="multiple"
+            aria-label="Derived from"
+            placeholder="Derived from"
+            optionFilterProp="label"
+            value={parents}
+            options={options}
+            onChange={setParents}
+            disabled={saving}
+            style={{ width: '100%', minWidth: 240 }}
+          />
+          <Space>
+            <Button type="primary" size="small" aria-label="Save lineage" loading={saving} disabled={!dirty} onClick={submit}>
+              Save
+            </Button>
+          </Space>
+        </>
+      )}
+      {error && <Alert type="error" showIcon title={error} />}
     </Space>
   )
 }

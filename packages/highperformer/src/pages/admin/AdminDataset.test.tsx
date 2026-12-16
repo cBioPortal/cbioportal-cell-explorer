@@ -8,6 +8,8 @@ import { refreshMetadata, deleteDataset, updateDataset } from './saveDataset'
 import { activateStore, listStores, preflightStore, refreshStore, type AdminStore } from './storesApi'
 
 vi.mock('./storesApi', () => ({ listStores: vi.fn(), preflightStore: vi.fn(), activateStore: vi.fn(), refreshStore: vi.fn() }))
+const useConformance = vi.hoisted(() => vi.fn((..._a: unknown[]) => undefined))
+vi.mock('./conformanceApi', () => ({ useConformance }))
 vi.mock('./saveDataset', async (orig) => ({ ...(await orig<object>()), refreshMetadata: vi.fn(), deleteDataset: vi.fn(), updateDataset: vi.fn() }))
 
 beforeAll(() => {
@@ -53,6 +55,8 @@ function dataset(overrides: Partial<DatasetT>): DatasetT {
     chat_enabled: true,
     anonymous_chat: false,
     mcp_enabled: false,
+    primary_status: 'primary',
+    derived_from: [],
     bindings: [],
     metadata: null,
     ...overrides,
@@ -112,6 +116,16 @@ function metadata(overrides: Partial<Metadata> = {}): Metadata {
 }
 
 describe('AdminDataset', () => {
+  it('refetches the level each time the Overview tab is shown again', async () => {
+    renderAt('/admin/datasets/alpha', [dataset({})])
+    await waitFor(() => expect(listStores).toHaveBeenCalled())
+    const versions = () => new Set(useConformance.mock.calls.map((c) => c[2]))
+    const before = versions().size
+    fireEvent.click(screen.getByRole('tab', { name: 'Config' }))
+    fireEvent.click(screen.getByRole('tab', { name: 'Overview' }))
+    await waitFor(() => expect(versions().size).toBeGreaterThan(before))
+  })
+
   it('shows not-found for unknown slug', () => {
     renderAt('/admin/datasets/nope', [dataset({})])
     expect(screen.getByText('No dataset with slug nope')).toBeTruthy()
@@ -419,6 +433,39 @@ describe('AdminDataset', () => {
       // The selector returns to the now-active store.
       expect(await screen.findByText('v2 (active)')).toBeTruthy()
       expect(screen.queryByText('Preview')).toBeNull()
+    })
+
+    it('activation dialog lists drift and still allows Activate', async () => {
+      twoStores()
+      vi.mocked(preflightStore).mockResolvedValue({
+        data: {
+          explorable_problems: [], warnings: [],
+          drift: [
+            { field: 'cell_type', label: 'Cell type', unmapped: 3, orphaned: 2 },
+            { field: 'tissue', label: 'Tissue', unmapped: 0, orphaned: 0 },
+            { field: 'disease', label: 'Disease', unmapped: null, orphaned: null },
+          ],
+        },
+      })
+      renderAt('/admin/datasets/alpha?store=b', [dataset({ metadata: metadata() })])
+      fireEvent.click(await screen.findByRole('button', { name: 'Activate' }))
+      expect(await screen.findByText('Cell type: 3 new values not mapped')).toBeTruthy()
+      expect(screen.getByText('Cell type: 2 mapped values not in this store')).toBeTruthy()
+      expect(screen.getByText('Disease: values not recorded for this store')).toBeTruthy()
+      expect(screen.queryByText(/Tissue/)).toBeNull()
+      const ok = within(screen.getByRole('dialog')).getByRole('button', { name: 'Activate' }) as HTMLButtonElement
+      expect(ok.disabled).toBe(false)
+    })
+
+    it('activation dialog uses the singular for one value', async () => {
+      twoStores()
+      vi.mocked(preflightStore).mockResolvedValue({
+        data: { explorable_problems: [], warnings: [], drift: [{ field: 'cell_type', label: 'Cell type', unmapped: 1, orphaned: 1 }] },
+      })
+      renderAt('/admin/datasets/alpha?store=b', [dataset({ metadata: metadata() })])
+      fireEvent.click(await screen.findByRole('button', { name: 'Activate' }))
+      expect(await screen.findByText('Cell type: 1 new value not mapped')).toBeTruthy()
+      expect(screen.getByText('Cell type: 1 mapped value not in this store')).toBeTruthy()
     })
 
     it('header summary and harvest alert follow the selected store', async () => {

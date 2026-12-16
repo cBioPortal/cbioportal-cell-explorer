@@ -1,7 +1,7 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
-import { AccessEditor, AddendumEditor, ConfigSwitch, DefaultViewEditor, DescriptionEditor, NameEditor } from './tabs/ConfigControls'
+import { AccessEditor, AddendumEditor, ConfigSwitch, DefaultViewEditor, DescriptionEditor, NameEditor, PrimaryEditor } from './tabs/ConfigControls'
 import { AdminDataContext, type AdminData } from './useAdminData'
 import type { AdminDataset } from './types'
 
@@ -41,10 +41,10 @@ function ds(overrides: Partial<AdminDataset> = {}): AdminDataset {
   } as unknown as AdminDataset
 }
 
-function renderWith(node: React.ReactNode, saving: Set<string> = new Set()) {
+function renderWith(node: React.ReactNode, saving: Set<string> = new Set(), datasets: unknown[] = []) {
   const replaceDataset = vi.fn()
   const value = {
-    status: 'ready', datasets: [], collections: [], datasources: [], fields: [], filters: [],
+    status: 'ready', datasets, collections: [], datasources: [], fields: [], filters: [],
     reload: async () => {}, replaceDataset, saving, setSaving: () => {},
   } as unknown as AdminData
   const wrap = (n: React.ReactNode) => (
@@ -391,3 +391,64 @@ describe('AccessEditor roles', () => {
   })
 })
 
+
+describe('PrimaryEditor', () => {
+  const others = [
+    { slug: 'alpha', name: 'Alpha' },
+    { slug: 'b', name: 'Bravo' },
+    { slug: 'c', name: 'Charlie' },
+  ]
+  const derived = () => ds({ primary_status: 'derived', derived_from: ['b'] } as Partial<AdminDataset>)
+
+  it('shows primary by default', () => {
+    renderWith(<PrimaryEditor dataset={ds({ primary_status: 'primary', derived_from: [] } as Partial<AdminDataset>)} />, new Set(), others)
+    expect((screen.getByRole('radio', { name: 'Primary' }) as HTMLInputElement).checked).toBe(true)
+    expect(screen.queryByLabelText('Derived from')).toBeNull()
+  })
+
+  it('choosing derived shows the parent picker', () => {
+    renderWith(<PrimaryEditor dataset={ds({ primary_status: 'primary', derived_from: [] } as Partial<AdminDataset>)} />, new Set(), others)
+    fireEvent.click(screen.getByText('Derived'))
+    expect(screen.getByLabelText('Derived from')).toBeTruthy()
+    fireEvent.mouseDown(screen.getByLabelText('Derived from'))
+    expect(document.querySelector('.ant-select-item-option[title="Bravo"]')).toBeTruthy()
+    expect(document.querySelector('.ant-select-item-option[title="Alpha"]')).toBeNull()
+  })
+
+  it('saves derived with parents', async () => {
+    renderWith(<PrimaryEditor dataset={ds({ primary_status: 'primary', derived_from: [] } as Partial<AdminDataset>)} />, new Set(), others)
+    fireEvent.click(screen.getByText('Derived'))
+    fireEvent.mouseDown(screen.getByLabelText('Derived from'))
+    fireEvent.click(document.querySelector('.ant-select-item-option[title="Bravo"]')!)
+    fireEvent.click(screen.getByRole('button', { name: 'Save lineage' }))
+    await waitFor(() =>
+      expect(updateDataset).toHaveBeenCalledWith('alpha', { primary_status: 'derived', derived_from: ['b'] }),
+    )
+  })
+
+  it('shows the server error for a cycle', async () => {
+    save.impl = () => Promise.reject(new Error('That would make a cycle: b is derived from alpha'))
+    renderWith(<PrimaryEditor dataset={derived()} />, new Set(), others)
+    fireEvent.mouseDown(screen.getByLabelText('Derived from'))
+    fireEvent.click(document.querySelector('.ant-select-item-option[title="Charlie"]')!)
+    fireEvent.click(screen.getByRole('button', { name: 'Save lineage' }))
+    expect(await screen.findByText(/make a cycle/)).toBeTruthy()
+  })
+
+  it('saves derived with no parents', async () => {
+    renderWith(<PrimaryEditor dataset={ds({ primary_status: 'primary', derived_from: [] } as Partial<AdminDataset>)} />, new Set(), others)
+    fireEvent.click(screen.getByText('Derived'))
+    fireEvent.click(screen.getByRole('button', { name: 'Save lineage' }))
+    await waitFor(() =>
+      expect(updateDataset).toHaveBeenCalledWith('alpha', { primary_status: 'derived', derived_from: [] }),
+    )
+  })
+
+  it('switching back to primary clears parents', async () => {
+    renderWith(<PrimaryEditor dataset={derived()} />, new Set(), others)
+    fireEvent.click(screen.getByText('Primary'))
+    await waitFor(() =>
+      expect(updateDataset).toHaveBeenCalledWith('alpha', { primary_status: 'primary', derived_from: [] }),
+    )
+  })
+})

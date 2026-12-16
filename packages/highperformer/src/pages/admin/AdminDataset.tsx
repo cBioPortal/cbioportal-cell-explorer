@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { Alert, Button, Space, Tabs, Typography } from 'antd'
 import { ExportOutlined } from '@ant-design/icons'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
@@ -21,6 +21,7 @@ import DiagnosticsTab, { DIAGNOSTIC_SECTIONS, type DiagnosticSection } from './t
 import ConfigTab from './tabs/ConfigTab'
 import OntologyTab from './tabs/OntologyTab'
 import { readiness } from './readiness'
+import { useConformance } from './conformanceApi'
 import type { AdminDataset as Dataset } from './types'
 import { useAdminContext } from './useAdminData'
 
@@ -163,6 +164,11 @@ function Header({
   )
 }
 
+/** The store `?store=` names, else the active one, else the first. */
+function pickStore(stores: AdminStore[], wanted: string | null): AdminStore | undefined {
+  return stores.find((x) => x.id === wanted) ?? stores.find((x) => x.is_active) ?? stores[0]
+}
+
 export default function AdminDataset() {
   const { slug } = useParams<{ slug: string }>()
   const { datasets, collections, datasources, fields, reload } = useAdminContext()
@@ -184,14 +190,27 @@ export default function AdminDataset() {
     setStores(null)
     void loadStores()
   }, [loadStores])
+  // Conformance follows the selected store (`?store=` or the active one), and is
+  // fetched again when the dataset or a store changes, and when Overview is shown.
+  const [conformanceVersion, setConformanceVersion] = useState(0)
+  const bumpConformance = useCallback(() => setConformanceVersion((v) => v + 1), [])
+  const onOverview = resolveTab(params.get('tab'), params.get('section')).tab === 'overview'
+  const firstRun = useRef(true)
+  useEffect(() => {
+    if (firstRun.current) firstRun.current = false
+    else bumpConformance()
+  }, [dataset, onOverview, bumpConformance])
+  const conformance = useConformance(slug, stores ? pickStore(stores, params.get('store'))?.id : undefined, conformanceVersion)
   /** After a store changes: its list, and the dataset (the active store's summary shows in the header). */
   const refreshAll = useCallback(async () => {
     await Promise.allSettled([loadStores(), reload()])
-  }, [loadStores, reload])
+    bumpConformance()
+  }, [loadStores, reload, bumpConformance])
 
   /** A descriptor change returns the store: swap it in, and reload the dataset (the header summary). */
   const storeChanged = (updated: AdminStore) => {
     setStores((prev) => prev && prev.map((x) => (x.id === updated.id ? updated : x)))
+    bumpConformance()
     void reload()
   }
 
@@ -219,10 +238,9 @@ export default function AdminDataset() {
   const setSection = (next: DiagnosticSection) => openTab('diagnostics', next)
 
   // `?store=<id>`; absent or unknown means the active store.
-  const wanted = params.get('store')
   const known = stores?.length ? stores : [activeFromDataset(dataset)]
   const activeStore = known.find((x) => x.is_active)
-  const selected = known.find((x) => x.id === wanted) ?? activeStore ?? known[0]
+  const selected = pickStore(known, params.get('store'))!
   const selectStore = (id: string) =>
     setParams(
       (prev) => {
@@ -275,7 +293,7 @@ export default function AdminDataset() {
   )
 
   const items = [
-    { key: 'overview', label: 'Overview', children: <OverviewTab dataset={dataset} datasource={datasource} store={selected} onStoreChanged={storeChanged} readiness={readiness(shown, selected, fields)} onOpen={openTab} /> },
+    { key: 'overview', label: 'Overview', children: <OverviewTab dataset={dataset} datasource={datasource} store={selected} onStoreChanged={storeChanged} readiness={readiness(shown, selected, fields, conformance)} onOpen={openTab} /> },
     { key: 'fields', label: 'Fields', children: <FieldsTab dataset={dataset} /> },
     { key: 'ontology', label: 'Ontology', children: <OntologyTab dataset={dataset} onOpen={(tab) => openTab(tab)} /> },
     { key: 'config', label: 'Config', children: <ConfigTab dataset={dataset} /> },
