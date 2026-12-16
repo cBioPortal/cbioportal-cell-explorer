@@ -72,6 +72,7 @@ function renderAt(
   datasets: DatasetT[],
   replaceDataset: (d: DatasetT) => void = () => {},
   reload: () => Promise<void> = async () => {},
+  basename?: string,
 ) {
   const value: AdminData = {
     status: 'ready',
@@ -86,7 +87,7 @@ function renderAt(
     fields: [],
   }
   render(
-    <MemoryRouter initialEntries={[url]}>
+    <MemoryRouter initialEntries={[basename ? `${basename}${url}` : url]} basename={basename}>
       <AdminDataContext.Provider value={value}>
         <Routes>
           <Route path="/admin/datasets/:slug" element={<AdminDataset />} />
@@ -184,6 +185,19 @@ describe('AdminDataset', () => {
     expect(within(header).queryByRole('button', { name: /Refresh metadata/ })).toBeNull()
     expect(within(header).queryByText('alpha')).toBeNull()
     expect(within(header).getByRole('link', { name: /Open in viewer/ }).getAttribute('href')).toBe('/view?dataset=alpha')
+  })
+
+  it('Open in viewer links under the app base path, so copied links work', () => {
+    renderAt('/admin/datasets/alpha', [dataset({})], undefined, undefined, '/base')
+    const link = within(screen.getByTestId('dataset-header')).getByRole('link', { name: /Open in viewer/ })
+    expect(link.getAttribute('href')).toBe('/base/view?dataset=alpha')
+  })
+
+  it('the size row never starts with a separator', async () => {
+    vi.mocked(listStores).mockResolvedValue({ data: [activeStore, newStore] })
+    renderAt('/admin/datasets/alpha?store=b', [dataset({})])
+    await screen.findByRole('button', { name: 'Activate' })
+    expect(screen.getByTestId('dataset-size').textContent?.trim().startsWith('·')).toBe(false)
   })
 
   it('Overview starts with the Details card', async () => {

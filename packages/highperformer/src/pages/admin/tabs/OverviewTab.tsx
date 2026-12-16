@@ -26,7 +26,7 @@ const list = (xs: string[] | undefined) => (xs && xs.length ? xs.join(', ') : DA
 interface Props {
   dataset: AdminDataset
   datasource: AdminDatasource | undefined
-  /** The store the page shows: Storage, Contents and Harvest describe it. */
+  /** The store the page shows: Storage (with its harvest) and Contents describe it. */
   store: AdminStore
   /** Called with the updated store after an expression-data change. */
   onStoreChanged?: (store: AdminStore) => void

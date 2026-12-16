@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { Alert, Button, Space, Tabs, Typography } from 'antd'
 import { ExportOutlined } from '@ant-design/icons'
-import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
+import { Link, useHref, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { formatCount } from '../../utils/formatCount'
 import { collectionName, harvestState } from './adminFormat'
 import { displayName } from './datasetGroups'
@@ -78,6 +78,8 @@ function Header({
   const navigate = useNavigate()
   const collectionSlug = collections.find((c) => c.id === dataset.collection_id)?.slug
   const viewer = `/view?dataset=${encodeURIComponent(dataset.slug)}`
+  // Under the app's base path, so a copied or new-tab link works too.
+  const viewerHref = useHref(viewer)
   return (
     <div data-testid="dataset-header" style={{ marginBottom: 16 }}>
       <Space size={6} style={{ fontSize: 14 }}>
@@ -104,7 +106,7 @@ function Header({
         </Title>
         <Button
           type="primary"
-          href={viewer}
+          href={viewerHref}
           icon={<ExportOutlined />}
           iconPlacement="end"
           style={{ flex: 'none' }}
@@ -120,7 +122,7 @@ function Header({
       </div>
       <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', columnGap: 16, rowGap: 6, marginTop: 8 }}>
         {(md?.n_obs != null || md?.n_vars != null || storeBar) && (
-          <Space size={8} wrap>
+          <Space size={8} wrap data-testid="dataset-size">
             {md?.n_obs != null && <Text>{formatCount(md.n_obs)} cells</Text>}
             {md?.n_vars != null && (
               <>
@@ -128,6 +130,7 @@ function Header({
                 <Text>{formatCount(md.n_vars)} genes</Text>
               </>
             )}
+            {storeBar && (md?.n_obs != null || md?.n_vars != null) && SEP}
             {storeBar}
           </Space>
         )}
@@ -262,7 +265,6 @@ export default function AdminDataset() {
 
   const storeBar = stores && stores.length > 1 && (
     <>
-      {SEP}
       <StoreSelector stores={stores} selectedId={selected.id} onSelect={selectStore} />
       {!selected.is_active && <InactiveStoreActions slug={dataset.slug} store={selected} onActivated={activated} />}
     </>
