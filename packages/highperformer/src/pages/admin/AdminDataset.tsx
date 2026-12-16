@@ -1,14 +1,13 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { Alert, Button, Space, Tabs, Typography } from 'antd'
 import { ExportOutlined } from '@ant-design/icons'
-import { Link, useParams, useSearchParams } from 'react-router-dom'
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { formatCount } from '../../utils/formatCount'
-import BackLink from './BackLink'
 import { collectionName, harvestState } from './adminFormat'
 import { displayName } from './datasetGroups'
 import StoreSelector, { storeShortName } from './StoreSelector'
 import StoreRefreshButton from './StoreRefreshButton'
-import DatasetDetailsModal from './DatasetDetailsModal'
+import DatasetDetailsCard from './DatasetDetailsCard'
 import { listStores, type AdminStore } from './storesApi'
 import InactiveStoreActions from './InactiveStoreActions'
 import { PrivateIcon } from './statusIcons'
@@ -25,7 +24,7 @@ import { useConformance } from './conformanceApi'
 import type { AdminDataset as Dataset } from './types'
 import { useAdminContext } from './useAdminData'
 
-const { Paragraph, Text, Title } = Typography
+const { Text, Title } = Typography
 
 const TAB_KEYS = ['overview', 'fields', 'ontology', 'config', 'stores', 'strata', 'diagnostics']
 // Links from before Info merged into Overview and before Tags became Fields.
@@ -64,7 +63,6 @@ function Header({
   shown,
   collection,
   storeBar,
-  actions,
   status,
 }: {
   dataset: Dataset
@@ -72,19 +70,30 @@ function Header({
   shown: Dataset
   collection: string | null
   storeBar?: ReactNode
-  /** Buttons beside the viewer link, e.g. the store refresh. */
-  actions?: ReactNode
   /** What is done and what is left; each chip opens the tab where it is changed. */
   status: ReactNode
 }) {
   const md = shown.metadata
   const { collections } = useAdminContext()
+  const navigate = useNavigate()
   const collectionSlug = collections.find((c) => c.id === dataset.collection_id)?.slug
-  const [editing, setEditing] = useState(false)
+  const viewer = `/view?dataset=${encodeURIComponent(dataset.slug)}`
   return (
-    <div data-testid="dataset-header" style={{ marginBottom: 8 }}>
-      <BackLink to="/admin" label="Datasets" />
-      <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'baseline', justifyContent: 'space-between', gap: 8, marginTop: 8 }}>
+    <div data-testid="dataset-header" style={{ marginBottom: 16 }}>
+      <Space size={6} style={{ fontSize: 14 }}>
+        <Link to="/admin" style={{ color: 'rgba(0,0,0,0.45)' }}>
+          Datasets
+        </Link>
+        {collection && collectionSlug && (
+          <>
+            <Text type="secondary">/</Text>
+            <Link to={`/admin/collections/${collectionSlug}`} style={{ color: 'rgba(0,0,0,0.45)' }}>
+              {collection}
+            </Link>
+          </>
+        )}
+      </Space>
+      <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 16, marginTop: 4 }}>
         <Title level={4} style={{ margin: 0 }}>
           {displayName(dataset.name, collection)}
           {!dataset.is_public && (
@@ -93,42 +102,37 @@ function Header({
             </span>
           )}
         </Title>
-        <Space size={12}>
-          <Button onClick={() => setEditing(true)}>Edit</Button>
-          {actions}
-          <Link to={`/view?dataset=${encodeURIComponent(dataset.slug)}`}>
-            <span>Open in viewer</span> <ExportOutlined />
-          </Link>
-        </Space>
+        <Button
+          type="primary"
+          href={viewer}
+          icon={<ExportOutlined />}
+          iconPlacement="end"
+          style={{ flex: 'none' }}
+          onClick={(e) => {
+            // A plain click stays in the app; a modified click opens a new tab as usual.
+            if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return
+            e.preventDefault()
+            navigate(viewer)
+          }}
+        >
+          Open in viewer
+        </Button>
       </div>
-      <Space size={8} wrap style={{ marginTop: 4, display: 'flex' }}>
-        {collection && collectionSlug ? (
-          <Link to={`/admin/collections/${collectionSlug}`}>{collection}</Link>
-        ) : (
-          <Text type="secondary">{collection ?? 'No collection'}</Text>
+      <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', columnGap: 16, rowGap: 6, marginTop: 8 }}>
+        {(md?.n_obs != null || md?.n_vars != null || storeBar) && (
+          <Space size={8} wrap>
+            {md?.n_obs != null && <Text>{formatCount(md.n_obs)} cells</Text>}
+            {md?.n_vars != null && (
+              <>
+                {SEP}
+                <Text>{formatCount(md.n_vars)} genes</Text>
+              </>
+            )}
+            {storeBar}
+          </Space>
         )}
-        {SEP}
-        <Text type="secondary" code copyable style={{ fontSize: 12 }}>
-          {dataset.slug}
-        </Text>
-        {storeBar}
-      </Space>
-      {dataset.description && (
-        <Paragraph type="secondary" ellipsis={{ rows: 2, expandable: true }} style={{ margin: '8px 0 0' }}>
-          {dataset.description}
-        </Paragraph>
-      )}
-      <DatasetDetailsModal dataset={dataset} open={editing} onClose={() => setEditing(false)} />
-      <Space size={8} wrap style={{ marginTop: 8, display: 'flex' }}>
-        {md?.n_obs != null && <Text>{formatCount(md.n_obs)} cells</Text>}
-        {md?.n_vars != null && (
-          <>
-            {SEP}
-            <Text>{formatCount(md.n_vars)} genes</Text>
-          </>
-        )}
-      </Space>
-      <div style={{ marginTop: 8 }}>{status}</div>
+        {status}
+      </div>
     </div>
   )
 }
@@ -265,7 +269,14 @@ export default function AdminDataset() {
   )
 
   const items = [
-    { key: 'overview', label: 'Overview', children: <OverviewTab dataset={dataset} datasource={datasource} store={selected} onStoreChanged={storeChanged} /> },
+    { key: 'overview', label: 'Overview', children: <OverviewTab
+          dataset={dataset}
+          datasource={datasource}
+          store={selected}
+          onStoreChanged={storeChanged}
+          details={<DatasetDetailsCard dataset={dataset} />}
+          storageExtra={<StoreRefreshButton dataset={dataset} store={selected} onRefreshed={() => void loadStores()} />}
+        /> },
     { key: 'fields', label: 'Fields', children: <FieldsTab dataset={dataset} /> },
     { key: 'ontology', label: 'Ontology mapping', children: <OntologyTab dataset={dataset} onOpen={(tab) => openTab(tab)} onMapChanged={bumpConformance} /> },
     { key: 'config', label: 'Config', children: <ConfigTab dataset={dataset} /> },
@@ -314,7 +325,6 @@ export default function AdminDataset() {
         collection={collection}
         storeBar={storeBar}
         status={<ReadinessStrip items={readiness(shown, selected, fields, conformance)} onOpen={openTab} />}
-        actions={<StoreRefreshButton dataset={dataset} store={selected} onRefreshed={() => void loadStores()} />}
       />
       {!selected.is_active && (
         <Alert

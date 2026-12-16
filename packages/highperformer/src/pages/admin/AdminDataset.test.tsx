@@ -162,18 +162,36 @@ describe('AdminDataset', () => {
     expect(screen.getByText('No dataset with slug nope')).toBeTruthy()
   })
 
-  it('heads the page with collection, short name and slug', () => {
+  it('heads the page with collection and short name; the slug is in Details', () => {
     renderAt('/admin/datasets/alpha', [dataset({ name: 'Coll One — All Cells' })])
-    expect(screen.getByRole('link', { name: 'Coll One' }).getAttribute('href')).toBe('/admin/collections/coll-one')
-    expect(screen.getByRole('heading', { name: 'All Cells' })).toBeTruthy()
-    expect(screen.getAllByText('alpha').length).toBeGreaterThan(0)
+    const header = screen.getByTestId('dataset-header')
+    expect(within(header).getByRole('link', { name: 'Coll One' }).getAttribute('href')).toBe('/admin/collections/coll-one')
+    expect(within(header).getByRole('heading', { name: 'All Cells' })).toBeTruthy()
+    expect(within(screen.getByTestId('dataset-details')).getByText('alpha')).toBeTruthy()
   })
 
-  it('links back to the datasets list', () => {
-    renderAt('/admin/datasets/alpha', [dataset({})])
-    const back = screen.getByRole('link', { name: 'Datasets' })
-    expect(back.querySelector('.anticon-arrow-left')).toBeTruthy()
-    expect(back.getAttribute('href')).toBe('/admin')
+  it('the trail links to Datasets and the collection', () => {
+    renderAt('/admin/datasets/alpha', [dataset({ collection_id: 'c1' })])
+    const header = screen.getByTestId('dataset-header')
+    expect(within(header).getByRole('link', { name: 'Datasets' }).getAttribute('href')).toBe('/admin')
+    expect(within(header).getByRole('link', { name: 'Coll One' }).getAttribute('href')).toBe('/admin/collections/coll-one')
+  })
+
+  it('the header keeps only Open in viewer as an action, and no slug', () => {
+    renderAt('/admin/datasets/alpha', [dataset({ metadata: metadata() })])
+    const header = screen.getByTestId('dataset-header')
+    expect(within(header).queryByRole('button', { name: 'Edit' })).toBeNull()
+    expect(within(header).queryByRole('button', { name: /Refresh metadata/ })).toBeNull()
+    expect(within(header).queryByText('alpha')).toBeNull()
+    expect(within(header).getByRole('link', { name: /Open in viewer/ }).getAttribute('href')).toBe('/view?dataset=alpha')
+  })
+
+  it('Overview starts with the Details card', async () => {
+    renderAt('/admin/datasets/alpha', [dataset({ collection_id: 'c1', metadata: metadata() })])
+    const details = screen.getByTestId('dataset-details')
+    expect(within(details).getByText('alpha')).toBeTruthy()
+    fireEvent.click(within(details).getByRole('button', { name: 'Edit' }))
+    expect(await screen.findByRole('dialog', { name: 'Edit dataset' })).toBeTruthy()
   })
 
   it('summarises size in the header line and status in the strip', () => {
@@ -249,13 +267,14 @@ describe('AdminDataset', () => {
     expect(replace).not.toHaveBeenCalled()
   })
 
-  it('has one Refresh metadata button, in the header, on Overview and on Strata', () => {
+  it("has one Refresh metadata button, in Overview's Storage card", () => {
     renderAt('/admin/datasets/alpha', [dataset({ metadata: metadata() })])
     expect(screen.getAllByRole('button', { name: /Refresh metadata/ })).toHaveLength(1)
-    expect(within(screen.getByTestId('dataset-header')).getByRole('button', { name: /Refresh metadata/ })).toBeTruthy()
+    const storage = screen.getByText('Storage').closest('.ant-card') as HTMLElement
+    expect(within(storage).getByRole('button', { name: /Refresh metadata/ })).toBeTruthy()
     cleanup()
     renderAt('/admin/datasets/alpha?tab=strata', [dataset({ metadata: metadata({ strata: null }) })])
-    expect(screen.getAllByRole('button', { name: /Refresh metadata/ })).toHaveLength(1)
+    expect(screen.queryByRole('button', { name: /Refresh metadata/ })).toBeNull()
   })
 
   it('header Refresh on an inactive store refreshes that store, not the active one', async () => {
@@ -554,14 +573,12 @@ describe('AdminDataset', () => {
     expect(screen.getByText('Removes this dataset from the catalogue. Files in the datasource are not touched.')).toBeTruthy()
   })
 
-  it('header has one Edit button and no pencils', async () => {
+  it('header has no edit controls; the collection link stays in the trail', () => {
     renderAt('/admin/datasets/alpha', [dataset({ collection_id: 'c1', metadata: metadata() })])
     const header = screen.getByTestId('dataset-header')
-    for (const name of ['Edit name', 'Change collection', 'Edit description', 'Add a description']) {
+    for (const name of ['Edit', 'Edit name', 'Change collection', 'Edit description', 'Add a description']) {
       expect(within(header).queryByRole('button', { name })).toBeNull()
     }
     expect(within(header).getByRole('link', { name: 'Coll One' }).getAttribute('href')).toBe('/admin/collections/coll-one')
-    fireEvent.click(within(header).getByRole('button', { name: 'Edit' }))
-    expect(await screen.findByRole('dialog', { name: 'Edit dataset' })).toBeTruthy()
   })
 })

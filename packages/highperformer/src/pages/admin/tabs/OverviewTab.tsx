@@ -30,9 +30,13 @@ interface Props {
   store: AdminStore
   /** Called with the updated store after an expression-data change. */
   onStoreChanged?: (store: AdminStore) => void
+  /** The Details card, first on the page. */
+  details?: ReactNode
+  /** Beside the Storage title, e.g. the Refresh metadata button. */
+  storageExtra?: ReactNode
 }
 
-export default function OverviewTab({ dataset, datasource, store, onStoreChanged }: Props) {
+export default function OverviewTab({ dataset, datasource, store, onStoreChanged, details, storageExtra }: Props) {
   const md = store.metadata
   const format = [md?.zarr_version != null ? `zarr v${md.zarr_version}` : null, md?.x_dtype, md?.x_encoding]
     .filter(Boolean)
@@ -51,6 +55,15 @@ export default function OverviewTab({ dataset, datasource, store, onStoreChanged
       ),
     },
     { key: 'format', label: 'Format', children: format || DASH },
+    // The harvest: the last attempt, and the last success when that was earlier.
+    {
+      key: 'harvest',
+      label: 'Last harvest',
+      children: md ? `${md.status} · ${formatServerTime(md.last_attempt_at) ?? DASH}` : 'never harvested',
+    },
+    ...(md?.fetched_at && md.fetched_at !== md.last_attempt_at
+      ? [{ key: 'success', label: 'Last success', children: formatServerTime(md.fetched_at) ?? DASH }]
+      : []),
   ]
 
   const expression = useExpressionDataRows(dataset.slug, store, (s) => onStoreChanged?.(s))
@@ -71,23 +84,15 @@ export default function OverviewTab({ dataset, datasource, store, onStoreChanged
     ...expression.items,
   ]
 
-  const harvest: Item[] = [
-    { key: 'status', label: 'Status', children: md ? md.status : 'never harvested' },
-    { key: 'fetched', label: 'Last success', children: formatServerTime(md?.fetched_at) ?? DASH },
-    { key: 'attempt', label: 'Last attempt', children: formatServerTime(md?.last_attempt_at) ?? DASH },
-  ]
-
   return (
     <>
     <Row gutter={[16, 16]}>
+      {details && <Col span={24}>{details}</Col>}
       <Col xs={24} lg={12}>
-        <Section title="Storage" items={storage} />
+        <Section title="Storage" items={storage} extra={storageExtra} />
       </Col>
       <Col xs={24} lg={12}>
         <Section title="Contents" items={contents} extra={expression.editButton} labelWidth={170} />
-      </Col>
-      <Col xs={24} lg={12}>
-        <Section title="Harvest" items={harvest} />
       </Col>
     </Row>
     </>
