@@ -77,7 +77,7 @@ function renderAt(
     saving: new Set<string>(),
     setSaving: () => {},
     datasets,
-    collections: [{ id: 'c1', name: 'Coll One' } as AdminData['collections'][number]],
+    collections: [{ id: 'c1', name: 'Coll One', slug: 'coll-one' } as AdminData['collections'][number]],
     datasources: [{ id: 'src', name: 'Src Name', base_url: 'https://cdn.example/root' } as AdminData['datasources'][number]],
     fields: [],
   }
@@ -133,7 +133,7 @@ describe('AdminDataset', () => {
 
   it('heads the page with collection, short name and slug', () => {
     renderAt('/admin/datasets/alpha', [dataset({ name: 'Coll One — All Cells' })])
-    expect(screen.getByRole('link', { name: 'Coll One' }).getAttribute('href')).toBe('/admin?q=Coll%20One')
+    expect(screen.getByRole('link', { name: 'Coll One' }).getAttribute('href')).toBe('/admin/collections/coll-one')
     expect(screen.getByRole('heading', { name: 'All Cells' })).toBeTruthy()
     expect(screen.getAllByText('alpha').length).toBeGreaterThan(0)
   })

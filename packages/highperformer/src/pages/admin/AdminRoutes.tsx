@@ -3,7 +3,6 @@ import AdminLayout from './AdminLayout'
 import AdminDatasets from './AdminDatasets'
 import AdminDataset from './AdminDataset'
 import AdminDatasources from './AdminDatasources'
-import AdminCollections from './AdminCollections'
 import AdminCollection from './AdminCollection'
 import AdminFields from './AdminFields'
 import AdminOntologyMapping from './AdminOntologyMapping'
@@ -25,6 +24,11 @@ export function SettingsRedirect() {
   return <Navigate to="/admin/fields?tab=filters" replace />
 }
 
+/** The Collections page folded into Datasets; each collection has its own page. */
+export function CollectionsRedirect() {
+  return <Navigate to="/admin" replace />
+}
+
 export default function AdminRoutes() {
   return (
     <Routes>
@@ -32,7 +36,7 @@ export default function AdminRoutes() {
         <Route index element={<AdminDatasets />} />
         <Route path="datasets/:slug" element={<AdminDataset />} />
         <Route path="datasources" element={<AdminDatasources />} />
-        <Route path="collections" element={<AdminCollections />} />
+        <Route path="collections" element={<CollectionsRedirect />} />
         <Route path="collections/:slug" element={<AdminCollection />} />
         <Route path="fields" element={<AdminFields />} />
         <Route path="ontology-mapping" element={<AdminOntologyMapping />} />

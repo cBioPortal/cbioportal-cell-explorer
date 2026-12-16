@@ -1,5 +1,5 @@
 import { useMemo, useState, type ReactNode } from 'react'
-import { useSearchParams } from 'react-router-dom'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { Button, Input, Space, Tooltip, Typography } from 'antd'
 import {
   LockOutlined,
@@ -12,6 +12,7 @@ import {
 import { formatCount } from '../../utils/formatCount'
 import AddDatasetModal from './AddDatasetModal'
 import CollectionGroupedTable from './CollectionGroupedTable'
+import CollectionModal from './CollectionModal'
 import { datasetColumns } from './datasetColumns'
 import {
   PROBLEMS,
@@ -47,12 +48,22 @@ const PROBLEM_LABELS: Record<Problem, string> = {
   private: 'Private',
 }
 
-const groupHeading = (g: DatasetGroup) => (
-  <span>
-    <strong data-testid="group-name">{g.name ?? 'No collection'}</strong>{' '}
-    <Text type="secondary">· {plural(g.datasets.length, 'dataset')}</Text>
-  </span>
-)
+/** A collection's name opens its page; the rest of the heading row folds the group. */
+const groupHeading = (slugOf: (id: string) => string | undefined) => (g: DatasetGroup) => {
+  const slug = g.id ? slugOf(g.id) : undefined
+  return (
+    <span>
+      <strong data-testid="group-name">
+        {slug ? (
+          <Link to={`/admin/collections/${slug}`} onClick={(e) => e.stopPropagation()}>{g.name}</Link>
+        ) : (
+          g.name ?? 'No collection'
+        )}
+      </strong>{' '}
+      <Text type="secondary">· {plural(g.datasets.length, 'dataset')}</Text>
+    </span>
+  )
+}
 
 export default function AdminDatasets() {
   const { datasets, collections, fields, status } = useAdminContext()
@@ -62,6 +73,9 @@ export default function AdminDatasets() {
   const [query, setQuery] = useState(() => params.get('q') ?? '')
   const [problem, setProblem] = useState<Problem | null>(null)
   const [adding, setAdding] = useState(false)
+  const [addingCollection, setAddingCollection] = useState(false)
+  const navigate = useNavigate()
+  const heading = useMemo(() => groupHeading((id) => collections.find((c) => c.id === id)?.slug), [collections])
 
   const summary = useMemo(() => summarise(datasets), [datasets])
   const counts = useMemo(() => problemCounts(datasets, facets), [datasets, facets])
@@ -109,14 +123,20 @@ export default function AdminDatasets() {
             onChange={(e) => setQuery(e.target.value)}
             style={{ maxWidth: 320 }}
           />
+          <Button onClick={() => setAddingCollection(true)}>Add collection</Button>
           <Button type="primary" onClick={() => setAdding(true)}>Add dataset</Button>
         </Space>
       </div>
       <AddDatasetModal open={adding} onClose={() => setAdding(false)} />
+      <CollectionModal
+        open={addingCollection}
+        onClose={() => setAddingCollection(false)}
+        onSaved={(c) => navigate(`/admin/collections/${c.slug}`)}
+      />
       <CollectionGroupedTable
         groups={groups}
         columns={columns}
-        heading={groupHeading}
+        heading={heading}
         tableLayout="fixed"
         loading={status === 'loading'}
       />

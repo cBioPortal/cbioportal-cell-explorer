@@ -140,7 +140,6 @@ describe('admin nav', () => {
   it('groups Catalogue, Access, then System, with Roles after Users', () => {
     expect(ADMIN_NAV.map((i) => [i.group, i.key])).toEqual([
       ['Catalogue', 'datasets'],
-      ['Catalogue', 'collections'],
       ['Catalogue', 'fields'],
       ['Catalogue', 'ontology-mapping'],
       ['Access', 'users'],
