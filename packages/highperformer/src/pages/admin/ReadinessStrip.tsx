@@ -59,7 +59,7 @@ export default function ReadinessStrip({
 }) {
   const [ladderOpen, setLadderOpen] = useState(false)
   return (
-    <Space size={[4, 4]} wrap data-testid="readiness-strip" style={{ marginBottom: 16 }}>
+    <Space size={[4, 4]} wrap data-testid="readiness-strip">
       {items.map((item) => {
         // The Popover toggles the ladder on click; the keyboard opens it here.
         const activate = () => (item.ladder ? setLadderOpen(true) : onOpen(item.tab, item.section))
