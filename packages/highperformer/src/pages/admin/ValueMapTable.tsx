@@ -1,5 +1,6 @@
-import { useEffect, useState } from 'react'
-import { Button, Segmented, Space, Table, Tag, Typography, message } from 'antd'
+import { useEffect, useState, type ReactNode } from 'react'
+import { CheckOutlined, CloseOutlined, HistoryOutlined } from '@ant-design/icons'
+import { Button, Segmented, Space, Table, Tag, Tooltip, Typography, message, theme } from 'antd'
 import type { ColumnsType } from 'antd/es/table'
 import { formatCount } from '../../utils/formatCount'
 import { formatServerTime } from './adminFormat'
@@ -61,6 +62,23 @@ function ValueText({ value }: { value: string }) {
 }
 
 /** Every change to one value, newest first. */
+/** A small icon button named and tipped by `label`; `pressed` marks a toggle that is on. */
+function IconAction({ label, icon, onClick, disabled, pressed }: { label: string; icon: ReactNode; onClick: () => void; disabled?: boolean; pressed?: boolean }) {
+  return (
+    <Tooltip title={label}>
+      <Button
+        type={pressed ? 'default' : 'text'}
+        size="small"
+        icon={icon}
+        aria-label={label}
+        aria-pressed={pressed === undefined ? undefined : pressed}
+        disabled={disabled}
+        onClick={onClick}
+      />
+    </Tooltip>
+  )
+}
+
 function ValueHistory({ slug, field, value }: { slug: string; field: string; value: string }) {
   const [rows, setRows] = useState<MapHistoryRow[] | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -105,6 +123,7 @@ interface Props {
  * confirmed; suggestions are confirmed together from the header.
  */
 export default function ValueMapTable({ slug, store, map, onChanged }: Props) {
+  const { token } = theme.useToken()
   const [busy, setBusy] = useState(false)
   const [historyOpen, setHistoryOpen] = useState<string[]>([])
   const [filter, setFilter] = useState<Filter>('all')
@@ -135,12 +154,14 @@ export default function ValueMapTable({ slug, store, map, onChanged }: Props) {
   const toggleHistory = (value: string) =>
     setHistoryOpen((open) => (open.includes(value) ? open.filter((v) => v !== value) : [...open, value]))
 
+  const clearButton = (v: ValueRow) => (
+    <IconAction label="Clear" icon={<CloseOutlined />} disabled={busy} onClick={() => void save(v.value, null)} />
+  )
   const clearColumn = {
     title: '',
     key: 'clear',
-    width: 80,
-    render: (_: unknown, v: ValueRow) =>
-      v.entry && <Button size="small" disabled={busy} onClick={() => void save(v.value, null)}>Clear</Button>,
+    width: 48,
+    render: (_: unknown, v: ValueRow) => v.entry && clearButton(v),
   }
   const columns: ColumnsType<ValueRow> = [
     { title: 'Value in dataset', key: 'value', width: 150, render: (_, v) => <ValueText value={v.value} /> },
@@ -177,26 +198,32 @@ export default function ValueMapTable({ slug, store, map, onChanged }: Props) {
     {
       title: '',
       key: 'actions',
-      width: 100,
+      width: 96,
+      // Fixed slots, so History and Clear line up whether or not there is a suggestion to confirm.
       render: (_, v) =>
         v.entry && (
-          <div>
-            {v.entry.status === 'suggested' && (
-              <div>
-                <Button type="link" size="small" style={{ padding: 0 }} disabled={busy} onClick={() => confirmOne(v.value)}>
-                  Confirm
-                </Button>
-              </div>
-            )}
-            <Space size={4}>
-              <Button type="link" size="small" style={{ padding: 0 }} onClick={() => toggleHistory(v.value)}>
-                History
-              </Button>
-              <Text type="secondary">·</Text>
-              <Button type="link" size="small" style={{ padding: 0 }} disabled={busy} onClick={() => void save(v.value, null)}>
-                Clear
-              </Button>
-            </Space>
+          <div style={{ display: 'flex', gap: 2 }}>
+            <span data-slot="confirm" style={{ width: 28 }}>
+              {v.entry.status === 'suggested' && (
+                <IconAction
+                  label="Confirm"
+                  icon={<CheckOutlined style={{ color: token.colorSuccess }} />}
+                  disabled={busy}
+                  onClick={() => confirmOne(v.value)}
+                />
+              )}
+            </span>
+            <span data-slot="history" style={{ width: 28 }}>
+              <IconAction
+                label="History"
+                icon={<HistoryOutlined />}
+                pressed={historyOpen.includes(v.value)}
+                onClick={() => toggleHistory(v.value)}
+              />
+            </span>
+            <span data-slot="clear" style={{ width: 28 }}>
+              {clearButton(v)}
+            </span>
           </div>
         ),
     },

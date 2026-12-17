@@ -279,6 +279,23 @@ describe('ValueMapTable', () => {
     expect(within(cell('COAD polyp', actions)).queryAllByRole('button')).toHaveLength(0)
   })
 
+  it('row actions are icons in fixed slots, each with a tooltip', async () => {
+    renderTable(cancerType)
+    const actions = (value: string) => valueRow(value).querySelectorAll('td')[4] as HTMLElement
+    const slots = (value: string) => Array.from(actions(value).querySelectorAll('[data-slot]')).map((el) => el.getAttribute('data-slot'))
+    // A suggestion has all three; a confirmed row keeps Confirm's slot empty, so History and Clear line up.
+    expect(slots('normal')).toEqual(['confirm', 'history', 'clear'])
+    expect(slots('COAD')).toEqual(['confirm', 'history', 'clear'])
+    expect(within(actions('COAD')).queryByRole('button', { name: 'Confirm' })).toBeNull()
+    for (const name of ['Confirm', 'History', 'Clear']) expect(within(actions('normal')).getByRole('button', { name }).textContent).toBe('')
+    fireEvent.mouseEnter(within(actions('normal')).getByRole('button', { name: 'Confirm' }))
+    expect((await screen.findByRole('tooltip')).textContent).toBe('Confirm')
+    const history = within(actions('COAD')).getByRole('button', { name: 'History' })
+    expect(history.getAttribute('aria-pressed')).toBe('false')
+    fireEvent.click(history)
+    expect(within(actions('COAD')).getByRole('button', { name: 'History' }).getAttribute('aria-pressed')).toBe('true')
+  })
+
   it('goes back to the first page when the filter changes', () => {
     const many = Array.from({ length: 120 }, (_, i) => row(`v${i}`, 1, i % 2 ? entry('CL:1', 'x', { status: 'confirmed' }) : null))
     renderTable(fieldMap('cell_type', many))
