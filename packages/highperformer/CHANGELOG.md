@@ -1,5 +1,42 @@
 # @cbioportal-cell-explorer/highperformer
 
+## 0.20.0
+
+### Minor Changes
+
+- [#368](https://github.com/cBioPortal/cbioportal-cell-explorer/pull/368) [`4a6f572`](https://github.com/cBioPortal/cbioportal-cell-explorer/commit/4a6f57272c3411730070e532a3b05fcde23d0dc7) Thanks [@hweej](https://github.com/hweej)! - Admin: each collection has its own page (details, datasets, add dataset here), opened from the Datasets list; the Collections page is gone.
+
+- [#368](https://github.com/cBioPortal/cbioportal-cell-explorer/pull/368) [`07eaaa4`](https://github.com/cBioPortal/cbioportal-cell-explorer/commit/07eaaa4f9e9782b08068a0ab52799c00c2619e12) Thanks [@hweej](https://github.com/hweej)! - Admin: a dataset's name, collection and description are edited together in one Edit dataset dialog, replacing the header's separate pencil buttons.
+
+- [#368](https://github.com/cBioPortal/cbioportal-cell-explorer/pull/368) [`c2fcf6d`](https://github.com/cBioPortal/cbioportal-cell-explorer/commit/c2fcf6d66eeff59e3d73f9889ebd4385c29328df) Thanks [@hweej](https://github.com/hweej)! - Admin: slimmer dataset header (Datasets / collection trail, title, Open in viewer, size and status). Collection, slug and description move to a Details card on Overview with its own Edit; Refresh metadata and the last harvest move into the Storage card.
+
+- [#368](https://github.com/cBioPortal/cbioportal-cell-explorer/pull/368) [`ba6b4b4`](https://github.com/cBioPortal/cbioportal-cell-explorer/commit/ba6b4b45c5ea30c59cfe75b1685b202bfe3c0624) Thanks [@hweej](https://github.com/hweej)! - Admin: a dataset's status (harvest, explorable, level, filters, strata, access, chat) shows once, as clickable chips in the header on every tab, instead of twice.
+
+- [#368](https://github.com/cBioPortal/cbioportal-cell-explorer/pull/368) [`49ef891`](https://github.com/cBioPortal/cbioportal-cell-explorer/commit/49ef891d5a87bd914d40d7f9269197f81f2d8776) Thanks [@hweej](https://github.com/hweej)! - Admin: dataset levels have plain names (Can't open, Opens in viewer, Core fields linked, Ontology mapped); clicking the Level chip explains each level and links to what is missing for the next one. The separate Explorable chip is folded into it.
+
+- [#369](https://github.com/cBioPortal/cbioportal-cell-explorer/pull/369) [`269574e`](https://github.com/cBioPortal/cbioportal-cell-explorer/commit/269574e6380d7b880025feeb159c2456b02f7760) Thanks [@hweej](https://github.com/hweej)! - Admin: each version keeps its own record of which column each field reads from, and its own default view. While a version that isn't live is selected, the Fields, Ontology mapping and Config tabs show and edit that version, and Compare lists the fields that would read from something else.
+
+  Admin: stores are numbered versions (1, 2…); the live one carries a Live tag and the Stores tab shows when each was last live. Readiness replaces Level. While a version that isn't live is picked, the cards that follow it carry a "Version N" tag. Make live (on the Stores tab) replaces Activate and warns about filters with no source in that version; Open in viewer opens the selected version.
+
+  Admin: the strata planner is removed from the Strata tab, to be revisited separately.
+
+  Admin: field wording says what each field "reads from" (the Fields tab's Source column is now Reads from); "bound" is gone from Ontology mapping, which lists fields with values and fields with none.
+
+  Admin: the dataset page's Fields tab is now Field mapping. The Fields page puts the homepage filters above the field list (the Filters tab is gone; old links still land there), marks the fixed fields "built-in", and explains Kind, Canonical column and Suggested names in "?" tooltips on their headers.
+
+  Admin: the dataset page drops its Config tab: Access & features and the Default view sit on the Overview, and Remove dataset (which removes every version) is at the foot of the Stores tab, now called Versions (Add version; old links still open it). Each version's row has one "⋯" menu: Refresh metadata, Make live and Delete. On Ontology mapping, Confirm, History and Clear are icon buttons in fixed places.
+
+### Patch Changes
+
+- [#371](https://github.com/cBioPortal/cbioportal-cell-explorer/pull/371) [`ea887f0`](https://github.com/cBioPortal/cbioportal-cell-explorer/commit/ea887f038da46687b77592e00c0a525a889c131c) Thanks [@hweej](https://github.com/hweej)! - Admin: Constant… on a field with terms picks an ontology term and confirms its mapping in one step; the term ID shows beside the constant.
+
+- [#370](https://github.com/cBioPortal/cbioportal-cell-explorer/pull/370) [`f9d8205`](https://github.com/cBioPortal/cbioportal-cell-explorer/commit/f9d8205ed9675f2285cc97b45a150482082a707d) Thanks [@hweej](https://github.com/hweej)! - Admin: a field mapping can name an optional column of ontology IDs (IDs from), which Suggest uses first; Cell Explorer no longer looks for ID columns on its own.
+
+  Admin: the readiness ladder shows how far along a partly met next level is (for example "Core fields linked · 5 of 6 done"), and the Fields description on Field mapping is one short line.
+
+- Updated dependencies [[`ea887f0`](https://github.com/cBioPortal/cbioportal-cell-explorer/commit/ea887f038da46687b77592e00c0a525a889c131c), [`f9d8205`](https://github.com/cBioPortal/cbioportal-cell-explorer/commit/f9d8205ed9675f2285cc97b45a150482082a707d), [`269574e`](https://github.com/cBioPortal/cbioportal-cell-explorer/commit/269574e6380d7b880025feeb159c2456b02f7760)]:
+  - @cbioportal-cell-explorer/api-client@0.5.1
+
 ## 0.19.0
 
 ### Minor Changes
