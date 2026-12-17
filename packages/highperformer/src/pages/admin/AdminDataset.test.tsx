@@ -357,9 +357,9 @@ describe('AdminDataset', () => {
     expect(resolveTab(null, null).tab).toBe('overview')
   })
 
-  it('tabs read Overview, Fields, Ontology mapping, Config, Stores, Strata, Diagnostics', () => {
+  it('tabs read Overview, Field mapping, Ontology mapping, Config, Stores, Strata, Diagnostics', () => {
     renderAt('/admin/datasets/alpha', [dataset({})])
-    expect(screen.getAllByRole('tab').map((t) => t.textContent)).toEqual(['Overview', 'Fields', 'Ontology mapping', 'Config', 'Stores', 'Strata', 'Diagnostics'])
+    expect(screen.getAllByRole('tab').map((t) => t.textContent)).toEqual(['Overview', 'Field mapping', 'Ontology mapping', 'Config', 'Stores', 'Strata', 'Diagnostics'])
   })
 
   it('access controls live on Config, not Overview', () => {
@@ -380,7 +380,7 @@ describe('AdminDataset', () => {
 
   it('Contents links to the Fields tab', () => {
     renderAt('/admin/datasets/alpha', [dataset({ metadata: metadata() })])
-    expect(screen.getByRole('link', { name: /see Fields/ }).getAttribute('href')).toContain('tab=fields')
+    expect(screen.getByRole('link', { name: /see Field mapping/ }).getAttribute('href')).toContain('tab=fields')
   })
 
   it('readiness strip follows the selected store', async () => {
@@ -400,9 +400,9 @@ describe('AdminDataset', () => {
     expect(screen.getByRole('tab', { name: 'Config', selected: true })).toBeTruthy()
   })
 
-  it('opens the Fields tab for old tags tab links', () => {
+  it('opens the Field mapping tab for old tags tab links', () => {
     renderAt('/admin/datasets/alpha?tab=tags', [dataset({})])
-    expect(screen.getByRole('tab', { name: 'Fields', selected: true })).toBeTruthy()
+    expect(screen.getByRole('tab', { name: 'Field mapping', selected: true })).toBeTruthy()
   })
 
   it('shows default view JSON when set', () => {
@@ -449,12 +449,12 @@ describe('AdminDataset', () => {
       vi.mocked(listStores).mockResolvedValue({ data: [activeStore, { ...newStore, metadata: metadata() }] })
       renderAt('/admin/datasets/alpha?store=b', [dataset({ metadata: metadata() })])
       await screen.findByText(V2)
-      for (const tab of ['Overview', 'Fields', 'Ontology mapping', 'Config', 'Stores', 'Strata', 'Diagnostics'])
+      for (const tab of ['Overview', 'Field mapping', 'Ontology mapping', 'Config', 'Stores', 'Strata', 'Diagnostics'])
         expect(screen.getByRole('tab', { name: tab })).toBeTruthy()
       const title = (text: string) => screen.getByText(text).closest('.ant-card-head-title')?.textContent
       expect(title('Storage')).toBe('StorageVersion 2')
       expect(title('Contents')).toBe('ContentsVersion 2')
-      fireEvent.click(screen.getByRole('tab', { name: 'Fields' }))
+      fireEvent.click(screen.getByRole('tab', { name: 'Field mapping' }))
       await waitFor(() => expect(screen.getByRole('tabpanel').textContent).toContain('Version 2'))
       fireEvent.click(screen.getByRole('tab', { name: 'Diagnostics' }))
       await waitFor(() => expect(screen.getByRole('tabpanel').textContent).toContain('Version 2'))
@@ -468,7 +468,7 @@ describe('AdminDataset', () => {
       expect(within(bar).getAllByText('Live').length).toBeGreaterThan(0)
       expect(within(bar).queryByRole('button', { name: 'Compare with live' })).toBeNull()
       expect(screen.queryByText(/^Version \d$/)).toBeNull()
-      expect(screen.getByRole('tab', { name: 'Fields' })).toBeTruthy()
+      expect(screen.getByRole('tab', { name: 'Field mapping' })).toBeTruthy()
     })
 
     it('the live store has no Make live, and Open in viewer opens the live version', async () => {
@@ -485,7 +485,7 @@ describe('AdminDataset', () => {
       await waitFor(() => expect(listStores).toHaveBeenCalled())
       expect(screen.queryByRole('combobox', { name: 'Version' })).toBeNull()
       expect(screen.queryByText(/Version \d/)).toBeNull()
-      expect(screen.getByRole('tab', { name: 'Fields' })).toBeTruthy()
+      expect(screen.getByRole('tab', { name: 'Field mapping' })).toBeTruthy()
     })
 
     it('unknown ?store falls back to live', async () => {
@@ -704,7 +704,7 @@ describe('AdminDataset', () => {
       twoStores()
       renderAt('/admin/datasets/alpha?store=b', [dataset({ metadata: metadata() })])
       await screen.findByRole('button', { name: 'Compare with live' })
-      fireEvent.click(screen.getByRole('tab', { name: 'Fields' }))
+      fireEvent.click(screen.getByRole('tab', { name: 'Field mapping' }))
       expect(await screen.findByText(V2)).toBeTruthy()
     })
   })

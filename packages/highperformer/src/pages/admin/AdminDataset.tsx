@@ -316,7 +316,7 @@ export default function AdminDataset() {
           details={<DatasetDetailsCard dataset={dataset} />}
           tagVersion={tagVersion}
         /> },
-    { key: 'fields', label: 'Fields', children: forSelected(<FieldsTab dataset={shown} store={draftId} version={selected.version} tagVersion={tagVersion} onChanged={refreshAll} />) },
+    { key: 'fields', label: 'Field mapping', children: forSelected(<FieldsTab dataset={shown} store={draftId} version={selected.version} tagVersion={tagVersion} onChanged={refreshAll} />) },
     {
       key: 'ontology',
       label: 'Ontology mapping',

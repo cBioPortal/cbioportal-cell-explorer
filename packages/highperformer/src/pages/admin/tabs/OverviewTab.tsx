@@ -78,7 +78,7 @@ export default function OverviewTab({ dataset, datasource, store, onStoreChanged
       label: 'Cell metadata',
       children: md ? (
         <>
-          {md.obs_columns.length} columns (<Link to={`/admin/datasets/${encodeURIComponent(dataset.slug)}?tab=fields`}>see Fields</Link>)
+          {md.obs_columns.length} columns (<Link to={`/admin/datasets/${encodeURIComponent(dataset.slug)}?tab=fields`}>see Field mapping</Link>)
         </>
       ) : (
         DASH

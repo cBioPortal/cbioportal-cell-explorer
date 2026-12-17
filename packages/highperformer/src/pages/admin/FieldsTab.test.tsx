@@ -135,7 +135,9 @@ describe('FieldsTab', () => {
     const keys = screen.getAllByTestId(/^field-/).map((el) => el.dataset.testid)
     expect(keys).toEqual(sampleBindings.map((b) => `field-${b.field}`))
     for (const f of fields) expect(within(row(f.key)).getByLabelText(`${f.label} source`)).toBeTruthy()
-    expect(screen.getByText('Cell Explorer uses these fields for filters, search and chat. Each one reads its values from a column in this dataset. Changes save immediately.')).toBeTruthy()
+    const head = screen.getByRole('link', { name: 'Fields page' }).closest('.ant-card-head-title') as HTMLElement
+    expect(head.textContent).toContain('These fields belong to the Cell Explorer schema, which is defined on the Fields page.')
+    expect(screen.getByRole('link', { name: 'Fields page' }).getAttribute('href')).toBe('/admin/fields')
   })
 
   it('tags the four turned-on filters', () => {

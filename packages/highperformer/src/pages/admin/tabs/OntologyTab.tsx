@@ -176,7 +176,7 @@ export default function OntologyTab({ dataset, store, tagVersion, onChanged, onO
   if (valueMap.fields.length === 0) {
     return (
       <Text type="secondary">
-        No field has values to map. <a onClick={() => onOpen('fields')}>Choose what each field reads from on the Fields tab.</a>
+        No field has values to map. <a onClick={() => onOpen('fields')}>Choose what each field reads from on the Field mapping tab.</a>
       </Text>
     )
   }

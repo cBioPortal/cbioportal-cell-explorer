@@ -240,7 +240,7 @@ describe('OntologyTab', () => {
     vm.getValueMap.mockResolvedValue({ recorded: true, fields: [] })
     const { onOpen } = renderTab()
     expect(await screen.findByText(/No field has values to map\./)).toBeTruthy()
-    fireEvent.click(screen.getByText('Choose what each field reads from on the Fields tab.'))
+    fireEvent.click(screen.getByText('Choose what each field reads from on the Field mapping tab.'))
     expect(onOpen).toHaveBeenCalledWith('fields')
   })
 
