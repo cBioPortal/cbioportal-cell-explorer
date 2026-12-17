@@ -6,7 +6,12 @@ import { AdminDataContext, type AdminData } from './useAdminData'
 import type { AdminDataset, AdminField, FieldBinding, FieldMap, MapEntry, ObsColumn, ValueMap, ValueRow } from './types'
 
 const setBinding = vi.hoisted(() => vi.fn())
+const setIdColumn = vi.hoisted(() => vi.fn())
 vi.mock('./bindingsApi', () => ({
+  setIdColumn: (...args: unknown[]) => {
+    setIdColumn(...args)
+    return Promise.resolve({ field: 'cell_type', state: 'column', column: 'author_cell_type', constant: null, values: ['AE1'], problem: null, id_column: args[2], id_problem: null })
+  },
   setBinding: (...args: unknown[]) => {
     setBinding(...args)
     return Promise.resolve({ field: 'organism', state: 'constant', column: null, constant: 'Homo sapiens', values: ['Homo sapiens'], problem: null })
@@ -41,6 +46,7 @@ beforeAll(() => {
 afterEach(cleanup)
 beforeEach(() => {
   setBinding.mockReset()
+  setIdColumn.mockReset()
   for (const f of Object.values(vm)) f.mockReset()
   vm.getValueMap.mockResolvedValue({ fields: [], recorded: true })
   vm.listMapHistory.mockResolvedValue([])
@@ -49,13 +55,13 @@ beforeEach(() => {
   refreshMetadata.mockReset()
 })
 
-const field = (key: string, label: string, filter: AdminField['filter'] = null, canonical = key): AdminField =>
-  ({ key, label, kind: 'schema', canonical, suggested: [], ontologies: [], release: null, description: null, filter }) as AdminField
+const field = (key: string, label: string, filter: AdminField['filter'] = null, canonical = key, ontologies: string[] = []): AdminField =>
+  ({ key, label, kind: 'schema', canonical, suggested: [], ontologies, release: null, description: null, filter }) as AdminField
 
 // In the order the server lists fields: filters by order, then the rest by key.
 const fields: AdminField[] = [
   field('tissue', 'Tissue', { order: 1, enabled: true }),
-  field('cell_type', 'Cell type', { order: 2, enabled: true }),
+  field('cell_type', 'Cell type', { order: 2, enabled: true }, 'cell_type', ['CL']),
   field('disease', 'Disease', { order: 3, enabled: true }),
   field('assay', 'Assay', { order: 4, enabled: true }),
   field('cancer_type', 'Cancer type', { order: 5, enabled: false }),
@@ -356,5 +362,53 @@ describe('FieldsTab without the value map', () => {
     expect(screen.queryByText('Map history')).toBeNull()
     await new Promise((r) => setTimeout(r, 0))
     expect(vm.getValueMap).not.toHaveBeenCalled()
+  })
+})
+
+describe('FieldsTab IDs from', () => {
+  const idsRow = (key: string) => within(row(key))
+
+  it('has an IDs from column with help', async () => {
+    renderTab(ds(sample))
+    expect(screen.getByRole('columnheader', { name: /IDs from/ })).toBeTruthy()
+    fireEvent.mouseEnter(screen.getByRole('img', { name: 'About IDs from' }))
+    expect(await screen.findByText(
+      'Optional. A column that holds an ontology ID for each value. Suggest uses these IDs first. Set it only when the dataset has one.',
+    )).toBeTruthy()
+  })
+
+  it('offers a picker only for a field that reads from a column and has an ontology', () => {
+    renderTab(ds(sample))
+    expect(idsRow('cell_type').getByRole('combobox', { name: 'Cell type IDs from' })).toBeTruthy()
+    expect(idsRow('organism').queryByRole('combobox', { name: 'Organism IDs from' })).toBeNull()
+    expect(idsRow('sex').queryByRole('combobox', { name: 'Sex IDs from' })).toBeNull()
+  })
+
+  it('lists categorical columns other than the one the field reads, and saves the choice', async () => {
+    const { reload } = renderTab(ds(sample))
+    fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Cell type IDs from' }))
+    const listbox = await screen.findByRole('listbox')
+    expect(within(listbox.parentElement!).queryByText('author_cell_type')).toBeNull()
+    expect(within(listbox.parentElement!).queryByText('n_counts')).toBeNull()
+    fireEvent.click((await screen.findAllByTitle('ALK_Status'))[0])
+    await waitFor(() => expect(reload).toHaveBeenCalled())
+    expect(setIdColumn).toHaveBeenCalledWith('alpha', 'cell_type', 'ALK_Status', undefined)
+  })
+
+  it('clears the IDs column', async () => {
+    const bindings = sampleBindings.map((b) => (b.field === 'cell_type' ? { ...b, id_column: 'ALK_Status' } : b))
+    const { reload } = renderTab(ds(sample, bindings))
+    const clear = row('cell_type').querySelector('.ant-select-clear')!
+    fireEvent.mouseDown(clear)
+    fireEvent.click(clear)
+    await waitFor(() => expect(reload).toHaveBeenCalled())
+    expect(setIdColumn).toHaveBeenCalledWith('alpha', 'cell_type', null, undefined)
+  })
+
+  it('notes an IDs column missing in this version', () => {
+    const bindings = sampleBindings.map((b) =>
+      b.field === 'cell_type' ? { ...b, id_column: 'gone_ids', id_problem: 'missing' as const } : b)
+    renderTab(ds(sample, bindings))
+    expect(row('cell_type').textContent).toContain('IDs column gone_ids is missing in this version.')
   })
 })

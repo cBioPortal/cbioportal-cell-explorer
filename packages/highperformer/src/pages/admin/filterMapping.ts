@@ -19,9 +19,8 @@ type Named = Pick<AdminField, 'canonical' | 'suggested'>
 
 const normalise = (name: string) => name.toLowerCase().replace(/[\s_-]/g, '')
 
-/** Whether a column can feed a field: categorical with recorded values, not an ontology id. */
-export const isEligible = (c: ObsColumn): boolean =>
-  c.dtype === 'categorical' && c.values != null && !c.name.endsWith('_ontology_term_id')
+/** Whether a column can feed a field: categorical with recorded values. */
+export const isEligible = (c: ObsColumn): boolean => c.dtype === 'categorical' && c.values != null
 
 /** Whether a harvest has succeeded; a failed first harvest has no columns to judge. */
 export const isHarvested = (d: AdminDataset): boolean => d.metadata != null && d.metadata.fetched_at !== null

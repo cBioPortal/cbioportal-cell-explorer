@@ -3,6 +3,8 @@ import { Link } from 'react-router-dom'
 import VersionTag from '../VersionTag'
 import { Alert, Card, Checkbox, Input, Space, Table, Tag, Typography, Collapse } from 'antd'
 import BindingPicker from '../BindingPicker'
+import HelpHeading from '../HelpHeading'
+import IdColumnPicker from '../IdColumnPicker'
 import { bindingState, isHarvested, usedBy } from '../filterMapping'
 import { DANGER, plural } from '../statusIcons'
 import { otherColumns } from '../tagMapping'
@@ -195,6 +197,19 @@ export default function FieldsTab({ dataset, store, version, tagVersion, onChang
               width: 300,
               render: (_, r) => (
                 <BindingPicker dataset={dataset} field={r.field} binding={r.binding} store={store} version={version} onSaved={() => (onChanged ?? reload)()} />
+              ),
+            },
+            {
+              title: (
+                <HelpHeading
+                  label="IDs from"
+                  help="Optional. A column that holds an ontology ID for each value. Suggest uses these IDs first. Set it only when the dataset has one."
+                />
+              ),
+              key: 'ids',
+              width: 240,
+              render: (_, r) => (
+                <IdColumnPicker dataset={dataset} field={r.field} binding={r.binding} store={store} version={version} onSaved={() => (onChanged ?? reload)()} />
               ),
             },
             {

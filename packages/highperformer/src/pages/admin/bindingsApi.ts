@@ -23,3 +23,18 @@ export async function listUnboundColumns(): Promise<UnboundColumn[]> {
   if (!response?.ok || !data) fail(error, response, 'Request')
   return data.columns
 }
+
+/** Set or clear (null) the optional IDs column of one field (in one store when given). */
+export async function setIdColumn(
+  slug: string,
+  field: string,
+  column: string | null,
+  store?: string,
+): Promise<FieldBinding> {
+  const { data, error, response } = await api.PUT('/api/admin/datasets/{slug}/fields/{key}/id-column', {
+    params: { path: { slug, key: field }, ...(store ? { query: { store } } : {}) },
+    body: { column },
+  })
+  if (!response?.ok || !data) fail(error, response, 'Save')
+  return data
+}

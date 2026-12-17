@@ -105,10 +105,12 @@ describe('suggestionsFor', () => {
 })
 
 describe('isEligible', () => {
-  it('needs recorded categorical values and skips ontology ids', () => {
+  it('needs recorded categorical values', () => {
     expect(isEligible(col('a'))).toBe(true)
     expect(isEligible(col('a', null))).toBe(false)
-    expect(isEligible(col('cell_type_ontology_term_id'))).toBe(false)
+  })
+  it('treats an ontology id column like any other column', () => {
+    expect(isEligible(col('cell_type_ontology_term_id'))).toBe(true)
   })
 })
 
