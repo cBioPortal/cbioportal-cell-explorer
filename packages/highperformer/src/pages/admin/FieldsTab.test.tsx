@@ -142,7 +142,8 @@ describe('FieldsTab', () => {
     expect(keys).toEqual(sampleBindings.map((b) => `field-${b.field}`))
     for (const f of fields) expect(within(row(f.key)).getByLabelText(`${f.label} source`)).toBeTruthy()
     const head = screen.getByRole('link', { name: 'Fields page' }).closest('.ant-card-head-title') as HTMLElement
-    expect(head.textContent).toContain('These fields belong to the Cell Explorer schema, which is defined on the Fields page.')
+    expect(head.textContent).toContain('Fields of the Cell Explorer schema, defined on the Fields page. Each reads from a column of this dataset.')
+    expect(head.style.whiteSpace).toBe('normal')
     expect(screen.getByRole('link', { name: 'Fields page' }).getAttribute('href')).toBe('/admin/fields')
   })
 

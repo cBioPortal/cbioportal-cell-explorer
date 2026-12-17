@@ -167,12 +167,12 @@ export default function FieldsTab({ dataset, store, version, tagVersion, onChang
             Fields
             <VersionTag version={tagVersion} />{' '}
             <Text type="secondary" style={{ fontSize: 12, fontWeight: 400 }}>
-              These fields belong to the Cell Explorer schema, which is defined on the <Link to="/admin/fields">Fields page</Link>.
-              Cell Explorer uses them for filters, search and chat. Each field reads its values from a column in this dataset.
+              Fields of the Cell Explorer schema, defined on the <Link to="/admin/fields">Fields page</Link>. Each reads from a column of
+              this dataset.
             </Text>
           </span>
         }
-        styles={{ body: { padding: 0 } }}
+        styles={{ title: { whiteSpace: 'normal' }, body: { padding: 0 } }}
       >
         <Table<FieldRow>
           size="small"
