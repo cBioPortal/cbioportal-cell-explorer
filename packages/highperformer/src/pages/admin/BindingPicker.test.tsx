@@ -200,6 +200,31 @@ describe('BindingPicker', () => {
     expect(screen.getByText(/pick a term to replace it/)).toBeTruthy()
   })
 
+  it('leaving the term search without a pick saves nothing and drops the new constant', async () => {
+    renderPicker(ds(), organism)
+    open('Organism')
+    fireEvent.click(await screen.findByText('Constant…'))
+    const box = screen.getByRole('combobox', { name: 'Organism constant maps to' })
+    expect(box.closest('.ant-select')!.textContent).toContain('Search organisms…')
+    fireEvent.blur(box)
+    await waitFor(() => expect(screen.queryByRole('combobox', { name: 'Organism constant maps to' })).toBeNull())
+    expect(setBinding).not.toHaveBeenCalled()
+    expect(closed('Organism')).not.toContain('Constant')
+  })
+
+  it('on Is primary data, leaving true/false without a pick drops the new constant', async () => {
+    renderPicker(ds(), isPrimary)
+    open('Is primary data')
+    fireEvent.click(await screen.findByText('Constant…'))
+    const group = await screen.findByRole('radiogroup', { name: 'Is primary data constant maps to' }).catch(() => null)
+      ?? screen.getByLabelText('Is primary data constant maps to')
+    await waitFor(() => expect(group.contains(document.activeElement)).toBe(true))
+    fireEvent.blur(document.activeElement!)
+    await waitFor(() => expect(screen.queryByText('true')).toBeNull())
+    expect(setBinding).not.toHaveBeenCalled()
+    expect(closed('Is primary data')).not.toContain('Constant')
+  })
+
   it('on Is primary data, Constant… offers true and false', async () => {
     renderPicker(ds(), isPrimary)
     open('Is primary data')
