@@ -93,7 +93,7 @@ const labelsInOrder = () =>
 describe('FiltersSettings', () => {
   it('lists the four in order', () => {
     renderPage()
-    expect(screen.getByText('Main filters')).toBeTruthy()
+    expect(screen.getByText('Homepage filters')).toBeTruthy()
     expect(labelsInOrder()).toEqual(['Tissue', 'Cell type', 'Disease', 'Assay'])
   })
 

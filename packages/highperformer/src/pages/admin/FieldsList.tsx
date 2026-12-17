@@ -5,6 +5,7 @@ import { createField, updateField } from './fieldsApi'
 import { KEY_PATTERN, RESERVED_KEYS, errorText, keyFromLabel } from './fieldFormat'
 import type { AdminField } from './types'
 import { useAdminContext } from './useAdminData'
+import HelpHeading from './HelpHeading'
 
 const { Text, Title } = Typography
 
@@ -38,12 +39,6 @@ export default function FieldsList() {
   const [keyTouched, setKeyTouched] = useState(false)
   const [form] = Form.useForm<FormValues>()
 
-  const position = new Map(
-    fields
-      .filter((f) => f.filter)
-      .sort((a, b) => a.filter!.order - b.filter!.order)
-      .map((f, i) => [f.key, i + 1] as const),
-  )
 
   /** Run a save, then reload; resolves true when the save itself succeeded. */
   const save = async (work: () => Promise<unknown>): Promise<boolean> => {
@@ -140,17 +135,27 @@ export default function FieldsList() {
       ),
     },
     {
-      title: 'Kind',
+      title: <HelpHeading label="Kind" help="Built-in fields come with Cell Explorer. Custom fields are added by administrators." />,
       key: 'kind',
-      render: (_: unknown, f: AdminField) => <Tag color={f.kind === 'schema' ? 'blue' : 'purple'}>{f.kind}</Tag>,
+      render: (_: unknown, f: AdminField) => <Tag color={f.kind === 'schema' ? 'blue' : 'purple'}>{f.kind === 'schema' ? 'built-in' : f.kind}</Tag>,
     },
     {
-      title: 'Canonical column',
+      title: (
+        <HelpHeading
+          label="Canonical column"
+          help="A dataset column with exactly this name is assigned to the field automatically."
+        />
+      ),
       key: 'canonical',
       render: (_: unknown, f: AdminField) => <code>{f.canonical}</code>,
     },
     {
-      title: 'Suggested names',
+      title: (
+        <HelpHeading
+          label="Suggested names"
+          help="Other column names that often hold this field. They are listed first when choosing a column, but are never assigned automatically."
+        />
+      ),
       key: 'suggested',
       render: (_: unknown, f: AdminField) =>
         f.suggested.length ? (
@@ -175,18 +180,6 @@ export default function FieldsList() {
         ),
     },
     {
-      title: 'In filter bar',
-      key: 'filter',
-      render: (_: unknown, f: AdminField) =>
-        f.filter ? (
-          <Tag color={f.filter.enabled ? 'green' : undefined}>
-            {`filter #${position.get(f.key)}`}{f.filter.enabled ? '' : ' (off)'}
-          </Tag>
-        ) : (
-          <Text type="secondary">—</Text>
-        ),
-    },
-    {
       title: '',
       key: 'actions',
       render: (_: unknown, f: AdminField) => (
@@ -206,7 +199,7 @@ export default function FieldsList() {
           <div>
             <Title level={5} style={{ margin: 0 }}>Fields</Title>
             <Text type="secondary">
-              What each dataset's columns can mean. Schema fields are fixed; custom fields are yours.
+              The fields of the Cell Explorer schema. Each dataset maps its columns onto these fields on its Field mapping tab.
             </Text>
           </div>
           <Button icon={<PlusOutlined />} disabled={busy} onClick={() => openEditor('new')}>Add custom field</Button>

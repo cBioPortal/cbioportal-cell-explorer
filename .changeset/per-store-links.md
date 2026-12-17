@@ -10,3 +10,5 @@ Admin: stores are numbered versions (1, 2…); the live one carries a Live tag a
 Admin: the strata planner is removed from the Strata tab, to be revisited separately.
 
 Admin: field wording says what each field "reads from" (the Fields tab's Source column is now Reads from); "bound" is gone from Ontology mapping, which lists fields with values and fields with none.
+
+Admin: the dataset page's Fields tab is now Field mapping. The Fields page puts the homepage filters above the field list (the Filters tab is gone; old links still land there), marks the fixed fields "built-in", and explains Kind, Canonical column and Suggested names in "?" tooltips on their headers.

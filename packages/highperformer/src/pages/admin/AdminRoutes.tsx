@@ -19,9 +19,9 @@ export function TagsRedirect() {
   return <Navigate to={`/admin/fields${search}`} replace />
 }
 
-/** Settings held only the filters, which moved to Fields → Filters. */
+/** Settings held only the filters, which now sit at the top of the Fields page. */
 export function SettingsRedirect() {
-  return <Navigate to="/admin/fields?tab=filters" replace />
+  return <Navigate to="/admin/fields" replace />
 }
 
 /** The Collections page folded into Datasets; each collection has its own page. */

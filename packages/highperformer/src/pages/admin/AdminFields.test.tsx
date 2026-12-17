@@ -134,21 +134,23 @@ const rowOf = (text: string) => screen.getByText(text).closest('tr')!
 describe('AdminFields tabs', () => {
   afterEach(cleanup)
 
-  it('opens on Fields, with the field list, ahead of Filters, Mapping and Columns', () => {
+  it('opens on Fields, with the homepage filters above the field list, ahead of Mapping and Columns', () => {
     renderPage('/admin/fields')
     expect(screen.getByRole('heading', { name: 'Fields', level: 4 })).toBeTruthy()
-    expect(screen.getAllByRole('tab').map((t) => t.textContent)).toEqual(['Fields', 'Filters', 'Mapping', 'Columns'])
+    expect(screen.getAllByRole('tab').map((t) => t.textContent)).toEqual(['Fields', 'Mapping', 'Columns'])
+    const filters = screen.getByRole('heading', { name: 'Homepage filters', level: 5 })
+    expect(filters.compareDocumentPosition(screen.getByRole('heading', { name: 'Fields', level: 5 })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     expect(screen.getByRole('tab', { name: 'Fields', selected: true })).toBeTruthy()
     expect(screen.getByRole('heading', { name: 'Fields', level: 5 })).toBeTruthy()
     expect(
-      screen.getByText("What each dataset's columns can mean. Schema fields are fixed; custom fields are yours."),
+      screen.getByText(/^The fields of the Cell Explorer schema\. Each dataset maps its columns onto these fields on its Field mapping tab\.$/),
     ).toBeTruthy()
   })
 
-  it('still opens the Filters tab from ?tab=filters', () => {
+  it('opens Fields, with the homepage filters, from the old ?tab=filters', () => {
     renderPage('/admin/fields?tab=filters')
-    expect(screen.getByRole('tab', { name: 'Filters', selected: true })).toBeTruthy()
-    expect(screen.getByText('Main filters')).toBeTruthy()
+    expect(screen.getByRole('tab', { name: 'Fields', selected: true })).toBeTruthy()
+    expect(screen.getByRole('heading', { name: 'Homepage filters', level: 5 })).toBeTruthy()
   })
 
   it('falls back to Fields for an unknown tab', () => {
