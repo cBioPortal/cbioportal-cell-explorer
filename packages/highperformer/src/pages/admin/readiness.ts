@@ -19,6 +19,18 @@ export interface LadderStep {
   meaning: string
   reached: boolean
   missing: MissingItem[]
+  /** For the next level up when some of its requirements already hold. */
+  progress?: { done: number; total: number }
+}
+
+/**
+ * Requirements per level that can be counted, as the server's conformance lists them: Core fields linked
+ * needs the five core fields and gene symbols (one missing item each); Ontology mapped needs each core field
+ * fully mapped (a field may have several missing items).
+ */
+const REQUIREMENTS: Partial<Record<LadderStep['level'], { total: number; left: (missing: MissingItem[]) => number }>> = {
+  described: { total: 6, left: (missing) => missing.length },
+  harmonised: { total: 5, left: (missing) => new Set(missing.map((m) => m.field ?? m.text)).size },
 }
 
 export interface ReadinessItem {
@@ -136,6 +148,15 @@ function levelOf(c: Conformance, harvested: boolean): ReadinessItem {
     meaning: levelMeaning(level),
     reached: i <= reachedUpTo,
     missing: i === reachedUpTo + 1 ? (c.missing[level] ?? []) : [],
+    ...(i === reachedUpTo + 1 ? progressOf(level, c.missing[level] ?? []) : {}),
   }))
   return { key: 'level', status, text, tab: first?.tab ?? 'overview', ladder }
+}
+
+function progressOf(level: LadderStep['level'], missing: MissingItem[]): Pick<LadderStep, 'progress'> {
+  const req = REQUIREMENTS[level]
+  if (req == null) return {}
+  const total = req.total
+  const done = total - req.left(missing)
+  return done > 0 && done < total ? { progress: { done, total } } : {}
 }

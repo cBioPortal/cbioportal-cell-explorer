@@ -45,6 +45,18 @@ describe('ReadinessStrip', () => {
     await waitFor(() => expect(document.querySelector('.ant-popover:not(.ant-popover-hidden) [data-testid="level-ladder"]')).toBeNull())
   })
 
+  it('a step that is partly done shows how far along it is', async () => {
+    const partial: ReadinessItem = {
+      ...level,
+      ladder: level.ladder!.map((st) => (st.level === 'described' ? { ...st, progress: { done: 5, total: 6 } } : st)),
+    }
+    render(<ReadinessStrip items={[partial]} onOpen={vi.fn()} />)
+    fireEvent.click(screen.getByText('Readiness: Opens in viewer'))
+    const ladder = await screen.findByTestId('level-ladder')
+    expect(ladder.textContent).toContain('Core fields linked · 5 of 6 done')
+    expect(screen.getByRole('img', { name: '5 of 6 done' })).toBeTruthy()
+  })
+
   it('Enter opens the ladder', async () => {
     render(<ReadinessStrip items={[level]} onOpen={vi.fn()} />)
     fireEvent.keyDown(screen.getByText('Readiness: Opens in viewer'), { key: 'Enter' })

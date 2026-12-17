@@ -160,5 +160,27 @@ describe('readiness', () => {
       expect(ladder?.[1].meaning).toBe('Cell type, tissue, disease, assay and organism are linked, and gene symbols are known.')
       expect(levelOf(conf('harmonised'))?.ladder?.every((s) => s.reached && s.missing.length === 0)).toBe(true)
     })
+
+    it('Ontology mapped counts the core fields fully mapped', () => {
+      const m = (field: string, text: string) => ({ text, tab: 'ontology' as const, field })
+      const step = (c: Conformance) => levelOf(c)?.ladder?.find((s) => s.level === 'harmonised')
+      const two = [m('disease', 'Disease: 3 values not confirmed'), m('disease', 'Disease: 1 value uses deprecated terms'), m('tissue', 'Tissue: 2 values not confirmed')]
+      expect(step(conf('described', { harmonised: two }))?.progress).toEqual({ done: 3, total: 5 })
+      const all = ['cell_type', 'tissue', 'disease', 'assay', 'organism'].map((f) => m(f, `${f}: 1 value not confirmed`))
+      expect(step(conf('described', { harmonised: all }))?.progress).toBeUndefined()
+      expect(step(conf('explorable', { harmonised: two }))?.progress).toBeUndefined()
+    })
+
+    it('the next step shows how far along it is: five core fields and gene symbols', () => {
+      const f = (field: string) => ({ text: `${field}: no column assigned`, tab: 'fields' as const, field })
+      const genes = { text: 'Gene symbols unknown', tab: 'overview' as const, field: null }
+      const step = (c: Conformance) => levelOf(c)?.ladder?.find((s) => s.level === 'described')
+      expect(step(conf('explorable', { described: [f('assay')] }))?.progress).toEqual({ done: 5, total: 6 })
+      expect(step(conf('explorable', { described: [f('assay'), genes] }))?.progress).toEqual({ done: 4, total: 6 })
+      const none = ['cell_type', 'tissue', 'disease', 'assay', 'organism'].map(f)
+      expect(step(conf('explorable', { described: [...none, genes] }))?.progress).toBeUndefined()
+      expect(step(conf('described'))?.progress).toBeUndefined()
+      expect(step(conf('not_explorable', { described: [f('assay')] }))?.progress).toBeUndefined()
+    })
   })
 })
