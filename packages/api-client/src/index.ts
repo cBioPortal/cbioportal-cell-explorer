@@ -473,6 +473,11 @@ export interface paths {
         /**
          * Set Binding
          * @description Set what feeds `key` on one store (default: the active one).
+         *
+         *     On a field with terms a constant is picked as a term: its label is stored
+         *     and the dataset's value map records label -> term, confirmed, in the same
+         *     commit. A constant that goes away takes its map entry with it, unless a
+         *     version of the dataset still records that value.
          */
         put: operations["set_binding_api_admin_datasets__slug__fields__key__put"];
         post?: never;
@@ -1486,6 +1491,8 @@ export interface components {
             column?: string | null;
             /** Constant */
             constant?: string | null;
+            /** Term */
+            term?: string | null;
         };
         /** BrandColorsInfo */
         BrandColorsInfo: {
@@ -2166,6 +2173,10 @@ export interface components {
             ontologies: string[];
             /** Release */
             release: string | null;
+            /** Has Terms */
+            has_terms: boolean;
+            /** Placeholders */
+            placeholders: string[];
         };
         /** FieldBindingResponse */
         FieldBindingResponse: {
@@ -2188,6 +2199,8 @@ export interface components {
             id_column?: string | null;
             /** Id Problem */
             id_problem?: "missing" | null;
+            /** Constant Term */
+            constant_term?: string | null;
         };
         /** FieldCoverage */
         FieldCoverage: {
