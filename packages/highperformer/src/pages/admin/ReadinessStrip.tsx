@@ -86,7 +86,7 @@ export default function ReadinessStrip({
             open={ladderOpen}
             onOpenChange={setLadderOpen}
             trigger="click"
-            title="Levels"
+            title="Readiness"
             content={
               <Ladder
                 steps={item.ladder}

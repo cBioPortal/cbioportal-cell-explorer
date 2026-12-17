@@ -40,7 +40,7 @@ function DatasetsCard({ name }: { name: string }) {
         <Space orientation="vertical" size={4} style={{ width: '100%', marginBottom: 12 }}>
           {opens.map((d) => (
             <Space key={d.id} style={{ justifyContent: 'space-between', width: '100%' }}>
-              <Link to={`/admin/datasets/${d.slug}?tab=config`}>{d.name}</Link>
+              <Link to={`/admin/datasets/${d.slug}?tab=overview`}>{d.name}</Link>
               <Popconfirm
                 title="Remove access?"
                 description="Its holders lose access unless another role allows them."

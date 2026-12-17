@@ -35,6 +35,32 @@ describe('valueMapApi', () => {
     expect(getMock).toHaveBeenCalledWith(base, { params: { path: { slug: 'alpha' } } })
   })
 
+  it('getValueMap sends store only when given', async () => {
+    getMock.mockResolvedValue(ok({ fields: [], recorded: true }))
+    await getValueMap('alpha', 's1')
+    expect(getMock).toHaveBeenLastCalledWith(base, { params: { path: { slug: 'alpha' }, query: { store: 's1' } } })
+    await getValueMap('alpha')
+    expect(getMock.mock.lastCall![1].params).not.toHaveProperty('query')
+  })
+
+  it('confirmSuggestions and runSuggestions send store only when given', async () => {
+    postMock.mockResolvedValue(ok(batch))
+    await confirmSuggestions('alpha', 'cell_type', ['a'], 's1')
+    expect(postMock).toHaveBeenLastCalledWith(`${base}/{field}/confirm`, {
+      params: { path: { slug: 'alpha', field: 'cell_type' }, query: { store: 's1' } },
+      body: { values: ['a'] },
+    })
+    await confirmSuggestions('alpha', 'cell_type', null)
+    expect(postMock.mock.lastCall![1].params).not.toHaveProperty('query')
+    await runSuggestions('alpha', 'cell_type', 's1')
+    expect(postMock).toHaveBeenLastCalledWith(`${base}/suggest`, {
+      params: { path: { slug: 'alpha' }, query: { store: 's1' } },
+      body: { field: 'cell_type' },
+    })
+    await runSuggestions('alpha', null)
+    expect(postMock.mock.lastCall![1].params).not.toHaveProperty('query')
+  })
+
   it('setValues PUTs the changes for one field', async () => {
     putMock.mockResolvedValue(ok(batch))
     const changes = [{ value: 'T cell', target: 'CL:0000084', status: 'confirmed' as const }]

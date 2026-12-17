@@ -110,11 +110,11 @@ describe('View waits for the auth check before opening a slug', () => {
     expect(openCatalogDataset).toHaveBeenCalledWith('private-study')
   })
 
-  it('opens ?dataset=&store= as a preview and shows the preview alert', async () => {
+  it('opens ?dataset=&store= as an admin view and says so', async () => {
     useAppStore.setState({ backendInfo: null })
     renderView('dataset=lung-atlas&store=st2')
     await vi.waitFor(() => expect(openCatalogDataset).toHaveBeenCalledWith('lung-atlas', { store: 'st2' }))
-    expect(screen.getByText(/Admin preview of an inactive store/)).toBeTruthy()
+    expect(screen.getByText(/Administrator view of a version that is not live/)).toBeTruthy()
   })
 
   it('names the previewed store and dataset in the preview alert', async () => {
@@ -131,7 +131,7 @@ describe('View waits for the auth check before opening a slug', () => {
     renderView('dataset=lung-atlas&store=st2')
     expect(
       await screen.findByText(
-        'Admin preview of store lung_v2.zarr of Lung Atlas — chat is off; visitors still see the active store.',
+        'Administrator view of a version that is not live (lung_v2.zarr) of Lung Atlas. Chat is disabled; visitors are shown the live version.',
       ),
     ).toBeTruthy()
   })
@@ -148,7 +148,7 @@ describe('View waits for the auth check before opening a slug', () => {
     expect(await screen.findByRole('tab', { name: 'Chat' })).toBeTruthy()
     cleanup()
     renderView('dataset=lung-atlas&store=st2')
-    await screen.findByText(/chat is off/)
+    await screen.findByText(/Chat is disabled/)
     expect(screen.queryByRole('tab', { name: 'Chat' })).toBeNull()
   })
 
@@ -156,7 +156,7 @@ describe('View waits for the auth check before opening a slug', () => {
     useAppStore.setState({ backendInfo: null })
     renderView('dataset=lung-atlas')
     await vi.waitFor(() => expect(openCatalogDataset).toHaveBeenCalledWith('lung-atlas'))
-    expect(screen.queryByText(/Admin preview of an inactive store/)).toBeNull()
+    expect(screen.queryByText(/Administrator view of/)).toBeNull()
   })
 
   it('opens ?dataset= immediately when the probe found no backend', async () => {

@@ -29,9 +29,9 @@ describe('old admin links', () => {
     expect(screen.getByTestId('where').textContent).toBe('/admin/fields?tab=columns')
   })
 
-  it('sends Settings to the Filters tab of Fields', () => {
+  it('sends Settings to Fields, where the homepage filters are', () => {
     renderAt('/admin/settings')
-    expect(screen.getByTestId('where').textContent).toBe('/admin/fields?tab=filters')
+    expect(screen.getByTestId('where').textContent).toBe('/admin/fields')
   })
 
   it('sends the old Collections page to Datasets', () => {

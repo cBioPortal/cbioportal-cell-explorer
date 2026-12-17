@@ -18,6 +18,9 @@ vi.mock('./saveDataset', () => ({
   },
 }))
 
+const saveStoreView = vi.hoisted(() => vi.fn())
+vi.mock('./storesApi', () => ({ saveStoreView }))
+
 beforeAll(() => {
   window.matchMedia = ((query: string) => ({
     matches: true, media: query, onchange: null,
@@ -29,6 +32,7 @@ beforeAll(() => {
 afterEach(cleanup)
 beforeEach(() => {
   updateDataset.mockReset()
+  saveStoreView.mockReset()
   listRoles.mockReset()
   listRoles.mockResolvedValue([{ name: 'reader' }, { name: 'editor' }])
   save.impl = () => Promise.resolve(undefined)
@@ -196,6 +200,85 @@ describe('DefaultViewEditor', () => {
     fireEvent.change(screen.getByLabelText('Default view JSON'), { target: { value: '{"pointSize":3}' } })
     fireEvent.click(screen.getByRole('button', { name: 'Format' }))
     expect((screen.getByLabelText('Default view JSON') as HTMLTextAreaElement).value).toBe('{\n  "pointSize": 3\n}')
+  })
+
+  it("on a draft, saves the draft's own view and reloads through the page", async () => {
+    saveStoreView.mockResolvedValue({ data: {} })
+    const onChanged = vi.fn(async () => {})
+    const { replaceDataset } = renderWith(<DefaultViewEditor dataset={ds()} store="draft" version={2} onChanged={onChanged} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Edit JSON' }))
+    fireEvent.change(screen.getByLabelText('Default view JSON'), { target: { value: '{"pointSize": 3}' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Save JSON' }))
+    await waitFor(() => expect(onChanged).toHaveBeenCalled())
+    expect(saveStoreView).toHaveBeenCalledWith('alpha', 'draft', { pointSize: 3 })
+    expect(updateDataset).not.toHaveBeenCalled()
+    expect(replaceDataset).not.toHaveBeenCalled()
+    expect(screen.queryByLabelText('Default view JSON')).toBeNull()
+  })
+
+  it("on a draft, shows the server's error and keeps the editor open", async () => {
+    saveStoreView.mockResolvedValue({ error: 'invalid default_view: unknown key foo' })
+    renderWith(<DefaultViewEditor dataset={ds()} store="draft" version={2} onChanged={async () => {}} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Edit JSON' }))
+    fireEvent.change(screen.getByLabelText('Default view JSON'), { target: { value: '{"foo": 1}' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Save JSON' }))
+    expect(await screen.findAllByText('invalid default_view: unknown key foo')).toHaveLength(1)
+    expect(screen.getByLabelText('Default view JSON')).toBeTruthy()
+  })
+
+  it('on a draft, a network failure shows its message and keeps the editor open', async () => {
+    saveStoreView.mockImplementation(() => Promise.reject(new Error('Failed to fetch')))
+    const onChanged = vi.fn(async () => {})
+    renderWith(<DefaultViewEditor dataset={ds()} store="draft" version={2} onChanged={onChanged} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Edit JSON' }))
+    fireEvent.change(screen.getByLabelText('Default view JSON'), { target: { value: '{"pointSize": 3}' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Save JSON' }))
+    expect(await screen.findAllByText('Failed to fetch')).toHaveLength(1)
+    expect(screen.getByLabelText('Default view JSON')).toBeTruthy()
+    expect(onChanged).not.toHaveBeenCalled()
+  })
+
+  it('on a draft, a network failure while clearing is shown', async () => {
+    saveStoreView.mockImplementation(() => Promise.reject(new Error('Failed to fetch')))
+    renderWith(<DefaultViewEditor dataset={ds({ default_view: view })} store="draft" version={2} onChanged={async () => {}} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Clear' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Clear default view' }))
+    expect(await screen.findByText('Failed to fetch')).toBeTruthy()
+  })
+
+  it('on a draft, a failed reload after saving warns and closes the editor', async () => {
+    saveStoreView.mockResolvedValue({ data: {} })
+    const onChanged = vi.fn(() => Promise.reject(new Error('stores down')))
+    renderWith(<DefaultViewEditor dataset={ds()} store="draft" version={2} onChanged={onChanged} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Edit JSON' }))
+    fireEvent.change(screen.getByLabelText('Default view JSON'), { target: { value: '{"pointSize": 3}' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Save JSON' }))
+    expect(await screen.findByText('Saved, but reloading failed: stores down')).toBeTruthy()
+    expect(screen.queryByLabelText('Default view JSON')).toBeNull()
+  })
+
+  it("on a draft, clearing clears the draft's view", async () => {
+    saveStoreView.mockResolvedValue({ data: {} })
+    renderWith(<DefaultViewEditor dataset={ds({ default_view: view })} store="draft" version={2} onChanged={async () => {}} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Clear' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Clear default view' }))
+    await waitFor(() => expect(saveStoreView).toHaveBeenCalledWith('alpha', 'draft', null))
+    expect(updateDataset).not.toHaveBeenCalled()
+  })
+
+  it('on a version that is not live, names it when saved and when clearing its view', async () => {
+    saveStoreView.mockResolvedValue({ data: {} })
+    renderWith(<DefaultViewEditor dataset={ds()} store="draft" version={2} onChanged={async () => {}} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Edit JSON' }))
+    fireEvent.change(screen.getByLabelText('Default view JSON'), { target: { value: '{"pointSize": 3}' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Save JSON' }))
+    // Toasts from earlier tests stay on screen; one of these is this save's.
+    expect((await screen.findAllByText('Saved to version 2')).length).toBeGreaterThan(0)
+    cleanup()
+    renderWith(<DefaultViewEditor dataset={ds({ default_view: view })} store="draft" version={2} onChanged={async () => {}} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Clear' }))
+    expect(await screen.findByText("Version 2 will open with the viewer's defaults.")).toBeTruthy()
+    expect(screen.queryByText(/this draft/)).toBeNull()
   })
 
   it('clears the default view after confirmation', async () => {

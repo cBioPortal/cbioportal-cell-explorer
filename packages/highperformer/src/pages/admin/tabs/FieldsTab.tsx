@@ -1,5 +1,7 @@
 import { useMemo, useState, type HTMLAttributes } from 'react'
-import { Card, Checkbox, Input, Space, Table, Tag, Typography } from 'antd'
+import { Link } from 'react-router-dom'
+import VersionTag from '../VersionTag'
+import { Alert, Card, Checkbox, Input, Space, Table, Tag, Typography, Collapse } from 'antd'
 import BindingPicker from '../BindingPicker'
 import { bindingState, isHarvested, usedBy } from '../filterMapping'
 import { DANGER, plural } from '../statusIcons'
@@ -91,7 +93,7 @@ function FieldValues({ dataset, field, binding }: { dataset: AdminDataset; field
         <Text style={{ color: DANGER }}>
           Column <Text code>{state.name}</Text>{' '}
           {state.problem === 'missing'
-            ? 'is missing in this store.'
+            ? 'is missing in this version.'
             : 'has no recorded values (over 1,000 categories or not categorical).'}
         </Text>
       )
@@ -113,12 +115,25 @@ interface FieldRow {
   binding: FieldBinding
 }
 
+interface Props {
+  /** The dataset as the selected store describes it (its own columns and links). */
+  dataset: AdminDataset
+  /** A draft store's id: links save to that draft. Absent for the live store. */
+  store?: string
+  /** The selected store's version, for the notes and messages; with `store`. */
+  version?: number
+  /** The selected version, tagged on this tab's main card; absent for the live version or a single version. */
+  tagVersion?: number
+  /** After a link is saved, so the page reloads the stores and the dataset. */
+  onChanged?: () => Promise<void>
+}
+
 /**
  * One dataset's fields: where each field's values come from (the single-dataset
  * version of a row in the Mapping grid on the Fields page), then the columns no
  * field uses. Mapping values to ontology terms is on the Ontology mapping tab.
  */
-export default function FieldsTab({ dataset }: { dataset: AdminDataset }) {
+export default function FieldsTab({ dataset, store, version, tagVersion, onChanged }: Props) {
   const { fields, reload } = useAdminContext()
   const [query, setQuery] = useState('')
   const [categoricalOnly, setCategoricalOnly] = useState(true)
@@ -147,9 +162,11 @@ export default function FieldsTab({ dataset }: { dataset: AdminDataset }) {
         size="small"
         title={
           <span>
-            Fields{' '}
+            Fields
+            <VersionTag version={tagVersion} />{' '}
             <Text type="secondary" style={{ fontSize: 12, fontWeight: 400 }}>
-              Where each field's values come from in this dataset. Changes save immediately.
+              These fields belong to the Cell Explorer schema, which is defined on the <Link to="/admin/fields">Fields page</Link>.
+              Cell Explorer uses them for filters, search and chat. Each field reads its values from a column in this dataset.
             </Text>
           </span>
         }
@@ -173,11 +190,11 @@ export default function FieldsTab({ dataset }: { dataset: AdminDataset }) {
               ),
             },
             {
-              title: 'Source',
+              title: 'Reads from',
               key: 'source',
               width: 300,
               render: (_, r) => (
-                <BindingPicker dataset={dataset} field={r.field} binding={r.binding} onSaved={() => reload()} />
+                <BindingPicker dataset={dataset} field={r.field} binding={r.binding} store={store} version={version} onSaved={() => (onChanged ?? reload)()} />
               ),
             },
             {
@@ -189,37 +206,49 @@ export default function FieldsTab({ dataset }: { dataset: AdminDataset }) {
         />
       </Card>
 
-      <Card
+      <Collapse
         size="small"
-        title={harvested ? `Other columns · ${shownOthers.length} of ${others.length}` : 'Other columns'}
-        extra={harvested && (
-          <Space wrap>
-            <Checkbox checked={categoricalOnly} onChange={(e) => setCategoricalOnly(e.target.checked)} aria-label="Categorical only">
-              Categorical only
-            </Checkbox>
-            <Input.Search placeholder="Search columns" allowClear size="small" value={query} onChange={(e) => setQuery(e.target.value)} style={{ width: 200 }} />
-          </Space>
-        )}
-        styles={{ body: { padding: 0 } }}
-      >
-        <div data-testid="other-columns">
-          {harvested ? (
-            <Table<ObsColumn>
-              size="small"
-              rowKey="name"
-              dataSource={shownOthers}
-              pagination={{ pageSize: 50, hideOnSinglePage: true, showSizeChanger: false }}
-              columns={[
-                { title: 'Column', key: 'name', width: 220, render: (_, c) => <Text code>{c.name}</Text> },
-                { title: 'Type', key: 'dtype', width: 110, render: (_, c) => <Text type="secondary">{c.dtype}</Text> },
-                { title: 'Values', key: 'values', render: (_, c) => <Values values={c.values} /> },
-              ]}
-            />
-          ) : (
-            <p style={{ margin: 12 }}>Not harvested yet</p>
-          )}
-        </div>
-      </Card>
+        style={{ background: '#fff' }}
+        items={[
+          {
+            key: 'others',
+            label: harvested ? `Other columns · ${others.length}` : 'Other columns',
+            styles: { body: { padding: 0 } },
+            children: (
+              <div data-testid="other-columns">
+                {harvested ? (
+                  <>
+                    <Space wrap style={{ padding: '8px 12px', width: '100%', justifyContent: 'space-between' }}>
+                      <Text type="secondary" style={{ fontSize: 12 }}>
+                        {`Columns no field reads from · showing ${shownOthers.length} of ${others.length}`}
+                      </Text>
+                      <Space wrap>
+                        <Checkbox checked={categoricalOnly} onChange={(e) => setCategoricalOnly(e.target.checked)} aria-label="Categorical only">
+                          Categorical only
+                        </Checkbox>
+                        <Input.Search placeholder="Search columns" allowClear size="small" value={query} onChange={(e) => setQuery(e.target.value)} style={{ width: 200 }} />
+                      </Space>
+                    </Space>
+                    <Table<ObsColumn>
+                      size="small"
+                      rowKey="name"
+                      dataSource={shownOthers}
+                      pagination={{ pageSize: 50, hideOnSinglePage: true, showSizeChanger: false }}
+                      columns={[
+                        { title: 'Column', key: 'name', width: 220, render: (_, c) => <Text code>{c.name}</Text> },
+                        { title: 'Type', key: 'dtype', width: 110, render: (_, c) => <Text type="secondary">{c.dtype}</Text> },
+                        { title: 'Values', key: 'values', render: (_, c) => <Values values={c.values} /> },
+                      ]}
+                    />
+                  </>
+                ) : (
+                  <p style={{ margin: 12 }}>Not harvested yet</p>
+                )}
+              </div>
+            ),
+          },
+        ]}
+      />
     </Space>
   )
 }

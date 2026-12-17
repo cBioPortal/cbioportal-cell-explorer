@@ -17,6 +17,8 @@ const vm = vi.hoisted(() => ({
   searchTerms: vi.fn(),
 }))
 vi.mock('./valueMapApi', () => vm)
+const getReference = vi.hoisted(() => vi.fn())
+vi.mock('./ontologyApi', () => ({ getReference }))
 
 const refreshMetadata = vi.hoisted(() => vi.fn())
 vi.mock('./saveDataset', () => ({ refreshMetadata }))
@@ -31,6 +33,7 @@ beforeAll(() => {
 })
 afterEach(cleanup)
 beforeEach(() => {
+  getReference.mockReset().mockResolvedValue({ sources: [], fields: [] })
   for (const f of Object.values(vm)) f.mockReset()
   vm.listMapHistory.mockResolvedValue([])
   vm.runSuggestions.mockResolvedValue({ batch_id: 'b1', applied: 8, skipped: [] })
@@ -89,7 +92,15 @@ function Location() {
   return <div data-testid="location">{useLocation().search}</div>
 }
 
-function renderTab(search = '', onOpen = vi.fn(), replaceDataset = vi.fn(), bindings: AdminDataset['bindings'] = [], onMapChanged = vi.fn()) {
+function renderTab(
+  search = '',
+  onOpen = vi.fn(),
+  replaceDataset = vi.fn(),
+  bindings: AdminDataset['bindings'] = [],
+  onMapChanged = vi.fn(),
+  store?: string,
+  tagVersion?: number,
+) {
   const value = {
     status: 'ready', replaceDataset, reload: vi.fn(), filters: [], saving: new Set<string>(), setSaving: () => {},
     datasets: [dataset], collections: [], datasources: [], fields,
@@ -97,7 +108,7 @@ function renderTab(search = '', onOpen = vi.fn(), replaceDataset = vi.fn(), bind
   const ui = (d: AdminDataset) => (
     <MemoryRouter initialEntries={[`/admin/datasets/alpha${search}`]}>
       <AdminDataContext.Provider value={value}>
-        <OntologyTab dataset={d} onOpen={onOpen} onMapChanged={onMapChanged} />
+        <OntologyTab dataset={d} onOpen={onOpen} onMapChanged={onMapChanged} store={store} tagVersion={tagVersion} />
         <Location />
       </AdminDataContext.Provider>
     </MemoryRouter>
@@ -131,12 +142,12 @@ describe('OntologyTab', () => {
     expect(screen.queryByTestId('attention-tissue')).toBeNull()
     expect(screen.queryByTestId('attention-disease')).toBeNull()
     expect(screen.getByTestId('attention-cancer_type')).toBeTruthy()
-    expect(screen.getByText('Bound fields')).toBeTruthy()
-    expect(screen.getByText('Not bound')).toBeTruthy()
-    expect(item('organism').textContent).toContain('set on Fields tab')
-    expect(item('is_primary').textContent).toContain('set on Fields tab')
+    expect(screen.getByText('Fields with values')).toBeTruthy()
+    expect(screen.getByText('No values')).toBeTruthy()
+    expect(item('organism').textContent).toContain('—')
+    expect(item('is_primary').textContent).toContain('—')
     expect(screen.queryByTestId('ontology-field-treatment')).toBeNull()
-    expect(vm.getValueMap).toHaveBeenCalledWith('alpha')
+    expect(vm.getValueMap).toHaveBeenCalledWith('alpha', undefined)
   })
 
   it('shows the selected field and writes it to the URL', async () => {
@@ -225,11 +236,11 @@ describe('OntologyTab', () => {
     await waitFor(() => expect(replaceDataset).toHaveBeenCalled())
   })
 
-  it('points to the Fields tab when nothing is bound', async () => {
+  it('points to the Fields tab when no field has values', async () => {
     vm.getValueMap.mockResolvedValue({ recorded: true, fields: [] })
     const { onOpen } = renderTab()
-    expect(await screen.findByText(/No fields bound\./)).toBeTruthy()
-    fireEvent.click(screen.getByText('Bind fields on the Fields tab.'))
+    expect(await screen.findByText(/No field has values to map\./)).toBeTruthy()
+    fireEvent.click(screen.getByText('Choose what each field reads from on the Field mapping tab.'))
     expect(onOpen).toHaveBeenCalledWith('fields')
   })
 
@@ -240,7 +251,7 @@ describe('OntologyTab', () => {
     await waitFor(() => expect(vm.listMapHistory).toHaveBeenCalledWith('alpha'))
     fireEvent.click(screen.getByRole('button', { name: 'Suggest all' }))
     await waitFor(() => expect(vm.getValueMap).toHaveBeenCalledTimes(2))
-    expect(vm.runSuggestions).toHaveBeenCalledWith('alpha', null)
+    expect(vm.runSuggestions).toHaveBeenCalledWith('alpha', null, undefined)
     await waitFor(() => expect(vm.listMapHistory).toHaveBeenCalledTimes(2))
   })
 
@@ -250,8 +261,45 @@ describe('OntologyTab', () => {
     expect(await heading()).toBe('Disease')
     fireEvent.click(screen.getByRole('button', { name: 'Confirm 3 suggestions' }))
     await waitFor(() => expect(vm.getValueMap).toHaveBeenCalledTimes(2))
-    expect(vm.confirmSuggestions).toHaveBeenCalledWith('alpha', 'disease', null)
+    expect(vm.confirmSuggestions).toHaveBeenCalledWith('alpha', 'disease', null, undefined)
     await waitFor(() => expect(vm.listMapHistory).toHaveBeenCalledTimes(2))
+  })
+
+  it("on a draft, reads the draft's values and suggests and confirms against them", async () => {
+    vm.getValueMap.mockResolvedValue(crcMap)
+    renderTab('', undefined, undefined, [], undefined, 'draft')
+    expect(await heading()).toBe('Disease')
+    expect(vm.getValueMap).toHaveBeenCalledWith('alpha', 'draft')
+    fireEvent.click(screen.getByRole('button', { name: 'Suggest all' }))
+    await waitFor(() => expect(vm.runSuggestions).toHaveBeenCalledWith('alpha', null, 'draft'))
+    await waitFor(() => expect(vm.getValueMap).toHaveBeenCalledTimes(2))
+    fireEvent.click(screen.getByRole('button', { name: 'Suggest' }))
+    await waitFor(() => expect(vm.runSuggestions).toHaveBeenCalledWith('alpha', 'disease', 'draft'))
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Confirm 3 suggestions' }).hasAttribute('disabled')).toBe(false))
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm 3 suggestions' }))
+    await waitFor(() => expect(vm.confirmSuggestions).toHaveBeenCalledWith('alpha', 'disease', null, 'draft'))
+  })
+
+  it('puts Suggest all under the field list, with no instruction bar above', async () => {
+    vm.getValueMap.mockResolvedValue(crcMap)
+    renderTab()
+    expect(await heading()).toBe('Disease')
+    const list = screen.getByText('Fields with values').closest('.ant-card') as HTMLElement
+    expect(within(list).getByRole('button', { name: 'Suggest all' })).toBeTruthy()
+    expect(screen.queryByText(/Map each field's values to ontology terms/)).toBeNull()
+  })
+
+  it('tags the values with their version only when there is more than one', async () => {
+    vm.getValueMap.mockResolvedValue(crcMap)
+    renderTab()
+    expect(await heading()).toBe('Disease')
+    expect(vm.getValueMap).toHaveBeenCalledWith('alpha', undefined)
+    expect(screen.queryByText(/Values from version/)).toBeNull()
+    cleanup()
+    renderTab('', undefined, undefined, [], undefined, 'draft', 2)
+    expect(await heading()).toBe('Disease')
+    expect(screen.getByTestId('ontology-pane-header').textContent).toContain('Values from version 2')
+    expect(screen.queryByText(/Ontology mappings are shared|this draft|live store/)).toBeNull()
   })
 
   it('starts restore at the shown field, after switching fields too', async () => {
@@ -276,20 +324,31 @@ describe('OntologyTab', () => {
     await act(async () => resolveFirst(crcMap))
     expect(await heading()).toBe('Tissue')
     // The older map listed Disease as bound; the newer one has it unbound.
-    expect(item('disease').textContent).toContain('set on Fields tab')
+    expect(item('disease').textContent).toContain('—')
   })
 
-  it('lists a field bound to an unusable column as bound, not "Not bound"', async () => {
+  it('lists a field reading from an unusable column under No values, with its reason', async () => {
     vm.getValueMap.mockResolvedValue(crcMap)
     renderTab('', vi.fn(), vi.fn(), [
       { field: 'organism', state: 'column', column: 'gone', constant: null, values: null, problem: 'missing' },
       { field: 'is_primary', state: 'none', column: null, constant: null, values: null, problem: null },
     ])
     await waitFor(() => expect(item('organism').textContent).toContain('column missing'))
-    expect(item('organism').textContent).not.toContain('set on Fields tab')
-    expect(item('is_primary').textContent).toContain('set on Fields tab')
-    const notBound = screen.getByText('Not bound')
-    expect(notBound.compareDocumentPosition(item('organism')) & Node.DOCUMENT_POSITION_PRECEDING).toBeTruthy()
+    expect(item('organism').textContent).not.toContain('—')
+    expect(item('is_primary').textContent).toContain('—')
+    const noValues = screen.getByText('No values')
+    expect(noValues.compareDocumentPosition(item('organism')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  })
+
+  it('links the ontology release to Reference data, with its full name on hover', async () => {
+    getReference.mockResolvedValue({ sources: [{ kind: 'ontology', name: 'MONDO', full_name: 'Mondo Disease Ontology', publisher: 'OBO Foundry' }], fields: [] })
+    vm.getValueMap.mockResolvedValue(crcMap)
+    renderTab()
+    expect(await heading()).toBe('Disease')
+    const link = screen.getByRole('link', { name: 'MONDO v2026-05-05' })
+    expect(link.getAttribute('href')).toBe('/admin/reference-data?source=MONDO')
+    fireEvent.mouseEnter(link)
+    expect(await screen.findByText(/Mondo Disease Ontology/)).toBeTruthy()
   })
 
   it('states the value count once', async () => {

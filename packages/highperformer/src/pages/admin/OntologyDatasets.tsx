@@ -59,7 +59,7 @@ function busiestField(r: CoverageRow): string | null {
 }
 
 function FieldCell({ f }: { f: Field | undefined }) {
-  if (!f || !f.bound) return <Text type="secondary">not bound</Text>
+  if (!f || !f.bound) return <Text type="secondary">—</Text>
   if (f.total == null) return <Text type="secondary">not recorded</Text>
   const notes = [f.suggested > 0 && `${f.suggested} sugg.`, f.unmapped > 0 && `${f.unmapped} unmapped`].filter(Boolean)
   return (
@@ -291,7 +291,7 @@ export default function OntologyDatasets() {
       ),
     },
     {
-      title: 'Level',
+      title: 'Readiness',
       key: 'level',
       render: (_, r) => {
         const why = r.coverage?.missing[0]?.text
@@ -365,9 +365,9 @@ export default function OntologyDatasets() {
         />
         <Space size="large" wrap style={{ marginTop: 12 }}>
           <Space>
-            <Text type="secondary">Level</Text>
+            <Text type="secondary">Readiness</Text>
             <Select
-              aria-label="Level"
+              aria-label="Readiness"
               value={level}
               onChange={setLevel}
               style={{ width: 160 }}

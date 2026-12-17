@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { Alert, Descriptions, Drawer, Table, Typography } from 'antd'
 import type { ColumnsType } from 'antd/es/table'
 import { getReference, getTermLabel } from './ontologyApi'
@@ -121,6 +122,16 @@ export default function OntologySources() {
   const [data, setData] = useState<{ sources: ReferenceSource[]; fields: ReferenceField[] } | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [open, setOpen] = useState<ReferenceSource | null>(null)
+  // ?source=CL opens that source's details: the Ontology mapping tab links here.
+  const [params, setParams] = useSearchParams()
+  const wanted = params.get('source')
+  useEffect(() => {
+    if (wanted && data) setOpen(data.sources.find((s) => s.name === wanted) ?? null)
+  }, [wanted, data])
+  const close = () => {
+    setOpen(null)
+    if (wanted) setParams((prev) => { const next = new URLSearchParams(prev); next.delete('source'); return next }, { replace: true })
+  }
 
   useEffect(() => {
     let stale = false
@@ -221,7 +232,7 @@ export default function OntologySources() {
       </Text>
       <Drawer
         open={open !== null}
-        onClose={() => setOpen(null)}
+        onClose={close}
         size="large"
         title={open ? `${open.name}: ${open.full_name}` : ''}
         destroyOnHidden

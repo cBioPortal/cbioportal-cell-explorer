@@ -1,8 +1,11 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Alert, Button, Form, Input, Popconfirm, Select, Space, Table, Tag, Typography } from 'antd'
+import { Alert, Button, Card, Form, Input, Select, Space, Table, Tag, Typography } from 'antd'
 import { harvestState, relativeTime } from '../adminFormat'
 import { addStore, deleteStore, refreshStore, type AdminStore, type StoreResult } from '../storesApi'
 import StoreComparePanel from '../StoreComparePanel'
+import { makeLiveWarnings } from '../versions'
+import VersionActions from '../VersionActions'
+import RemoveDataset from '../RemoveDataset'
 import type { AdminDataset, AdminDatasource, AdminField } from '../types'
 
 const { Text } = Typography
@@ -10,19 +13,21 @@ const { Text } = Typography
 interface Props {
   slug: string
   stores: AdminStore[]
+  /** The dataset as the live store describes it, for the Make live warnings. */
+  dataset?: AdminDataset
   datasources: AdminDatasource[]
   /** Called after any change so the caller reloads the stores. */
   onChanged: () => void
   /** Called when a row is clicked, to select that store in the page-wide selector. */
   onSelect?: (storeId: string) => void
-  /** The store the page shows; when inactive, it is compared with the active one. */
+  /** The store the page shows; when it isn't live, it is compared with the live one. */
   selected?: AdminStore
-  dataset?: AdminDataset
   fields?: AdminField[]
   onActivated?: () => void
 }
 
-/** Active first, then newest. */
+
+/** Live first, then newest. */
 function ordered(stores: AdminStore[]): AdminStore[] {
   return [...stores].sort(
     (a, b) => Number(b.is_active) - Number(a.is_active) || b.created_at.localeCompare(a.created_at),
@@ -49,7 +54,7 @@ function ExplorableCell({ store }: { store: AdminStore }) {
   )
 }
 
-export default function StoresTab({ slug, stores, datasources, onChanged, onSelect, selected, dataset, fields, onActivated }: Props) {
+export default function StoresTab({ slug, stores, dataset, datasources, onChanged, onSelect, selected, fields, onActivated }: Props) {
   const rows = useMemo(() => ordered(stores), [stores])
   const activeStore = rows.find((s) => s.is_active)
   const defaultSource = activeStore?.datasource_id ?? datasources[0]?.id
@@ -94,8 +99,8 @@ export default function StoresTab({ slug, stores, datasources, onChanged, onSele
 
   return (
     <div data-testid="stores-tab">
-      {selected && !selected.is_active && activeStore && dataset && fields && onActivated && (
-        <StoreComparePanel slug={slug} active={activeStore} candidate={selected} dataset={dataset} fields={fields} onActivated={onActivated} />
+      {selected && !selected.is_active && activeStore && fields && (
+        <StoreComparePanel active={activeStore} candidate={selected} fields={fields} />
       )}
       {error && <Alert type="error" showIcon title={error} closable={{ onClose: () => setError(null) }} style={{ marginBottom: 12 }} />}
       <Table<AdminStore>
@@ -105,6 +110,16 @@ export default function StoresTab({ slug, stores, datasources, onChanged, onSele
         dataSource={rows}
         onRow={(s) => ({ onClick: () => onSelect?.(s.id), style: onSelect ? { cursor: 'pointer' } : undefined })}
         columns={[
+          {
+            title: 'Version',
+            key: 'version',
+            render: (_, s) => (
+              <Space size={6}>
+                {s.version}
+                {s.is_active && <Tag color="green" style={{ marginInlineEnd: 0 }}>Live</Tag>}
+              </Space>
+            ),
+          },
           { title: 'Label', key: 'label', render: (_, s) => s.label ?? '—' },
           {
             title: 'Path',
@@ -117,29 +132,32 @@ export default function StoresTab({ slug, stores, datasources, onChanged, onSele
             ),
           },
           { title: 'Created', key: 'created', render: (_, s) => relativeTime(s.created_at) },
-          { title: 'Status', key: 'status', render: (_, s) => (s.is_active ? <Tag color="green">Active</Tag> : null) },
+          {
+            title: 'Last live',
+            key: 'last_live',
+            render: (_, s) => (s.is_active ? 'Now' : s.last_live_at ? relativeTime(s.last_live_at) : '—'),
+          },
           { title: 'Harvest', key: 'harvest', render: (_, s) => <HarvestCell store={s} /> },
           { title: 'Opens in viewer', key: 'explorable', render: (_, s) => <ExplorableCell store={s} /> },
           {
             title: '',
             key: 'actions',
             render: (_, s) => (
-              <Space size={4} onClick={(e) => e.stopPropagation()}>
-                <Button size="small" loading={busy === s.id} onClick={() => run(s.id, () => refreshStore(slug, s.id))}>
-                  Refresh
-                </Button>
-                {!s.is_active && (
-                  <Popconfirm
-                    title="Delete this store?"
-                    description="Its metadata is removed. The Zarr files are untouched."
-                    onConfirm={() => run(s.id, () => deleteStore(slug, s.id))}
-                  >
-                    <Button size="small" danger>
-                      Delete
-                    </Button>
-                  </Popconfirm>
-                )}
-              </Space>
+              // The menu opens in a portal; its clicks still bubble here, so keep them off the row.
+              <span onClick={(e) => e.stopPropagation()}>
+                <VersionActions
+                  slug={slug}
+                  store={s}
+                  busy={busy === s.id}
+                  onRefresh={() => void run(s.id, () => refreshStore(slug, s.id))}
+                  onDelete={() => void run(s.id, () => deleteStore(slug, s.id))}
+                  makeLive={
+                    onActivated
+                      ? { checks: dataset && fields ? makeLiveWarnings(dataset, s, fields) : [], liveVersion: activeStore?.version, onActivated }
+                      : undefined
+                  }
+                />
+              </span>
             ),
           },
         ]}
@@ -165,10 +183,15 @@ export default function StoresTab({ slug, stores, datasources, onChanged, onSele
         </Form.Item>
         <Form.Item>
           <Button type="primary" htmlType="submit" loading={adding} disabled={!datasourceId || !path.trim()}>
-            Add store
+            Add version
           </Button>
         </Form.Item>
       </Form>
+      {dataset && (
+        <Card size="small" title="Remove dataset" style={{ marginTop: 24 }}>
+          <RemoveDataset dataset={dataset} />
+        </Card>
+      )}
     </div>
   )
 }

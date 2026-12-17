@@ -156,7 +156,7 @@ describe('OntologyDatasets, no term chosen', () => {
   it('filters by level', async () => {
     renderIt()
     await screen.findByText('CRC atlas')
-    fireEvent.mouseDown(screen.getByLabelText('Level'))
+    fireEvent.mouseDown(screen.getByLabelText('Readiness'))
     fireEvent.click(await screen.findByTitle('Ontology mapped'))
     expect(slugs()).toEqual(['all'])
   })
@@ -183,13 +183,13 @@ describe('OntologyDatasets, no term chosen', () => {
     expect(slugs()).toEqual(['crc', 'all', 'pbmc'])
   })
 
-  it('says not recorded and not bound', async () => {
+  it('says not recorded, and shows a dash for a field with no column', async () => {
     renderIt()
     await screen.findByText('PBMC')
     const r = tr('pbmc')
     expect(within(r).getByText('not recorded')).toBeTruthy()
-    expect(within(r).getAllByText('not bound')).toHaveLength(4)
-    expect(within(r).getAllByText('—').length).toBeGreaterThanOrEqual(2)
+    // Four fields with no column, plus the two dashes the row already had.
+    expect(within(r).getAllByText('—')).toHaveLength(6)
   })
 
   it('explains the level on hover', async () => {
@@ -241,7 +241,7 @@ describe('OntologyDatasets, terms chosen', () => {
     renderIt(both)
     await waitFor(() => expect(slugs()).toEqual(['all', 'mac', 'crc']))
     const heads = screen.getAllByRole('columnheader').map((h) => h.textContent)
-    expect(heads.slice(0, 4)).toEqual(['Dataset', 'Level', 'macrophage', 'neuroblastoma'])
+    expect(heads.slice(0, 4)).toEqual(['Dataset', 'Readiness', 'macrophage', 'neuroblastoma'])
     expect(heads).toContain('Cell type')
     expect(heads.slice(-3)).toEqual(['To confirm', 'Flagged', 'Last change'])
     const all = tr('all')
@@ -329,10 +329,10 @@ describe('OntologyDatasets, terms chosen', () => {
   })
 
   describe('filters still apply', () => {
-    it('Level', async () => {
+    it('Readiness', async () => {
       renderIt(both)
       await waitFor(() => expect(slugs()).toEqual(['all', 'mac', 'crc']))
-      fireEvent.mouseDown(screen.getByLabelText('Level'))
+      fireEvent.mouseDown(screen.getByLabelText('Readiness'))
       fireEvent.click(await screen.findByTitle('Core fields linked'))
       expect(slugs()).toEqual(['mac', 'crc'])
     })

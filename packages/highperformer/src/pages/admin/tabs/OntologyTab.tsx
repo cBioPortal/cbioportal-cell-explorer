@@ -1,11 +1,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
-import { useSearchParams } from 'react-router-dom'
-import { Alert, Button, Card, Space, Typography, message } from 'antd'
+import VersionTag from '../VersionTag'
+import { Link, useSearchParams } from 'react-router-dom'
+import { Button, Card, Space, Typography, message, Tooltip } from 'antd'
 import MapHistoryCard from '../MapHistoryCard'
 import StoreRefreshButton from '../StoreRefreshButton'
 import { useAdminContext } from '../useAdminData'
 import ValueMapTable from '../ValueMapTable'
 import { getValueMap, runSuggestions } from '../valueMapApi'
+import { getReference } from '../ontologyApi'
 import type { AdminDataset, FieldMap, ValueMap } from '../types'
 
 const { Text, Title } = Typography
@@ -40,18 +42,57 @@ function Dot({ testId }: { testId: string }) {
 }
 
 /** Where the field's values come from, and the ontology release; the value count is on the table. */
-function Source({ map }: { map: FieldMap }) {
+/** Each ontology's full name and publisher, for the hover on its release. Empty until loaded, or if it fails. */
+function useSourceNames(): Map<string, string> {
+  const [names, setNames] = useState<Map<string, string>>(new Map())
+  useEffect(() => {
+    let stale = false
+    getReference()
+      .then((r) => { if (!stale) setNames(new Map(r.sources.map((s) => [s.name, `${s.full_name} (${s.publisher})`]))) })
+      .catch(() => {})
+    return () => { stale = true }
+  }, [])
+  return names
+}
+
+/** One release, e.g. "CL v2026-03-26": links to that ontology on Reference data; the full name shows on hover. */
+function Release({ text, names }: { text: string; names: Map<string, string> }) {
+  const name = text.split(' ')[0]
+  const full = names.get(name)
+  return (
+    <Tooltip title={full ? `${full}. Opens its details in Reference data.` : 'Opens its details in Reference data.'}>
+      <Link to={`/admin/reference-data?source=${encodeURIComponent(name)}`}>{text}</Link>
+    </Tooltip>
+  )
+}
+
+function Source({ map, names }: { map: FieldMap; names: Map<string, string> }) {
+  const releases = map.release ? map.release.split(', ') : []
   return (
     <Text type="secondary" style={{ fontSize: 12 }}>
-      {map.constant != null ? 'constant ' : 'from column '}
+      {map.constant != null ? 'constant ' : 'reads from '}
       <Text code>{map.constant ?? map.column}</Text>
-      {map.release && ` · ${map.release}`}
+      {releases.map((r, i) => (
+        <span key={r}>
+          {i === 0 ? ' · ' : ', '}
+          <Release text={r} names={names} />
+        </span>
+      ))}
     </Text>
   )
 }
 
 interface Props {
+  /** The dataset as the selected store describes it (its own columns and links). */
   dataset: AdminDataset
+  /** A draft store's id: values come from that draft. Absent for the live store. */
+  store?: string
+  /** The selected store's version, for the notes and messages; with `store`. */
+  version?: number
+  /** The selected version, tagged on the values that come from it; absent with one version. */
+  tagVersion?: number
+  /** After the selected store's metadata is refreshed, so the page reloads the stores and the dataset. */
+  onChanged?: () => Promise<void>
   /** Open another tab of the dataset page. */
   onOpen: (tab: string) => void
   /** After a value-map change, so the page can refresh the level. */
@@ -59,9 +100,10 @@ interface Props {
 }
 
 /** One dataset's ontology mapping: pick a bound field, map its values to terms, see and undo changes. */
-export default function OntologyTab({ dataset, onOpen, onMapChanged }: Props) {
+export default function OntologyTab({ dataset, store, tagVersion, onChanged, onOpen, onMapChanged }: Props) {
   const { fields } = useAdminContext()
   const [params, setParams] = useSearchParams()
+  const sourceNames = useSourceNames()
   const [valueMap, setValueMap] = useState<ValueMap | null>(null)
   const [mapError, setMapError] = useState<string | null>(null)
   const [suggesting, setSuggesting] = useState(false)
@@ -73,14 +115,14 @@ export default function OntologyTab({ dataset, onOpen, onMapChanged }: Props) {
   const loadMap = useCallback(async () => {
     const id = ++latestLoad.current
     try {
-      const map = await getValueMap(dataset.slug)
+      const map = await getValueMap(dataset.slug, store)
       if (latestLoad.current !== id) return
       setValueMap(map)
       setMapError(null)
     } catch (e) {
       if (latestLoad.current === id) setMapError(e instanceof Error ? e.message : String(e))
     }
-  }, [dataset.slug])
+  }, [dataset.slug, store])
   const mapChanged = useCallback(async () => {
     await loadMap()
     setHistoryTick((n) => n + 1)
@@ -99,7 +141,7 @@ export default function OntologyTab({ dataset, onOpen, onMapChanged }: Props) {
   const suggestAll = async () => {
     setSuggesting(true)
     try {
-      await runSuggestions(dataset.slug, null)
+      await runSuggestions(dataset.slug, null, store)
       await mapChanged()
     } catch (e) {
       message.error(e instanceof Error ? e.message : String(e))
@@ -123,7 +165,7 @@ export default function OntologyTab({ dataset, onOpen, onMapChanged }: Props) {
   const listed = mappable(valueMap)
   const waiting = valueMap.fields.filter((m) => !listed.includes(m))
   const inMap = new Set(valueMap.fields.map((m) => m.field))
-  // A field bound to a column that is missing or can't be used is bound, just not mappable.
+  // A field reading from a column that is missing or can't be used has no values, for a different reason.
   const problems = new Map((dataset.bindings ?? []).filter((b) => b.problem).map((b) => [b.field, b.problem]))
   const schemaOut = fields.filter((f) => f.kind === 'schema' && !inMap.has(f.key))
   const broken = schemaOut.filter((f) => problems.has(f.key))
@@ -134,31 +176,24 @@ export default function OntologyTab({ dataset, onOpen, onMapChanged }: Props) {
   if (valueMap.fields.length === 0) {
     return (
       <Text type="secondary">
-        No fields bound. <a onClick={() => onOpen('fields')}>Bind fields on the Fields tab.</a>
+        No field has values to map. <a onClick={() => onOpen('fields')}>Choose what each field reads from on the Field mapping tab.</a>
       </Text>
     )
   }
 
   return (
     <Space orientation="vertical" size="middle" style={{ width: '100%' }}>
-      <Alert
-        type="info"
-        title="Map each field's values to ontology terms. Suggestions are never used until confirmed."
-        action={valueMap.recorded && (
-          <Button size="small" loading={suggesting} onClick={() => void suggestAll()}>Suggest all</Button>
-        )}
-      />
       {valueMap.recorded === false && (
         <Space size={8}>
           <Text type="secondary">Values not recorded yet — refresh this dataset's metadata.</Text>
-          <StoreRefreshButton dataset={dataset} />
+          <StoreRefreshButton dataset={dataset} store={store ? { id: store, is_active: false } : undefined} onRefreshed={() => void onChanged?.()} />
         </Space>
       )}
       {mapError && <Text type="danger">{`Value map: ${mapError}`}</Text>}
 
       <div style={{ display: 'flex', gap: 14, alignItems: 'flex-start' }}>
         <Card size="small" style={{ width: 220, flex: 'none' }} styles={{ body: { padding: '4px 0' } }}>
-          <Text type="secondary" style={GROUP}>Bound fields</Text>
+          <Text type="secondary" style={GROUP}>Fields with values</Text>
           {listed.map((m) => {
             const on = m.field === selected
             return (
@@ -178,6 +213,7 @@ export default function OntologyTab({ dataset, onOpen, onMapChanged }: Props) {
               </div>
             )
           })}
+          {(waiting.length > 0 || broken.length > 0 || unbound.length > 0) && <Text type="secondary" style={GROUP}>No values</Text>}
           {waiting.map((m) => (
             <div key={m.field} data-testid={`ontology-field-${m.field}`} style={ITEM}>
               <Text type="secondary">{labelOf(m.field)}</Text>
@@ -190,23 +226,34 @@ export default function OntologyTab({ dataset, onOpen, onMapChanged }: Props) {
               <Text type="warning" style={{ fontSize: 12 }}>{problems.get(f.key) === 'missing' ? 'column missing' : "column can't be used"}</Text>
             </div>
           ))}
-          {unbound.length > 0 && <Text type="secondary" style={GROUP}>Not bound</Text>}
           {unbound.map((f) => (
             <div key={f.key} data-testid={`ontology-field-${f.key}`} style={ITEM}>
               <Text type="secondary">{f.label}</Text>
-              <Text type="secondary" style={{ fontSize: 12 }}>set on Fields tab</Text>
+              <Text type="secondary" style={{ fontSize: 12 }}>—</Text>
             </div>
           ))}
+          {valueMap.recorded && listed.length > 0 && (
+            <div style={{ padding: '8px 10px 6px', borderTop: '1px solid #f0f0f0', marginTop: 4 }}>
+              <Tooltip title="Suggests terms for every field with values. Suggestions are not used until they are confirmed.">
+                <Button size="small" block loading={suggesting} onClick={() => void suggestAll()}>
+                  Suggest all
+                </Button>
+              </Tooltip>
+            </div>
+          )}
         </Card>
 
         <div style={{ flex: 1, minWidth: 0 }}>
           {shown && (
             <Space orientation="vertical" size="middle" style={{ width: '100%' }}>
               <Card size="small">
-                <Title level={5} style={{ margin: 0 }} data-testid="ontology-pane-title">{labelOf(shown.field)}</Title>
-                <div style={{ marginBottom: 10 }}><Source map={shown} /></div>
+                <div data-testid="ontology-pane-header" style={{ display: 'flex', alignItems: 'baseline', flexWrap: 'wrap', columnGap: 10, marginBottom: 10 }}>
+                  <Title level={5} style={{ margin: 0 }} data-testid="ontology-pane-title">{labelOf(shown.field)}</Title>
+                  <Source map={shown} names={sourceNames} />
+                  <VersionTag version={tagVersion} prefix="Values from version" />
+                </div>
                 {/* Keyed by field so the status filter starts at All for each field. */}
-                <ValueMapTable key={shown.field} slug={dataset.slug} map={shown} onChanged={mapChanged} />
+                <ValueMapTable key={shown.field} slug={dataset.slug} store={store} map={shown} onChanged={mapChanged} />
               </Card>
               <MapHistoryCard
                 slug={dataset.slug}

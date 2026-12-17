@@ -1,3 +1,4 @@
+import VersionTag from '../VersionTag'
 import { useState, type ReactNode } from 'react'
 import { Button, Card, Space, Table, Tag, Typography } from 'antd'
 import { columnSpeeds, type ColumnSpeed, type Speed } from '../strataSpeed'
@@ -25,6 +26,7 @@ const NEVER = 'Custom cell selections (e.g. lasso), medians and quantiles, and p
  */
 export default function StrataGuide({
   dataset,
+  tagVersion,
   counts = null,
   countsError = null,
   loadSample,
@@ -33,6 +35,8 @@ export default function StrataGuide({
   afterDiagram,
 }: {
   dataset: AdminDataset
+  /** The selected version, tagged on the title; absent for the live version or a single version. */
+  tagVersion?: number
   counts?: GroupCounts | null
   countsError?: string | null
   loadSample?: () => Promise<RawSample>
@@ -70,7 +74,8 @@ export default function StrataGuide({
         title={
           <div style={{ padding: '4px 0' }}>
             <div>
-              Strata tables <StrataHelp dataset={dataset} counts={counts} countsError={countsError} loadSample={loadSample} />
+              Strata tables
+              <VersionTag version={tagVersion} /> <StrataHelp dataset={dataset} counts={counts} countsError={countsError} loadSample={loadSample} />
             </div>
             {hasStrata && (
               <Text type="secondary" style={{ fontSize: 12, fontWeight: 'normal' }}>

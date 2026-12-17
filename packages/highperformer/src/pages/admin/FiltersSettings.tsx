@@ -36,7 +36,7 @@ interface Confirm {
   onOk: () => Promise<unknown>
 }
 
-/** Which fields the homepage bar filters by, in what order. Field details live on the Fields tab. */
+/** Which fields the homepage bar filters by, in what order. Shown above the field list on the Fields page. */
 export default function FiltersSettings() {
   const { datasets, fields, filters, reload } = useAdminContext()
   const [busy, setBusy] = useState(false)
@@ -190,10 +190,8 @@ export default function FiltersSettings() {
       <Space orientation="vertical" size={12} style={{ width: '100%' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 12 }}>
           <div>
-            <Title level={5} style={{ margin: 0 }}>Main filters</Title>
-            <Text type="secondary">
-              The fields the homepage sidebar filters by, in this order. Edit a field on the Fields tab.
-            </Text>
+            <Title level={5} style={{ margin: 0 }}>Homepage filters</Title>
+            <Text type="secondary">The fields the homepage sidebar filters by, in this order.</Text>
           </div>
           <Button icon={<PlusOutlined />} disabled={busy || candidates.length === 0} onClick={() => setAdding(true)}>
             Add a field as filter

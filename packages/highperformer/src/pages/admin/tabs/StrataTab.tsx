@@ -1,10 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Alert, Button, Card, Collapse, Space, Tag, Typography } from 'antd'
+import { Alert, Button, Card, Space, Tag, Typography } from 'antd'
 import { openDatasetStores, type DatasetStores } from '../openDatasetStores'
 import type { AdminStore } from '../storesApi'
 import StrataExplorer, { type GeneSums } from './StrataExplorer'
 import StrataGuide from './StrataGuide'
-import StrataPlanner from './StrataPlanner'
 import { geneNames, loadRawSample } from '../rawSample'
 import GeneSearch, { type PickedGene } from './GeneSearch'
 import { geneReadSize, loadGeneByGroup } from '../geneByGroup'
@@ -17,8 +16,8 @@ interface Props {
   /** The datasource of `store`. */
   datasource: AdminDatasource
   store: AdminStore
-  /** After the planner adds the new store: open it. */
-  onStoreAdded?: (id: string) => void
+  /** The selected version, tagged on this tab's main card; absent for the live version or a single version. */
+  tagVersion?: number
 }
 
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e))
@@ -31,7 +30,7 @@ const sameColumns = (a: string[], b: string[]) => a.length === b.length && a.eve
  * table's groups are sums of its rows. A looked-up gene is read from the raw
  * data (its column plus the grouping columns) and summed into the same rows.
  */
-export default function StrataTab({ dataset: activeDataset, datasource, store, onStoreAdded = () => {} }: Props) {
+export default function StrataTab({ dataset: activeDataset, datasource, store, tagVersion }: Props) {
   // The dataset as the selected store describes it (summary, strata).
   const dataset = useMemo(() => ({ ...activeDataset, metadata: store.metadata, path: store.path }), [activeDataset, store])
   // The selected store's gene symbol column (null: the var index).
@@ -140,17 +139,14 @@ export default function StrataTab({ dataset: activeDataset, datasource, store, o
   if (strata == null) {
     return (
       <>
-        <p>Unknown: not harvested yet, or the strata read failed. Use Refresh metadata on the Overview tab, then check the server logs.</p>
+        <p>Unknown: not harvested yet, or the strata read failed. Use Refresh on the Versions tab, then check the server logs.</p>
       </>
     )
   }
   if (!atomic && strata.coarse.length === 0) {
     return (
       <Space orientation="vertical" size="middle" style={{ width: '100%' }}>
-        <StrataGuide dataset={dataset} />
-        <Card size="small" title="Plan strata tables">
-          <StrataPlanner dataset={dataset} store={store} mode="new" openStores={getStores} onStoreAdded={onStoreAdded} />
-        </Card>
+        <StrataGuide dataset={dataset} tagVersion={tagVersion} />
       </Space>
     )
   }
@@ -223,6 +219,7 @@ export default function StrataTab({ dataset: activeDataset, datasource, store, o
     <Space orientation="vertical" size="middle" style={{ width: '100%' }}>
       <StrataGuide
         dataset={dataset}
+        tagVersion={tagVersion}
         counts={counts}
         countsError={openError ?? countsError}
         loadSample={atomic ? () => getStores().then((st) => loadRawSample(st.adata, atomic.axes, symbolColumn)) : undefined}
@@ -230,19 +227,6 @@ export default function StrataTab({ dataset: activeDataset, datasource, store, o
         onSelectTable={atomic ? selectTable : undefined}
         afterDiagram={groups}
       />
-      {atomic && (
-        <Collapse
-          items={[
-            {
-              key: 'shortcut',
-              label: 'Add a shortcut table',
-              children: (
-                <StrataPlanner dataset={dataset} store={store} mode="shortcut" counts={counts} openStores={getStores} onStoreAdded={onStoreAdded} />
-              ),
-            },
-          ]}
-        />
-      )}
     </Space>
   )
 }

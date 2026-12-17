@@ -10,11 +10,11 @@ export const PROBLEMS: Problem[] = ['harvest-error', 'missing-filters', 'not-har
 /** What each problem means and where it is fixed, shown on the problem buttons. */
 export const PROBLEM_HELP: Record<Problem, string> = {
   'harvest-error': 'The last metadata read from the store failed. Open a dataset to see the error and its logs, then refresh.',
-  'missing-filters': "◇ marks datasets where a homepage filter has no source or a broken one. Set it on the dataset's Fields tab.",
+  'missing-filters': "◇ marks datasets where a homepage filter has no column assigned, or one that cannot be used. Set it on the dataset's Field mapping tab.",
   'not-harvested': 'Metadata has never been read from the store. Open a dataset and refresh it.',
   'strata-unknown': "The strata read failed or hasn't run. Refresh the dataset, then check its Strata tab.",
   'no-strata': "No strata tables, so grouped questions scan the raw data. See the dataset's Strata tab.",
-  private: "Only admins and the listed roles can open these. Change access on the dataset's Config tab.",
+  private: "Only admins and the listed roles can open these. Change access on the dataset's Overview tab.",
 }
 
 /** The dataset tab that fixes each problem; dataset links open there while the problem filter is on. */
@@ -24,7 +24,7 @@ export const PROBLEM_FIX: Record<Problem, { tab: string; section?: DiagnosticSec
   'not-harvested': { tab: 'overview' },
   'strata-unknown': { tab: 'strata' },
   'no-strata': { tab: 'strata' },
-  private: { tab: 'config' },
+  private: { tab: 'overview' },
 }
 
 /** Link to a dataset, opening the tab that fixes `problem` when one is given. */

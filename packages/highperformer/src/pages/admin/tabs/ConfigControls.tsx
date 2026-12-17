@@ -1,8 +1,10 @@
 import { Fragment, useEffect, useState } from 'react'
+import { versionName } from '../versions'
 import { Link } from 'react-router-dom'
 import { Alert, Button, Input, Modal, Segmented, Select, Space, Switch, Typography, message } from 'antd'
 import { roleHref } from '../AdminRole'
 import { listRoles, type RoleSummary } from '../rolesApi'
+import { saveStoreView } from '../storesApi'
 import { updateDataset, type DatasetPatch } from '../saveDataset'
 import { WARN, plural } from '../statusIcons'
 import type { AdminDataset } from '../types'
@@ -345,12 +347,49 @@ function parseView(text: string): Parsed {
   return { ok: true, value: value as Record<string, unknown> }
 }
 
-export function DefaultViewEditor({ dataset }: { dataset: AdminDataset }) {
+/** The default view as the store being shown has it; on a store that isn't live (`store`), edits save to that store only. */
+export function DefaultViewEditor({
+  dataset,
+  store,
+  version,
+  onChanged,
+}: {
+  dataset: AdminDataset
+  store?: string
+  /** The store's version, for the messages; with `store`. */
+  version?: number
+  onChanged?: () => Promise<void>
+}) {
   const { saving, save } = useDatasetSave(dataset)
+  const { setSaving } = useAdminContext()
   const [draft, setDraft] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [clearing, setClearing] = useState(false)
   const view = dataset.default_view as Record<string, unknown> | null
+
+  /** Resolves null when saved, else the error (also toasted unless `toastError` is false). */
+  const saveView = async (next: Record<string, unknown> | null, { toastError = true } = {}): Promise<string | null> => {
+    if (!store) return save({ default_view: next }, { toastError })
+    const text = (e: unknown) => (e instanceof Error ? e.message : String(e))
+    setSaving(dataset.slug, true)
+    try {
+      // A network failure reads like an HTTP one.
+      const r = await saveStoreView(dataset.slug, store, next).catch((e: unknown) => ({ error: text(e) }))
+      if ('error' in r) {
+        if (toastError) message.error(r.error)
+        return r.error
+      }
+      message.success(`Saved to ${versionName(version)}`)
+      try {
+        await onChanged?.()
+      } catch (e) {
+        message.warning(`Saved, but reloading failed: ${text(e)}`)
+      }
+      return null
+    } finally {
+      setSaving(dataset.slug, false)
+    }
+  }
 
   const open = () => {
     setError(null)
@@ -364,7 +403,7 @@ export function DefaultViewEditor({ dataset }: { dataset: AdminDataset }) {
     setError(null)
     // An empty object means "no default"; store null so the admin view says so.
     const next = Object.keys(parsed.value).length === 0 ? null : parsed.value
-    const failure = await save({ default_view: next }, { toastError: false })
+    const failure = await saveView(next, { toastError: false })
     if (failure == null) setDraft(null)
     else setError(failure)
   }
@@ -429,12 +468,12 @@ export function DefaultViewEditor({ dataset }: { dataset: AdminDataset }) {
         okButtonProps={{ danger: true }}
         onOk={() => {
           setClearing(false)
-          void save({ default_view: null })
+          void saveView(null)
         }}
         onCancel={() => setClearing(false)}
         destroyOnHidden
       >
-        Visitors will see the viewer's defaults for this dataset.
+        {store ? `${versionName(version).replace(/^./, (c) => c.toUpperCase())} will open with the viewer's defaults.` : "Visitors will see the viewer's defaults for this dataset."}
       </Modal>
     </Space>
   )

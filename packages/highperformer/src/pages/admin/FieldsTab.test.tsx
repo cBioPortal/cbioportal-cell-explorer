@@ -103,7 +103,15 @@ function ds(obs_columns: ObsColumn[] | null, bindings: B[] = sampleBindings): Ad
   } as unknown as AdminDataset
 }
 
-function renderTab(dataset: AdminDataset, reload = vi.fn(async () => {}), replaceDataset = vi.fn()) {
+/** Opens the Other columns section, which starts closed. */
+const openOthers = () => fireEvent.click(screen.getByRole('button', { name: /Other columns/ }))
+
+function renderTab(
+  dataset: AdminDataset,
+  reload = vi.fn(async () => {}),
+  replaceDataset = vi.fn(),
+  props: { store?: string; version?: number; onChanged?: () => Promise<void> } = {},
+) {
   const value = {
     status: 'ready', replaceDataset, reload, filters: [], saving: new Set<string>(), setSaving: () => {},
     datasets: [dataset], collections: [], datasources: [], fields,
@@ -111,7 +119,7 @@ function renderTab(dataset: AdminDataset, reload = vi.fn(async () => {}), replac
   const ui = (d: AdminDataset) => (
     <MemoryRouter>
       <AdminDataContext.Provider value={value}>
-        <FieldsTab dataset={d} />
+        <FieldsTab dataset={d} {...props} />
       </AdminDataContext.Provider>
     </MemoryRouter>
   )
@@ -127,7 +135,9 @@ describe('FieldsTab', () => {
     const keys = screen.getAllByTestId(/^field-/).map((el) => el.dataset.testid)
     expect(keys).toEqual(sampleBindings.map((b) => `field-${b.field}`))
     for (const f of fields) expect(within(row(f.key)).getByLabelText(`${f.label} source`)).toBeTruthy()
-    expect(screen.getByText("Where each field's values come from in this dataset. Changes save immediately.")).toBeTruthy()
+    const head = screen.getByRole('link', { name: 'Fields page' }).closest('.ant-card-head-title') as HTMLElement
+    expect(head.textContent).toContain('These fields belong to the Cell Explorer schema, which is defined on the Fields page.')
+    expect(screen.getByRole('link', { name: 'Fields page' }).getAttribute('href')).toBe('/admin/fields')
   })
 
   it('tags the four turned-on filters', () => {
@@ -156,7 +166,7 @@ describe('FieldsTab', () => {
 
   it('says when the bound column is missing in this store', () => {
     renderTab(ds(sample))
-    expect(row('cancer_type').textContent).toContain('Column gone is missing in this store.')
+    expect(row('cancer_type').textContent).toContain('Column gone is missing in this version.')
   })
 
   it('says when the bound column cannot feed a field', () => {
@@ -198,11 +208,37 @@ describe('FieldsTab', () => {
     fireEvent.change(input, { target: { value: 'Homo sapiens' } })
     fireEvent.keyDown(input, { key: 'Enter', code: 'Enter' })
     await waitFor(() => expect(reload).toHaveBeenCalled())
-    expect(setBinding).toHaveBeenCalledWith('alpha', 'organism', { state: 'constant', constant: 'Homo sapiens' })
+    expect(setBinding).toHaveBeenCalledWith('alpha', 'organism', { state: 'constant', constant: 'Homo sapiens' }, undefined)
+  })
+
+  it('on a draft, saves the link to that draft and reloads through the page', async () => {
+    const onChanged = vi.fn(async () => {})
+    const { reload } = renderTab(ds(sample, [{ field: 'organism' }]), undefined, undefined, { store: 'draft', onChanged })
+    fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Organism source' }))
+    fireEvent.click(await screen.findByText('Constant…'))
+    const input = await screen.findByRole('textbox', { name: 'Organism constant' })
+    fireEvent.change(input, { target: { value: 'Homo sapiens' } })
+    fireEvent.keyDown(input, { key: 'Enter', code: 'Enter' })
+    await waitFor(() => expect(onChanged).toHaveBeenCalled())
+    expect(setBinding).toHaveBeenCalledWith('alpha', 'organism', { state: 'constant', constant: 'Homo sapiens' }, 'draft')
+    expect(reload).not.toHaveBeenCalled()
+  })
+
+  it('shows no note about versions; the page tags the tab instead', () => {
+    renderTab(ds(sample), undefined, undefined, { store: 'draft', version: 2 })
+    expect(screen.queryByText(/column links apply to|this draft|active store|activate it/)).toBeNull()
+  })
+
+  it('keeps Other columns closed, showing how many there are, until opened', () => {
+    renderTab(ds(sample))
+    expect(screen.queryByTestId('other-columns')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: /Other columns · \d+/ }))
+    expect(within(screen.getByTestId('other-columns')).getByText('ALK_Status')).toBeTruthy()
   })
 
   it('lists other columns (bound to no field), categorical by default', () => {
     renderTab(ds(sample))
+    openOthers()
     const other = screen.getByTestId('other-columns')
     expect(within(other).getByText('ALK_Status')).toBeTruthy()
     expect(within(other).getByText('cell_type')).toBeTruthy()
@@ -216,6 +252,7 @@ describe('FieldsTab', () => {
 
   it('searches other columns', () => {
     renderTab(ds([...sample, col('leiden', 'categorical', ['0'])]))
+    openOthers()
     fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'lei' } })
     const other = screen.getByTestId('other-columns')
     expect(within(other).getByText('leiden')).toBeTruthy()
@@ -242,13 +279,14 @@ describe('FieldsTab', () => {
   it('still lists fields when metadata is missing, so a constant can be set', async () => {
     renderTab(ds(null, [{ field: 'tissue' }, { field: 'organism' }]))
     expect(screen.getAllByTestId(/^field-/)).toHaveLength(2)
+    openOthers()
     expect(within(screen.getByTestId('other-columns')).getByText('Not harvested yet')).toBeTruthy()
     fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Organism source' }))
     fireEvent.click(await screen.findByText('Constant…'))
     const input = await screen.findByRole('textbox', { name: 'Organism constant' })
     fireEvent.change(input, { target: { value: 'Homo sapiens' } })
     fireEvent.keyDown(input, { key: 'Enter', code: 'Enter' })
-    await waitFor(() => expect(setBinding).toHaveBeenCalledWith('alpha', 'organism', { state: 'constant', constant: 'Homo sapiens' }))
+    await waitFor(() => expect(setBinding).toHaveBeenCalledWith('alpha', 'organism', { state: 'constant', constant: 'Homo sapiens' }, undefined))
   })
 
   it('shows a constant already set on an unharvested dataset', () => {

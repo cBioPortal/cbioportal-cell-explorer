@@ -1,15 +1,14 @@
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
-import { Alert, Button, Space, Tabs, Typography } from 'antd'
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { Alert, Button, Space, Tabs, Tag, Typography, message } from 'antd'
 import { ExportOutlined } from '@ant-design/icons'
 import { Link, useHref, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { formatCount } from '../../utils/formatCount'
 import { collectionName, harvestState } from './adminFormat'
 import { displayName } from './datasetGroups'
-import StoreSelector, { storeShortName } from './StoreSelector'
-import StoreRefreshButton from './StoreRefreshButton'
+import StoreSelector from './StoreSelector'
 import DatasetDetailsCard from './DatasetDetailsCard'
 import { listStores, type AdminStore } from './storesApi'
-import InactiveStoreActions from './InactiveStoreActions'
+import { datasetForStore } from './storeView'
 import { PrivateIcon } from './statusIcons'
 import OverviewTab from './tabs/OverviewTab'
 import ReadinessStrip from './ReadinessStrip'
@@ -17,7 +16,7 @@ import StoresTab from './tabs/StoresTab'
 import FieldsTab from './tabs/FieldsTab'
 import StrataTab from './tabs/StrataTab'
 import DiagnosticsTab, { DIAGNOSTIC_SECTIONS, type DiagnosticSection } from './tabs/DiagnosticsTab'
-import ConfigTab from './tabs/ConfigTab'
+import { AccessCard, DefaultViewCard } from './tabs/ConfigCards'
 import OntologyTab from './tabs/OntologyTab'
 import { readiness } from './readiness'
 import { useConformance } from './conformanceApi'
@@ -26,9 +25,10 @@ import { useAdminContext } from './useAdminData'
 
 const { Text, Title } = Typography
 
-const TAB_KEYS = ['overview', 'fields', 'ontology', 'config', 'stores', 'strata', 'diagnostics']
-// Links from before Info merged into Overview and before Tags became Fields.
-const OLD_TABS: Record<string, string> = { info: 'overview', tags: 'fields' }
+const TAB_KEYS = ['overview', 'fields', 'ontology', 'versions', 'strata', 'diagnostics']
+// Links from before Info and Config merged into Overview, Tags became Fields and Stores became Versions;
+// the API's readiness items still name 'stores'.
+const OLD_TABS: Record<string, string> = { info: 'overview', config: 'overview', tags: 'fields', stores: 'versions' }
 const isSection = (s: string | null): s is DiagnosticSection => DIAGNOSTIC_SECTIONS.includes(s as DiagnosticSection)
 
 /** The tab and Diagnostics section a `?tab=`/`?section=` pair opens; old Storage and Performance tabs open Diagnostics. */
@@ -50,11 +50,15 @@ function activeFromDataset(d: Dataset): AdminStore {
     datasource_id: d.datasource_id,
     path: d.path,
     label: null,
+    version: 0,
     is_active: true,
+    last_live_at: null,
     created_at: '',
     metadata: d.metadata ?? null,
     explorable_problems: [],
     descriptors: null,
+    bindings: d.bindings ?? [],
+    default_view: d.default_view ?? null,
   }
 }
 
@@ -64,6 +68,7 @@ function Header({
   collection,
   storeBar,
   status,
+  viewStore,
 }: {
   dataset: Dataset
   /** The dataset as the selected store describes it: counts, harvest and strata. */
@@ -72,12 +77,14 @@ function Header({
   storeBar?: ReactNode
   /** What is done and what is left; each chip opens the tab where it is changed. */
   status: ReactNode
+  /** The selected store when it isn't live: Open in viewer opens that version. */
+  viewStore?: string
 }) {
   const md = shown.metadata
   const { collections } = useAdminContext()
   const navigate = useNavigate()
   const collectionSlug = collections.find((c) => c.id === dataset.collection_id)?.slug
-  const viewer = `/view?dataset=${encodeURIComponent(dataset.slug)}`
+  const viewer = `/view?dataset=${encodeURIComponent(dataset.slug)}${viewStore ? `&store=${encodeURIComponent(viewStore)}` : ''}`
   // Under the app's base path, so a copied or new-tab link works too.
   const viewerHref = useHref(viewer)
   return (
@@ -177,12 +184,29 @@ export default function AdminDataset() {
     if (firstRun.current) firstRun.current = false
     else bumpConformance()
   }, [dataset, currentTab, bumpConformance])
-  const conformance = useConformance(slug, stores ? pickStore(stores, params.get('store'))?.id : undefined, conformanceVersion)
-  /** After a store changes: its list, and the dataset (the active store's summary shows in the header). */
+  // The selected store once the stores load; until then the dataset stands in for the active one.
+  const loaded = stores?.length ? pickStore(stores, params.get('store')) : undefined
+  const conformance = useConformance(slug, loaded?.id, conformanceVersion)
+  // The dataset as the selected store describes it, kept stable so tabs don't reload on every render.
+  const forStore = useMemo(() => (dataset && loaded ? datasetForStore(dataset, loaded) : dataset), [dataset, loaded])
+  /**
+   * After a store changes: its list, and the dataset (the active store's summary shows in the header).
+   * Both reload even if one fails; then it rejects with the first failure, so a caller can warn.
+   */
   const refreshAll = useCallback(async () => {
-    await Promise.allSettled([loadStores(), reload()])
+    const results = await Promise.allSettled([loadStores(), reload()])
     bumpConformance()
+    const failed = results.find((r): r is PromiseRejectedResult => r.status === 'rejected')
+    if (failed) throw failed.reason
   }, [loadStores, reload, bumpConformance])
+  /** refreshAll for callers that don't report a failure themselves. */
+  const refreshOrWarn = useCallback(
+    () =>
+      refreshAll().catch((e: unknown) => {
+        message.warning(`Reloading failed: ${e instanceof Error ? e.message : String(e)}`)
+      }),
+    [refreshAll],
+  )
 
   /** A descriptor change returns the store: swap it in, and reload the dataset (the header summary). */
   const storeChanged = (updated: AdminStore) => {
@@ -230,20 +254,6 @@ export default function AdminDataset() {
       },
       { replace: true },
     )
-  /** The strata planner added a store: list it, then show it on the Stores tab beside the active one. */
-  const storeAdded = async (id: string) => {
-    await loadStores()
-    setParams(
-      (prev) => {
-        const next = new URLSearchParams(prev)
-        next.set('tab', 'stores')
-        next.set('store', id)
-        next.delete('section')
-        return next
-      },
-      { replace: true },
-    )
-  }
   const activated = async () => {
     setParams(
       (prev) => {
@@ -253,21 +263,49 @@ export default function AdminDataset() {
       },
       { replace: true },
     )
-    await refreshAll()
+    await refreshOrWarn()
   }
 
   const datasource = datasources.find((d) => d.id === selected.datasource_id)
   const collection = collectionName(dataset.collection_id, collections)
-  // The header summary describes the selected store. The active store's
+  // Every tab and the header describe the selected store. The active store's
   // metadata comes from the dataset, which a metadata refresh updates.
-  const shown = selected.is_active ? dataset : { ...dataset, metadata: selected.metadata }
+  const shown = forStore ?? dataset
+  // A draft's id for the calls that target it; the live store (or the stand-in while stores load) needs none.
+  const draftId = selected.is_active ? undefined : selected.id
+  // A URL naming a store waits for the stores, so an edit meant for a draft can't reach the live store.
+  const storesAlert = storesError && <Alert type="error" showIcon title="Could not load the versions" description={storesError} />
+  const forSelected = (tab: ReactNode) =>
+    !params.get('store') || stores ? tab : (storesAlert || <Text type="secondary">Loading the version…</Text>)
   const harvest = harvestState(shown.metadata)
 
-  const storeBar = stores && stores.length > 1 && (
-    <>
+  // With more than one version: the picker, and for a version that isn't live its stage and actions.
+  // The cards and tabs that follow a picked version that isn't live carry a tag; the live version and a
+  // single-version dataset show none.
+  const multiVersion = !!stores && stores.length > 1
+  const tagVersion = multiVersion && !selected.is_active ? selected.version : undefined
+  const storeBar = multiVersion && (
+    <span
+      data-testid="version-bar"
+      style={{
+        display: 'inline-flex',
+        alignItems: 'center',
+        gap: 6,
+        ...(selected.is_active ? {} : { background: '#fffbe6', border: '1px solid #ffe58f', borderRadius: 6, padding: '1px 6px' }),
+      }}
+    >
       <StoreSelector stores={stores} selectedId={selected.id} onSelect={selectStore} />
-      {!selected.is_active && <InactiveStoreActions slug={dataset.slug} store={selected} onActivated={activated} />}
-    </>
+      {selected.is_active && (
+        <Tag color="green" style={{ marginInlineEnd: 0 }}>
+          Live
+        </Tag>
+      )}
+      {!selected.is_active && (
+        <Button size="small" type="link" style={{ padding: '0 4px' }} onClick={() => openTab('versions')}>
+          Compare with live
+        </Button>
+      )}
+    </span>
   )
 
   const items = [
@@ -277,36 +315,43 @@ export default function AdminDataset() {
           store={selected}
           onStoreChanged={storeChanged}
           details={<DatasetDetailsCard dataset={dataset} />}
-          storageExtra={<StoreRefreshButton dataset={dataset} store={selected} onRefreshed={() => void loadStores()} />}
+          tagVersion={tagVersion}
+          access={<AccessCard dataset={dataset} />}
+          defaultView={forSelected(<DefaultViewCard dataset={shown} store={draftId} version={selected.version} tagVersion={tagVersion} onChanged={refreshAll} />)}
         /> },
-    { key: 'fields', label: 'Fields', children: <FieldsTab dataset={dataset} /> },
-    { key: 'ontology', label: 'Ontology mapping', children: <OntologyTab dataset={dataset} onOpen={(tab) => openTab(tab)} onMapChanged={bumpConformance} /> },
-    { key: 'config', label: 'Config', children: <ConfigTab dataset={dataset} /> },
+    { key: 'fields', label: 'Field mapping', children: forSelected(<FieldsTab dataset={shown} store={draftId} version={selected.version} tagVersion={tagVersion} onChanged={refreshAll} />) },
     {
-      key: 'stores',
-      label: 'Stores',
+      key: 'ontology',
+      label: 'Ontology mapping',
+      children: forSelected(
+        <OntologyTab dataset={shown} store={draftId} version={selected.version} tagVersion={tagVersion} onChanged={refreshOrWarn} onOpen={(tab) => openTab(tab)} onMapChanged={bumpConformance} />,
+      ),
+    },
+    {
+      key: 'versions',
+      label: 'Versions',
       children: stores ? (
         <StoresTab
           slug={dataset.slug}
           stores={stores}
+          dataset={dataset}
           datasources={datasources}
-          onChanged={refreshAll}
+          onChanged={refreshOrWarn}
           onSelect={selectStore}
           selected={selected}
-          dataset={dataset}
           fields={fields}
           onActivated={activated}
         />
-      ) : storesError ? (
-        <Alert type="error" showIcon title="Could not load stores" description={storesError} />
-      ) : null,
+      ) : (
+        storesAlert || null
+      ),
     },
     {
       key: 'strata',
       label: 'Strata',
       children: datasource ? (
         // Opens the store afresh when the selection changes.
-        <StrataTab key={`${selected.datasource_id}/${selected.path}`} dataset={dataset} datasource={datasource} store={selected} onStoreAdded={storeAdded} />
+        <StrataTab key={`${selected.datasource_id}/${selected.path}`} dataset={dataset} datasource={datasource} store={selected} tagVersion={tagVersion} />
       ) : (
         <p>Datasource not found</p>
       ),
@@ -314,7 +359,7 @@ export default function AdminDataset() {
     {
       key: 'diagnostics',
       label: 'Diagnostics',
-      children: <DiagnosticsTab dataset={dataset} datasource={datasource} store={selected} section={section} onSection={setSection} />,
+      children: <DiagnosticsTab dataset={dataset} datasource={datasource} store={selected} tagVersion={tagVersion} section={section} onSection={setSection} />,
     },
   ]
 
@@ -327,26 +372,8 @@ export default function AdminDataset() {
         collection={collection}
         storeBar={storeBar}
         status={<ReadinessStrip items={readiness(shown, selected, fields, conformance)} onOpen={openTab} />}
+        viewStore={draftId}
       />
-      {!selected.is_active && (
-        <Alert
-          type="warning"
-          showIcon
-          title={`Previewing ${storeShortName(selected)}: not live`}
-          description={`Visitors see ${activeStore ? storeShortName(activeStore) : 'the active store'}. Every tab shows this store.`}
-          action={
-            <Space size={8}>
-              <Button size="small" onClick={() => openTab('stores')}>
-                Compare
-              </Button>
-              <Button size="small" onClick={() => activeStore && selectStore(activeStore.id)}>
-                Back to active
-              </Button>
-            </Space>
-          }
-          style={{ margin: '12px 0' }}
-        />
-      )}
       {harvest.kind === 'error' && (
         <Alert
           type="error"

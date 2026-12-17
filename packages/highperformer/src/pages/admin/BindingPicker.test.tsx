@@ -67,7 +67,7 @@ function ds(bindings: B[] = autoBindings, columns: object[] | null = baseCols, s
   return { id: slug, slug, bindings: bindings.map(bind), metadata } as unknown as AdminDataset
 }
 
-function renderPicker(dataset: AdminDataset, f: AdminField = cellType) {
+function renderPicker(dataset: AdminDataset, f: AdminField = cellType, draft?: { store: string; version: number }) {
   const onSaved = vi.fn(async () => {})
   const value = {
     status: 'ready', datasets: [dataset], collections: [], datasources: [], fields, filters: [],
@@ -76,7 +76,7 @@ function renderPicker(dataset: AdminDataset, f: AdminField = cellType) {
   const binding = dataset.bindings.find((b) => b.field === f.key)!
   render(
     <AdminDataContext.Provider value={value}>
-      <BindingPicker dataset={dataset} field={f} binding={binding} onSaved={onSaved} />
+      <BindingPicker dataset={dataset} field={f} binding={binding} onSaved={onSaved} store={draft?.store} version={draft?.version} />
     </AdminDataContext.Provider>,
   )
   return { onSaved }
@@ -99,7 +99,15 @@ describe('BindingPicker', () => {
     open('Cell type')
     fireEvent.click(await screen.findByText('author_cell_type'))
     await waitFor(() => expect(onSaved).toHaveBeenCalledWith(saved))
-    expect(setBinding).toHaveBeenCalledWith('alpha', 'cell_type', { state: 'column', column: 'author_cell_type' })
+    expect(setBinding).toHaveBeenCalledWith('alpha', 'cell_type', { state: 'column', column: 'author_cell_type' }, undefined)
+  })
+
+  it('on a version that is not live, says the link saved to that version', async () => {
+    save.impl = () => Promise.resolve(bind({ field: 'cell_type', state: 'column', column: 'author_cell_type' }))
+    renderPicker(ds(), cellType, { store: 'draft', version: 2 })
+    open('Cell type')
+    fireEvent.click(await screen.findByText('author_cell_type'))
+    expect(await screen.findByText('Saved to version 2')).toBeTruthy()
   })
 
   it('says so when the save worked but the reload after it failed', async () => {
@@ -126,7 +134,7 @@ describe('BindingPicker', () => {
     const input = await screen.findByRole('textbox', { name: 'Organism constant' })
     fireEvent.change(input, { target: { value: 'Homo sapiens' } })
     fireEvent.keyDown(input, { key: 'Enter', code: 'Enter' })
-    await waitFor(() => expect(setBinding).toHaveBeenCalledWith('alpha', 'organism', { state: 'constant', constant: 'Homo sapiens' }))
+    await waitFor(() => expect(setBinding).toHaveBeenCalledWith('alpha', 'organism', { state: 'constant', constant: 'Homo sapiens' }, undefined))
     fireEvent.blur(input)
     await waitFor(() => expect(onSaved).toHaveBeenCalled())
     expect(setBinding).toHaveBeenCalledTimes(1)
@@ -141,7 +149,7 @@ describe('BindingPicker', () => {
     expect(setBinding).not.toHaveBeenCalled()
     fireEvent.change(input, { target: { value: '  Mus musculus ' } })
     fireEvent.blur(input)
-    await waitFor(() => expect(setBinding).toHaveBeenCalledWith('alpha', 'organism', { state: 'constant', constant: 'Mus musculus' }))
+    await waitFor(() => expect(setBinding).toHaveBeenCalledWith('alpha', 'organism', { state: 'constant', constant: 'Mus musculus' }, undefined))
   })
 
   it('a blank constant saves nothing', async () => {
@@ -158,20 +166,20 @@ describe('BindingPicker', () => {
     renderPicker(ds(), disease)
     open('Disease')
     fireEvent.click(await screen.findByText(/block: this dataset gets no Disease/))
-    await waitFor(() => expect(setBinding).toHaveBeenCalledWith('alpha', 'disease', { state: 'none' }))
+    await waitFor(() => expect(setBinding).toHaveBeenCalledWith('alpha', 'disease', { state: 'none' }, undefined))
   })
 
   it('Auto saves state auto', async () => {
     renderPicker(ds([...autoBindings.slice(0, 2), { field: 'disease', state: 'none' }]), disease)
     open('Disease')
     fireEvent.click(await screen.findByText('Auto', { selector: '.ant-select-item-option *' }))
-    await waitFor(() => expect(setBinding).toHaveBeenCalledWith('alpha', 'disease', { state: 'auto' }))
+    await waitFor(() => expect(setBinding).toHaveBeenCalledWith('alpha', 'disease', { state: 'auto' }, undefined))
   })
 
   it('back to auto saves state auto', async () => {
     renderPicker(ds([{ field: 'disease', state: 'none' }]), disease)
     fireEvent.click(screen.getByRole('button', { name: /back to auto/ }))
-    await waitFor(() => expect(setBinding).toHaveBeenCalledWith('alpha', 'disease', { state: 'auto' }))
+    await waitFor(() => expect(setBinding).toHaveBeenCalledWith('alpha', 'disease', { state: 'auto' }, undefined))
   })
 
   it('shows the 422 detail and keeps the previous value', async () => {
@@ -189,7 +197,7 @@ describe('BindingPicker', () => {
     renderPicker(ds([{ field: 'tissue', column: 'tissue' }, { field: 'cell_type' }], [col('tissue'), col('author_cell_type')]))
     expect(screen.getByText(/Suggested:/)).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'Use' }))
-    await waitFor(() => expect(setBinding).toHaveBeenCalledWith('alpha', 'cell_type', { state: 'column', column: 'author_cell_type' }))
+    await waitFor(() => expect(setBinding).toHaveBeenCalledWith('alpha', 'cell_type', { state: 'column', column: 'author_cell_type' }, undefined))
   })
 
   it('disables a column another field holds, a turned-off filter included', async () => {

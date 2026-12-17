@@ -89,6 +89,11 @@ describe('OntologySources', () => {
     await screen.findByText('Cell Ontology')
   })
 
+  it('opens the source named in ?source=', async () => {
+    renderAt('/admin/reference-data?source=CL')
+    expect(await screen.findByText('CL: Cell Ontology')).toBeTruthy()
+  })
+
   it('lists every source with version and counts', async () => {
     renderAt()
     await screen.findByText('Cell Ontology')

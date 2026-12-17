@@ -1,3 +1,4 @@
+import VersionTag from '../VersionTag'
 import { Segmented } from 'antd'
 import type { AdminStore } from '../storesApi'
 import type { AdminDataset, AdminDatasource } from '../types'
@@ -13,20 +14,24 @@ interface Props {
   dataset: AdminDataset
   datasource: AdminDatasource | undefined
   store: AdminStore
+  /** The selected version, tagged on this tab's main card; absent for the live version or a single version. */
+  tagVersion?: number
   section: DiagnosticSection
   onSection: (section: DiagnosticSection) => void
 }
 
 /** Troubleshooting for the selected store: the zarr layout and browser profiling sessions. */
-export default function DiagnosticsTab({ dataset, datasource, store, section, onSection }: Props) {
+export default function DiagnosticsTab({ dataset, datasource, store, tagVersion, section, onSection }: Props) {
   return (
     <div>
-      <Segmented
-        value={section}
-        onChange={(v) => onSection(v as DiagnosticSection)}
-        options={DIAGNOSTIC_SECTIONS.map((s) => ({ value: s, label: LABELS[s] }))}
-        style={{ marginBottom: 16 }}
-      />
+      <div style={{ display: 'flex', alignItems: 'center', marginBottom: 16 }}>
+        <Segmented
+          value={section}
+          onChange={(v) => onSection(v as DiagnosticSection)}
+          options={DIAGNOSTIC_SECTIONS.map((s) => ({ value: s, label: LABELS[s] }))}
+        />
+        <VersionTag version={tagVersion} />
+      </div>
       {section === 'performance' ? (
         <PerformanceTab dataset={dataset} store={store} />
       ) : !datasource ? (

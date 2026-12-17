@@ -24,6 +24,18 @@ describe('bindingsApi', () => {
     })
   })
 
+  it('setBinding sends store only when given', async () => {
+    putMock.mockResolvedValue({ data: binding, response: { ok: true, status: 200 } })
+    const body = { state: 'constant' as const, constant: 'Homo sapiens' }
+    await setBinding('alpha', 'organism', body, 's1')
+    expect(putMock).toHaveBeenLastCalledWith('/api/admin/datasets/{slug}/fields/{key}', {
+      params: { path: { slug: 'alpha', key: 'organism' }, query: { store: 's1' } },
+      body,
+    })
+    await setBinding('alpha', 'organism', body)
+    expect(putMock.mock.lastCall![1].params).not.toHaveProperty('query')
+  })
+
   it('setBinding rejects with the detail on 422', async () => {
     putMock.mockResolvedValue({
       error: { detail: 'author_cell_type already feeds Tissue' },

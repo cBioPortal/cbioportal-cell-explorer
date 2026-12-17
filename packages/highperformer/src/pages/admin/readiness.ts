@@ -28,7 +28,7 @@ export interface ReadinessItem {
   /** The dataset tab where the item is fixed or changed. */
   tab: string
   section?: DiagnosticSection
-  /** The levels, for the Level chip once conformance has loaded. */
+  /** The levels, for the Readiness chip once conformance has loaded. */
   ladder?: LadderStep[]
 }
 
@@ -55,26 +55,17 @@ export function readiness(dataset: AdminDataset, store: AdminStore, fields: Admi
   const levelItem: ReadinessItem = conformance
     ? levelOf(conformance, harvested)
     : !harvested
-      ? { key: 'level', status: 'todo', text: LEVELS.not_explorable.text, tab: 'stores' }
+      ? { key: 'level', status: 'todo', text: LEVELS.not_explorable.text, tab: 'versions' }
       : store.explorable_problems.length === 0
-        ? { key: 'level', status: LEVELS.explorable.status, text: LEVELS.explorable.text, tab: 'stores' }
-        : { key: 'level', status: 'warn', text: LEVELS.not_explorable.text, tab: 'stores' }
+        ? { key: 'level', status: LEVELS.explorable.status, text: LEVELS.explorable.text, tab: 'versions' }
+        : { key: 'level', status: 'warn', text: LEVELS.not_explorable.text, tab: 'versions' }
 
   const filters = enabledFilters(fields)
   let filterItem: ReadinessItem
   if (!harvested) filterItem = { key: 'filters', status: 'todo', text: 'Filters: harvest first', tab: 'fields' }
   else if (filters.length === 0) filterItem = { key: 'filters', status: 'info', text: 'No filters', tab: 'fields' }
   else {
-    // Bindings are resolved against the active store; a previewed store must
-    // also hold the column a column-fed filter reads.
-    const columns = new Set((dataset.metadata?.obs_columns ?? []).map((c) => c.name))
-    const isSet = (f: AdminField) => {
-      const state = filterState(dataset, f)
-      if (state.kind === 'constant' || state.kind === 'none') return true
-      if (state.kind !== 'auto' && state.kind !== 'set') return false
-      return store.is_active || columns.has(state.column.name)
-    }
-    const set = filters.filter(isSet).length
+    const set = filters.length - unsetFilters(dataset, store, fields).length
     const text = `Filters ${set}/${filters.length} set`
     filterItem = { key: 'filters', status: set === filters.length ? 'ok' : 'warn', text, tab: 'fields' }
   }
@@ -96,23 +87,40 @@ export function readiness(dataset: AdminDataset, store: AdminStore, fields: Admi
     key: 'access',
     status: 'info',
     text: dataset.is_public ? 'Public' : `Private · ${rolesText(dataset)}`,
-    tab: 'config',
+    tab: 'overview',
   }
   // Anonymous chat only takes effect on a public dataset with chat on; then it needs a look.
   const anonymous = dataset.anonymous_chat && dataset.chat_enabled && dataset.is_public
   const chatText = [dataset.chat_enabled ? 'Chat on' : 'Chat off', anonymous && 'anonymous', dataset.mcp_enabled && 'MCP']
     .filter(Boolean)
     .join(' · ')
-  const chat: ReadinessItem = { key: 'chat', status: anonymous ? 'warn' : 'info', text: chatText, tab: 'config' }
+  const chat: ReadinessItem = { key: 'chat', status: anonymous ? 'warn' : 'info', text: chatText, tab: 'overview' }
 
   return [harvest, levelItem, filterItem, strata, access, chat]
 }
 
+/**
+ * The enabled filters not set on `store`. `dataset` is the dataset as that
+ * store describes it. A filter counts as set when something feeds it or it is
+ * explicitly None; a column-fed filter on a store that isn't live also needs
+ * the column in that store.
+ */
+export function unsetFilters(dataset: AdminDataset, store: AdminStore, fields: AdminField[]): AdminField[] {
+  const columns = new Set((dataset.metadata?.obs_columns ?? []).map((c) => c.name))
+  const isSet = (f: AdminField) => {
+    const state = filterState(dataset, f)
+    if (state.kind === 'constant' || state.kind === 'none') return true
+    if (state.kind !== 'auto' && state.kind !== 'set') return false
+    return store.is_active || columns.has(state.column.name)
+  }
+  return enabledFilters(fields).filter((f) => !isSet(f))
+}
+
 const LEVELS = {
-  not_explorable: { status: 'todo', text: `Level: ${levelLabel('not_explorable')}`, next: 'explorable' },
-  explorable: { status: 'warn', text: `Level: ${levelLabel('explorable')}`, next: 'described' },
-  described: { status: 'warn', text: `Level: ${levelLabel('described')}`, next: 'harmonised' },
-  harmonised: { status: 'ok', text: `Level: ${levelLabel('harmonised')}`, next: null },
+  not_explorable: { status: 'todo', text: `Readiness: ${levelLabel('not_explorable')}`, next: 'explorable' },
+  explorable: { status: 'warn', text: `Readiness: ${levelLabel('explorable')}`, next: 'described' },
+  described: { status: 'warn', text: `Readiness: ${levelLabel('described')}`, next: 'harmonised' },
+  harmonised: { status: 'ok', text: `Readiness: ${levelLabel('harmonised')}`, next: null },
 } as const
 
 /** The level with its ladder, linked to the tab of the first thing missing for the next level up. */

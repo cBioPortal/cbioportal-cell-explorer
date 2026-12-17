@@ -88,7 +88,7 @@ describe('StrataExplorer (Groups)', () => {
   it('explains what % above 0 means on log-normalised and on scaled data', async () => {
     const gene = { label: 'MYCN', stratumKeys: [['T', 'd1']], sumX: new Float32Array([1]), nnz: new Int32Array([1]) }
     render(<StrataExplorer axes={axes} counts={counts} gene={gene} />)
-    fireEvent.mouseEnter(screen.getByLabelText('What % above 0 means'))
+    fireEvent.mouseEnter(screen.getByLabelText('About % above 0'))
     expect(await screen.findByText(/share of cells expressing the gene.*0 is the dataset average/)).toBeTruthy()
   })
 

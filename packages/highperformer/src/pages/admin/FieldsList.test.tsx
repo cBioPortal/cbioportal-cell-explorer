@@ -63,18 +63,27 @@ const modalTitle = (title: string) => screen.queryByText(title, { selector: '.an
 const rowOf = (label: string) => screen.getByText(label, { selector: '[data-label]' }).closest('tr')!
 
 describe('FieldsList', () => {
-  it('lists schema and custom fields with kind tags and filter position', () => {
+  it('explains Kind, Canonical column and Suggested names on their header help icons', async () => {
+    renderPage()
+    fireEvent.mouseEnter(screen.getByRole('img', { name: 'About Canonical column' }))
+    expect(await screen.findByText(/A dataset column with exactly this name is assigned to the field automatically/)).toBeTruthy()
+    fireEvent.mouseEnter(screen.getByRole('img', { name: 'About Suggested names' }))
+    expect(await screen.findByText(/never assigned automatically/)).toBeTruthy()
+    fireEvent.mouseEnter(screen.getByRole('img', { name: 'About Kind' }))
+    expect(await screen.findByText(/Built-in fields come with Cell Explorer/)).toBeTruthy()
+  })
+
+  it('lists built-in and custom fields with kind tags, and no filter column', () => {
     renderPage()
     expect(screen.getAllByRole('row')).toHaveLength(1 + 10)
     const tissue = rowOf('Tissue')
-    expect(within(tissue).getByText('schema')).toBeTruthy()
+    expect(within(tissue).getByText('built-in')).toBeTruthy()
     expect(within(tissue).getByText('tissue', { selector: 'code' })).toBeTruthy()
     expect(within(tissue).getByText('organ')).toBeTruthy()
-    expect(within(tissue).getByText('filter #1')).toBeTruthy()
-    expect(within(rowOf('Assay')).getByText('filter #4')).toBeTruthy()
+    expect(screen.queryByText(/filter #/)).toBeNull()
+    expect(screen.queryByRole('columnheader', { name: 'In filter bar' })).toBeNull()
     const grade = rowOf('Tumor grade')
     expect(within(grade).getByText('custom')).toBeTruthy()
-    expect(within(grade).queryByText(/filter #/)).toBeNull()
     expect(within(rowOf('Is primary data')).getByText('is_primary_data')).toBeTruthy()
   })
 

@@ -1,6 +1,6 @@
 import { useMemo, useState, type ReactNode } from 'react'
-import { Card, Select, Space, Table, Tooltip, Typography } from 'antd'
-import { InfoCircleOutlined } from '@ant-design/icons'
+import { Card, Select, Space, Table, Typography } from 'antd'
+import HelpHeading from '../HelpHeading'
 import type { ColumnsType } from 'antd/es/table'
 import { WARN, plural } from '../statusIcons'
 import { SMALL_GROUP, groupRows, type GroupRow, type LeafGene } from '../strataTree'
@@ -125,14 +125,11 @@ export default function StrataExplorer({ axes, counts, columns, onColumnsChange,
           {
             title: (
               <span style={{ whiteSpace: 'nowrap' }}>
-                % above 0{' '}
-                <Tooltip title={ABOVE_ZERO_HELP}>
-                  <InfoCircleOutlined aria-label="What % above 0 means" style={{ fontSize: 12 }} />
-                </Tooltip>
+                <HelpHeading label="% above 0" help={ABOVE_ZERO_HELP} />
               </span>
             ),
             key: 'frac',
-            // Its own ⓘ tooltip; the sort hint would sit on top of it.
+            // Its own "?" tooltip; the sort hint would sit on top of it.
             showSorterTooltip: false,
             width: 110,
             align: 'right',
