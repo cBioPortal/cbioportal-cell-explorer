@@ -482,6 +482,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/datasets/{slug}/fields/{key}/id-column": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set Id Column
+         * @description Set or clear the optional IDs column of `key` on one store (default: the active one).
+         *
+         *     Only a field that reads from a column can have one. On an auto field the
+         *     auto-matched column is written as the field's column, so the IDs stay with it.
+         */
+        put: operations["set_id_column_api_admin_datasets__slug__fields__key__id_column_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/fields/unbound-columns": {
         parameters: {
             query?: never;
@@ -2161,6 +2184,10 @@ export interface components {
             values: string[] | null;
             /** Problem */
             problem: ("missing" | "ineligible") | null;
+            /** Id Column */
+            id_column?: string | null;
+            /** Id Problem */
+            id_problem?: "missing" | null;
         };
         /** FieldCoverage */
         FieldCoverage: {
@@ -2385,6 +2412,11 @@ export interface components {
              * Format: date-time
              */
             at: string;
+        };
+        /** IdColumnUpdate */
+        IdColumnUpdate: {
+            /** Column */
+            column?: string | null;
         };
         /** InfoResponse */
         InfoResponse: {
@@ -4114,6 +4146,44 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["BindingUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FieldBindingResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_id_column_api_admin_datasets__slug__fields__key__id_column_put: {
+        parameters: {
+            query?: {
+                store?: string | null;
+            };
+            header?: never;
+            path: {
+                slug: string;
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["IdColumnUpdate"];
             };
         };
         responses: {

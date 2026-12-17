@@ -89,6 +89,13 @@ describe('ValueMapTable', () => {
     expect(within(valueRow('healthy')).getByText('placeholder')).toBeTruthy()
   })
 
+  it('says a suggestion came from the IDs column, and where that is set', async () => {
+    renderTable({ ...disease, values: [row('colorectal polyp', 200_000, entry('MONDO:0021392', 'polyp of large intestine', { source: 'file_ids' }))] })
+    const label = within(valueRow('colorectal polyp')).getByText('from IDs column')
+    fireEvent.mouseEnter(label)
+    expect(await screen.findByText('Taken from the IDs column set on the Field mapping tab.')).toBeTruthy()
+  })
+
   it('shows confirmed and unmapped values', () => {
     renderTable(cancerType)
     expect(within(valueRow('COAD')).getByText('confirmed', { selector: '.ant-tag' }).className).toContain('green')

@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Button, Popover, Space, Tag, Typography } from 'antd'
+import { Button, Popover, Progress, Space, Tag, Typography } from 'antd'
 import { CheckCircleFilled, ExclamationCircleFilled, MinusCircleOutlined } from '@ant-design/icons'
 import type { LadderStep, ReadinessItem, ReadinessStatus } from './readiness'
 import type { DiagnosticSection } from './tabs/DiagnosticsTab'
@@ -13,6 +13,8 @@ const LOOK: Record<ReadinessStatus, { color?: string; icon?: React.ReactNode }> 
   info: {},
 }
 
+const progressText = (p: { done: number; total: number }) => `${p.done} of ${p.total} done`
+
 /** Each level in order, reached or not, with what the next one still needs. */
 function Ladder({ steps, onOpen }: { steps: LadderStep[]; onOpen: (tab: string, field?: string) => void }) {
   return (
@@ -20,10 +22,19 @@ function Ladder({ steps, onOpen }: { steps: LadderStep[]; onOpen: (tab: string, 
       {steps.map((s) => (
         <div key={s.level} style={{ display: 'flex', gap: 8 }}>
           <span style={{ paddingTop: 2 }}>
-            {s.reached ? <CheckCircleFilled style={{ color: '#52c41a' }} /> : <MinusCircleOutlined style={{ color: '#bfbfbf' }} />}
+            {s.reached ? (
+              <CheckCircleFilled style={{ color: '#52c41a' }} />
+            ) : s.progress ? (
+              <span role="img" aria-label={progressText(s.progress)} style={{ display: 'inline-flex' }}>
+                <Progress type="circle" size={14} percent={(100 * s.progress.done) / s.progress.total} showInfo={false} strokeColor="#faad14" strokeWidth={18} />
+              </span>
+            ) : (
+              <MinusCircleOutlined style={{ color: '#bfbfbf' }} />
+            )}
           </span>
           <div>
             <Text strong={s.reached}>{s.label}</Text>
+            {s.progress && <Text type="secondary"> · {progressText(s.progress)}</Text>}
             <div>
               <Text type="secondary" style={{ fontSize: 12 }}>
                 {s.meaning}
