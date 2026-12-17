@@ -31,7 +31,7 @@ beforeEach(() => {
 })
 
 const field = (key: string, label: string, suggested: string[], filter: AdminField['filter'] = null): AdminField =>
-  ({ key, label, kind: 'schema', canonical: key, suggested, ontologies: [], release: null, description: null, filter }) as AdminField
+  ({ key, label, kind: 'schema', canonical: key, suggested, ontologies: [], release: null, has_terms: false, placeholders: [], description: null, filter }) as AdminField
 
 // Assay is a turned-off filter; Organism is not a filter.
 const fields: AdminField[] = [

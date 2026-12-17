@@ -14,7 +14,10 @@ const PAGE = 50
 const ALL = '__all__'
 const VERBS: Record<string, string> = {
   suggest: 'suggested', confirm: 'confirmed', set: 'set', clear: 'cleared', undo: 'undid', restore: 'restored', mixed: 'changed',
+  constant: 'set as a constant on Field mapping:',
 }
+// A constant's map side follows its binding: it is changed on Field mapping, never undone here.
+const CONSTANT = 'constant'
 
 const errorText = (e: unknown) => (e instanceof Error ? e.message : String(e))
 
@@ -137,7 +140,13 @@ export default function MapHistoryCard({ slug, fields: choices, refresh, onChang
                 okText="Undo batch"
                 onConfirm={() => change(() => undoBatch(slug, b.batch_id), 'undone')}
               >
-                <Button size="small" disabled={busy}>Undo</Button>
+                <Button
+                  size="small"
+                  disabled={busy || b.action === CONSTANT}
+                  title={b.action === CONSTANT ? 'Change the constant on Field mapping' : undefined}
+                >
+                  Undo
+                </Button>
               </Popconfirm>
             </Space>
           </div>

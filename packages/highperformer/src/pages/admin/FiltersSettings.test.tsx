@@ -40,11 +40,11 @@ const FOUR = [
   filter('assay', 'Assay', 40),
 ]
 const NON_FILTERS: AdminField[] = [
-  { key: 'organism', label: 'Organism', kind: 'schema', canonical: 'organism', suggested: [], ontologies: [], release: null, description: null, filter: null },
-  { key: 'tumor_grade', label: 'Tumor grade', kind: 'custom', canonical: 'grade', suggested: [], ontologies: [], release: null, description: null, filter: null },
+  { key: 'organism', label: 'Organism', kind: 'schema', canonical: 'organism', suggested: [], ontologies: [], release: null, has_terms: false, placeholders: [], description: null, filter: null },
+  { key: 'tumor_grade', label: 'Tumor grade', kind: 'custom', canonical: 'grade', suggested: [], ontologies: [], release: null, has_terms: false, placeholders: [], description: null, filter: null },
 ]
 const asField = (f: AdminFilter): AdminField => ({
-  key: f.key, label: f.label, kind: 'schema', canonical: f.key, suggested: [], ontologies: [], release: null, description: null,
+  key: f.key, label: f.label, kind: 'schema', canonical: f.key, suggested: [], ontologies: [], release: null, has_terms: false, placeholders: [], description: null,
   filter: { order: f.order, enabled: f.enabled },
 })
 

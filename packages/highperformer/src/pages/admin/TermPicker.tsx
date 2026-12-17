@@ -40,6 +40,8 @@ interface Props {
   placeholders: string[]
   entry: MapEntry | null
   disabled?: boolean
+  autoFocus?: boolean
+  onBlur?: () => void
   onPick: (target: string) => void
 }
 
@@ -48,7 +50,7 @@ interface Props {
  * placeholders listed first, or true/false for is_primary. Picking calls
  * `onPick` at once.
  */
-export default function TermPicker({ field, name, ontologies, placeholders, entry, disabled, onPick }: Props) {
+export default function TermPicker({ field, name, ontologies, placeholders, entry, disabled, autoFocus, onBlur, onPick }: Props) {
   const [text, setText] = useState('')
   const [hits, setHits] = useState<TermHit[]>([])
   const [searching, setSearching] = useState(false)
@@ -57,17 +59,28 @@ export default function TermPicker({ field, name, ontologies, placeholders, entr
   // Only the newest search may fill the list.
   const latest = useRef(0)
   useEffect(() => () => clearTimeout(timer.current), [])
+  // true/false has no search box to focus: focus its first choice, so leaving it can be noticed.
+  const group = useRef<HTMLSpanElement>(null)
+  useEffect(() => {
+    if (autoFocus && field === 'is_primary') group.current?.querySelector('input')?.focus()
+  }, [autoFocus, field])
 
   if (field === 'is_primary') {
     return (
-      <Segmented
-        size="small"
-        aria-label={`${name} maps to`}
-        options={BOOLEANS}
-        value={entry?.target ?? ''}
-        disabled={disabled}
-        onChange={(v) => onPick(String(v))}
-      />
+      <span
+        ref={group}
+        // Focus moving between true and false is not leaving.
+        onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) onBlur?.() }}
+      >
+        <Segmented
+          size="small"
+          aria-label={`${name} maps to`}
+          options={BOOLEANS}
+          value={entry?.target ?? ''}
+          disabled={disabled}
+          onChange={(v) => onPick(String(v))}
+        />
+      </span>
     )
   }
 
@@ -118,13 +131,16 @@ export default function TermPicker({ field, name, ontologies, placeholders, entr
       variant={entry ? 'borderless' : 'outlined'}
       style={{ flex: '1 1 150px', minWidth: 150, maxWidth: 320 }}
       popupMatchSelectWidth={420}
-      placeholder={`Search ${ontologies.join(' / ') || 'terms'}…`}
+      // Organism has a fixed id list, not an ontology file.
+      placeholder={`Search ${ontologies.join(' / ') || (field === 'organism' ? 'organisms' : 'terms')}…`}
       value={entry?.target ?? null}
       labelRender={() => (entry ? <TargetText target={entry.target} label={entry.label} placeholders={placeholders} /> : null)}
       showSearch={{ searchValue: text, onSearch: search, filterOption: false }}
       options={options}
       notFoundContent={<Text type={error ? 'danger' : 'secondary'}>{notFound}</Text>}
       disabled={disabled}
+      autoFocus={autoFocus}
+      onBlur={onBlur}
       // onSelect, not onChange: picking the current (suggested) target again confirms it.
       onSelect={(target: string) => {
         search('')

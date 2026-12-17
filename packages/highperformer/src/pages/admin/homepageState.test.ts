@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { homepageState, homepageText } from './homepageState'
 import type { AdminDataset, AdminField, FieldBinding, ObsColumn } from './types'
 
-const tissue = { key: 'tissue', label: 'Tissue', kind: 'schema', canonical: 'tissue', suggested: [], ontologies: [], release: null, description: null, filter: { order: 1, enabled: true } } as AdminField
+const tissue = { key: 'tissue', label: 'Tissue', kind: 'schema', canonical: 'tissue', suggested: [], ontologies: [], release: null, has_terms: false, placeholders: [], description: null, filter: { order: 1, enabled: true } } as AdminField
 const col = (name: string, values: string[]): ObsColumn => ({ name, dtype: 'categorical', values })
 const b = (x: Partial<FieldBinding>): FieldBinding => ({ field: 'tissue', state: 'auto', column: null, constant: null, values: null, problem: null, ...x })
 

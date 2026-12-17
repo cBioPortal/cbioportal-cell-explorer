@@ -21,7 +21,7 @@ beforeEach(() => {
 })
 
 const field = (key: string, label: string) =>
-  ({ key, label, kind: 'schema', canonical: key, suggested: [], ontologies: [], release: null, description: null, filter: null }) as AdminField
+  ({ key, label, kind: 'schema', canonical: key, suggested: [], ontologies: [], release: null, has_terms: false, placeholders: [], description: null, filter: null }) as AdminField
 const fields = [field('disease', 'Disease'), field('tissue', 'Tissue')]
 const FIELD_CHOICES = [{ key: 'disease', label: 'Disease' }, { key: 'tissue', label: 'Tissue' }]
 
@@ -53,6 +53,14 @@ describe('MapHistoryCard', () => {
     expect(within(items[0]).getByText(/jane@example.org/)).toBeTruthy()
     expect(within(items[1]).getByText('suggested 7 values in Disease')).toBeTruthy()
     expect(within(items[1]).getByText(/automatic/)).toBeTruthy()
+  })
+
+  it('names a constant set on Field mapping and offers no undo for it', async () => {
+    api.listMapHistory.mockResolvedValue([batch('b1', { action: 'constant', actor: 'jane@example.org', count: 2, field_keys: ['disease'] })])
+    renderCard()
+    const item = await screen.findByTestId('batch-b1')
+    expect(within(item).getByText('set as a constant on Field mapping: 2 values in Disease')).toBeTruthy()
+    expect((within(item).getByRole('button', { name: 'Undo' }) as HTMLButtonElement).disabled).toBe(true)
   })
 
   it('expands a batch to its rows', async () => {
