@@ -21,7 +21,7 @@ beforeEach(() => {
 })
 
 const field = (key: string, label: string) =>
-  ({ key, label, kind: 'schema', canonical: key, suggested: [], ontologies: [], release: null, description: null, filter: null }) as AdminField
+  ({ key, label, kind: 'schema', canonical: key, suggested: [], ontologies: [], release: null, has_terms: false, placeholders: [], description: null, filter: null }) as AdminField
 const fields = [field('disease', 'Disease'), field('tissue', 'Tissue')]
 const FIELD_CHOICES = [{ key: 'disease', label: 'Disease' }, { key: 'tissue', label: 'Tissue' }]
 

@@ -42,7 +42,7 @@ beforeEach(() => {
 })
 
 const field = (key: string, label: string, kind: AdminField['kind'] = 'schema'): AdminField =>
-  ({ key, label, kind, canonical: key, suggested: [], ontologies: [], release: null, description: null, filter: null }) as AdminField
+  ({ key, label, kind, canonical: key, suggested: [], ontologies: [], release: null, has_terms: false, placeholders: [], description: null, filter: null }) as AdminField
 const fields: AdminField[] = [
   field('tissue', 'Tissue'),
   field('disease', 'Disease'),

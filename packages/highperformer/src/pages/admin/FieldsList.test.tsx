@@ -28,7 +28,7 @@ beforeEach(() => {
 })
 
 const field = (key: string, label: string, extra: Partial<AdminField> = {}): AdminField => ({
-  key, label, kind: 'schema', canonical: key, suggested: [], ontologies: [], release: null, description: null, filter: null, ...extra,
+  key, label, kind: 'schema', canonical: key, suggested: [], ontologies: [], release: null, has_terms: false, placeholders: [], description: null, filter: null, ...extra,
 })
 const SCHEMA: AdminField[] = [
   field('tissue', 'Tissue', { suggested: ['organ', 'tissue_type'], filter: { order: 10, enabled: true } }),

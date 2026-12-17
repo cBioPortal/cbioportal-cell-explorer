@@ -6,6 +6,8 @@ import { bindingState, canEdit, isEligible, suggestionsFor, usedBy } from './fil
 import { DANGER, WARN, plural } from './statusIcons'
 import type { AdminDataset, AdminField, BindingUpdate, FieldBinding, ObsColumn } from './types'
 import { useAdminContext } from './useAdminData'
+import TermPicker from './TermPicker'
+import type { MapEntry } from './types'
 
 const { Text } = Typography
 
@@ -115,6 +117,20 @@ export default function BindingPicker({ dataset, field, binding, store, version,
     else void save({ state: 'column', column: value })
   }
 
+  // On a field with terms the constant is a picked term: the server stores its label and confirms the mapping.
+  const picksTerm = !!field.has_terms
+  const pickTerm = (term: string) => {
+    if (binding.state === 'constant' && term === binding.constant_term) return
+    void save({ state: 'constant', term })
+  }
+  const constantEntry: MapEntry | null =
+    binding.state === 'constant' && binding.constant_term
+      ? {
+          target: binding.constant_term, label: binding.constant, status: 'confirmed', source: null,
+          release: null, flag: null, replaced_by: null, updated_by: '', updated_at: '',
+        }
+      : null
+
   const commitConstant = () => {
     const value = draft.trim()
     if (!value) {
@@ -201,7 +217,21 @@ export default function BindingPicker({ dataset, field, binding, store, version,
           loading={saving}
           onChange={(v: string) => choose(v)}
         />
-        {showConstant && (
+        {showConstant && picksTerm && (
+          <TermPicker
+            field={field.key}
+            name={`${field.label} constant`}
+            ontologies={field.ontologies}
+            placeholders={field.placeholders}
+            entry={constantEntry}
+            disabled={saving}
+            autoFocus={editingConstant}
+            // Leaving without a pick abandons a new constant.
+            onBlur={() => { if (binding.state !== 'constant') setEditingConstant(false) }}
+            onPick={pickTerm}
+          />
+        )}
+        {showConstant && !picksTerm && (
           <Input
             aria-label={`${field.label} constant`}
             placeholder="Value for every cell"
@@ -216,6 +246,9 @@ export default function BindingPicker({ dataset, field, binding, store, version,
           />
         )}
       </Space>
+      {picksTerm && binding.state === 'constant' && !binding.constant_term && (
+        <Text type="secondary">every cell: {binding.constant} · pick a term to replace it</Text>
+      )}
       {!editable && <Text type="secondary">Refresh this dataset's metadata to choose columns</Text>}
       {editable && suggestion && (
         <span>

@@ -10,6 +10,8 @@ const save = vi.hoisted(() => ({
   impl: (() => Promise.resolve(undefined)) as () => Promise<unknown>,
 }))
 const setBinding = vi.hoisted(() => vi.fn())
+const searchTerms = vi.hoisted(() => vi.fn())
+vi.mock('./valueMapApi', () => ({ searchTerms }))
 vi.mock('./bindingsApi', () => ({
   setBinding: (...args: unknown[]) => {
     setBinding(...args)
@@ -28,19 +30,25 @@ beforeAll(() => {
 afterEach(cleanup)
 beforeEach(() => {
   setBinding.mockReset()
+  searchTerms.mockReset()
   save.impl = () => Promise.resolve(undefined)
 })
 
-const field = (key: string, label: string, suggested: string[], filter: AdminField['filter'] = null): AdminField =>
-  ({ key, label, kind: 'schema', canonical: key, suggested, description: null, filter }) as AdminField
+const field = (key: string, label: string, suggested: string[], filter: AdminField['filter'] = null, terms = true): AdminField =>
+  ({
+    key, label, kind: terms ? 'schema' : 'custom', canonical: key, suggested, description: null, filter,
+    ontologies: [], release: null, has_terms: terms, placeholders: [],
+  }) as AdminField
 
 const fields = [
   field('tissue', 'Tissue', ['organ'], { order: 1, enabled: true }),
   field('cell_type', 'Cell type', ['author_cell_type'], { order: 2, enabled: true }),
   field('disease', 'Disease', [], { order: 3, enabled: false }),
   field('organism', 'Organism', []),
+  field('grade', 'Grade', [], null, false),
+  field('is_primary', 'Is primary data', []),
 ]
-const [tissue, cellType, disease, organism] = fields
+const [tissue, cellType, disease, organism, grade, isPrimary] = fields
 
 const col = (name: string, extra: object = {}) => ({
   name, dtype: 'categorical', cardinality: 5, values: ['a', 'b', 'c', 'd', 'e'], ...extra,
@@ -60,6 +68,8 @@ const autoBindings: B[] = [
   { field: 'cell_type', column: 'cell_type' },
   { field: 'disease' },
   { field: 'organism' },
+  { field: 'grade' },
+  { field: 'is_primary' },
 ]
 
 function ds(bindings: B[] = autoBindings, columns: object[] | null = baseCols, slug = 'alpha'): AdminDataset {
@@ -128,38 +138,74 @@ describe('BindingPicker', () => {
   })
 
   it('saves a constant typed after choosing Constant, on Enter', async () => {
-    const { onSaved } = renderPicker(ds(), organism)
-    open('Organism')
+    const { onSaved } = renderPicker(ds(), grade)
+    open('Grade')
     fireEvent.click(await screen.findByText('Constant…'))
-    const input = await screen.findByRole('textbox', { name: 'Organism constant' })
-    fireEvent.change(input, { target: { value: 'Homo sapiens' } })
+    const input = await screen.findByRole('textbox', { name: 'Grade constant' })
+    fireEvent.change(input, { target: { value: 'high' } })
     fireEvent.keyDown(input, { key: 'Enter', code: 'Enter' })
-    await waitFor(() => expect(setBinding).toHaveBeenCalledWith('alpha', 'organism', { state: 'constant', constant: 'Homo sapiens' }, undefined))
+    await waitFor(() => expect(setBinding).toHaveBeenCalledWith('alpha', 'grade', { state: 'constant', constant: 'high' }, undefined))
     fireEvent.blur(input)
     await waitFor(() => expect(onSaved).toHaveBeenCalled())
     expect(setBinding).toHaveBeenCalledTimes(1)
   })
 
   it('saves a changed constant on blur and ignores an unchanged one', async () => {
-    renderPicker(ds([{ field: 'organism', state: 'constant', constant: 'Homo sapiens', values: ['Homo sapiens'] }]), organism)
-    expect(closed('Organism')).toContain('Constant')
-    const input = screen.getByRole('textbox', { name: 'Organism constant' }) as HTMLInputElement
-    expect(input.value).toBe('Homo sapiens')
+    renderPicker(ds([{ field: 'grade', state: 'constant', constant: 'high', values: ['high'] }]), grade)
+    expect(closed('Grade')).toContain('Constant')
+    const input = screen.getByRole('textbox', { name: 'Grade constant' }) as HTMLInputElement
+    expect(input.value).toBe('high')
     fireEvent.blur(input)
     expect(setBinding).not.toHaveBeenCalled()
-    fireEvent.change(input, { target: { value: '  Mus musculus ' } })
+    fireEvent.change(input, { target: { value: '  low ' } })
     fireEvent.blur(input)
-    await waitFor(() => expect(setBinding).toHaveBeenCalledWith('alpha', 'organism', { state: 'constant', constant: 'Mus musculus' }, undefined))
+    await waitFor(() => expect(setBinding).toHaveBeenCalledWith('alpha', 'grade', { state: 'constant', constant: 'low' }, undefined))
   })
 
   it('a blank constant saves nothing', async () => {
-    renderPicker(ds(), organism)
-    open('Organism')
+    renderPicker(ds(), grade)
+    open('Grade')
     fireEvent.click(await screen.findByText('Constant…'))
-    const input = await screen.findByRole('textbox', { name: 'Organism constant' })
+    const input = await screen.findByRole('textbox', { name: 'Grade constant' })
     fireEvent.keyDown(input, { key: 'Enter', code: 'Enter' })
     fireEvent.blur(input)
     expect(setBinding).not.toHaveBeenCalled()
+  })
+
+  it('on a field with terms, Constant… searches terms and saves the picked one', async () => {
+    searchTerms.mockResolvedValue([{ term_id: 'NCBITaxon:9606', label: 'Homo sapiens', ontology: 'NCBITaxon', matched: 'human' }])
+    const { onSaved } = renderPicker(ds(), organism)
+    open('Organism')
+    fireEvent.click(await screen.findByText('Constant…'))
+    expect(screen.queryByRole('textbox', { name: 'Organism constant' })).toBeNull()
+    const box = screen.getByRole('combobox', { name: 'Organism constant maps to' })
+    fireEvent.mouseDown(box)
+    fireEvent.change(box, { target: { value: 'human' } })
+    await waitFor(() => expect(searchTerms).toHaveBeenCalledWith('organism', 'human'))
+    fireEvent.click(await screen.findByText(/NCBITaxon:9606 — Homo sapiens/))
+    await waitFor(() => expect(setBinding).toHaveBeenCalledWith('alpha', 'organism', { state: 'constant', term: 'NCBITaxon:9606' }, undefined))
+    await waitFor(() => expect(onSaved).toHaveBeenCalled())
+  })
+
+  it('shows a constant\'s term id beside its label', () => {
+    renderPicker(ds([{ field: 'organism', state: 'constant', constant: 'Homo sapiens', constant_term: 'NCBITaxon:9606', values: ['Homo sapiens'] }]), organism)
+    expect(closed('Organism')).toContain('Constant')
+    expect(screen.getByText('NCBITaxon:9606', { selector: 'code' })).toBeTruthy()
+    expect(screen.getByText(/Homo sapiens/)).toBeTruthy()
+  })
+
+  it('asks for a term in place of an old typed constant', () => {
+    renderPicker(ds([{ field: 'organism', state: 'constant', constant: 'human', values: ['human'] }]), organism)
+    expect(screen.getByText(/every cell: human/)).toBeTruthy()
+    expect(screen.getByText(/pick a term to replace it/)).toBeTruthy()
+  })
+
+  it('on Is primary data, Constant… offers true and false', async () => {
+    renderPicker(ds(), isPrimary)
+    open('Is primary data')
+    fireEvent.click(await screen.findByText('Constant…'))
+    fireEvent.click(await screen.findByText('true'))
+    await waitFor(() => expect(setBinding).toHaveBeenCalledWith('alpha', 'is_primary', { state: 'constant', term: 'true' }, undefined))
   })
 
   it('None saves state none', async () => {

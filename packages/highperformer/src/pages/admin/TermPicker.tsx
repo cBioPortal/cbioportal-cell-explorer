@@ -40,6 +40,8 @@ interface Props {
   placeholders: string[]
   entry: MapEntry | null
   disabled?: boolean
+  autoFocus?: boolean
+  onBlur?: () => void
   onPick: (target: string) => void
 }
 
@@ -48,7 +50,7 @@ interface Props {
  * placeholders listed first, or true/false for is_primary. Picking calls
  * `onPick` at once.
  */
-export default function TermPicker({ field, name, ontologies, placeholders, entry, disabled, onPick }: Props) {
+export default function TermPicker({ field, name, ontologies, placeholders, entry, disabled, autoFocus, onBlur, onPick }: Props) {
   const [text, setText] = useState('')
   const [hits, setHits] = useState<TermHit[]>([])
   const [searching, setSearching] = useState(false)
@@ -65,6 +67,7 @@ export default function TermPicker({ field, name, ontologies, placeholders, entr
         aria-label={`${name} maps to`}
         options={BOOLEANS}
         value={entry?.target ?? ''}
+        onBlur={onBlur}
         disabled={disabled}
         onChange={(v) => onPick(String(v))}
       />
@@ -125,6 +128,8 @@ export default function TermPicker({ field, name, ontologies, placeholders, entr
       options={options}
       notFoundContent={<Text type={error ? 'danger' : 'secondary'}>{notFound}</Text>}
       disabled={disabled}
+      autoFocus={autoFocus}
+      onBlur={onBlur}
       // onSelect, not onChange: picking the current (suggested) target again confirms it.
       onSelect={(target: string) => {
         search('')
