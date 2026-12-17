@@ -38,7 +38,7 @@ export default function RemoveDataset({ dataset }: { dataset: AdminDataset }) {
 
   return (
     <>
-      <Paragraph>Removes this dataset from the catalogue. Files in the datasource are not touched.</Paragraph>
+      <Paragraph>Removes this dataset and all its versions from the catalogue. Files in the datasource are not touched.</Paragraph>
       <Button danger onClick={() => setOpen(true)}>Remove dataset…</Button>
       <Modal
         open={open}

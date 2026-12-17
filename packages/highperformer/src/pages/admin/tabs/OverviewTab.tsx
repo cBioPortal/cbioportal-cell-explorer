@@ -37,9 +37,13 @@ interface Props {
   details?: ReactNode
   /** Beside the Storage title, e.g. the Refresh metadata button. */
   storageExtra?: ReactNode
+  /** The Access & features card: the whole dataset's. */
+  access?: ReactNode
+  /** The Default view card: the selected version's. */
+  defaultView?: ReactNode
 }
 
-export default function OverviewTab({ dataset, datasource, store, onStoreChanged, details, storageExtra, tagVersion }: Props) {
+export default function OverviewTab({ dataset, datasource, store, onStoreChanged, details, storageExtra, tagVersion, access, defaultView }: Props) {
   const md = store.metadata
   const format = [md?.zarr_version != null ? `zarr v${md.zarr_version}` : null, md?.x_dtype, md?.x_encoding]
     .filter(Boolean)
@@ -97,6 +101,8 @@ export default function OverviewTab({ dataset, datasource, store, onStoreChanged
       <Col xs={24} lg={12}>
         <Section title={<>Contents<VersionTag version={tagVersion} /></>} items={contents} extra={expression.editButton} labelWidth={170} />
       </Col>
+      {access && <Col xs={24} lg={12}>{access}</Col>}
+      {defaultView && <Col xs={24} lg={12}>{defaultView}</Col>}
     </Row>
     </>
   )

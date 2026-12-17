@@ -42,6 +42,15 @@ const inactive = store({ id: 'b', path: 'new.zarr', explorable_problems: ['X is 
 
 const dataRows = () => screen.getAllByRole('row').filter((r) => r.querySelector('td'))
 
+
+// Opens a row's actions menu ("⋯") and returns the menu that opened.
+async function openActions(row: HTMLElement) {
+  fireEvent.click(within(row).getByRole('button', { name: /^Actions for version/ }))
+  return (await screen.findAllByRole('menu')).at(-1) as HTMLElement
+}
+const menuItems = async (row: HTMLElement) => within(await openActions(row)).getAllByRole('menuitem').map((m) => m.textContent)
+const menuItem = async (row: HTMLElement, name: string) => within(await openActions(row)).getByRole('menuitem', { name })
+
 describe('StoresTab', () => {
   it('renders the live store first, each row with its version and when it was last live', () => {
     const old = store({ id: 'old', path: 'old.zarr', version: 3, last_live_at: '2026-11-01T00:00:00Z', created_at: '2026-11-01T00:00:00Z' })
@@ -62,12 +71,13 @@ describe('StoresTab', () => {
     expect(screen.queryByRole('columnheader', { name: 'Status' })).toBeNull()
   })
 
-  it('delete not offered for active store', () => {
-    render(<StoresTab slug="alpha" stores={[active, inactive]} datasources={datasources} onChanged={() => {}} />)
+  it('each row has one actions menu; the live row offers only Refresh metadata', async () => {
+    render(<StoresTab slug="alpha" stores={[active, inactive]} datasources={datasources} onChanged={() => {}} onActivated={() => {}} />)
     const [a, b] = dataRows()
-    expect(within(a).queryByRole('button', { name: /Delete/ })).toBeNull()
-    expect(within(a).getByRole('button', { name: /Refresh/ })).toBeTruthy()
-    expect(within(b).getByRole('button', { name: /Delete/ })).toBeTruthy()
+    for (const row of [a, b]) expect(within(row).getAllByRole('button').filter((x) => !/copy/i.test(x.getAttribute('aria-label') ?? ''))).toHaveLength(1)
+    expect(within(a).queryByRole('button', { name: /Refresh|Make live|Delete/ })).toBeNull()
+    expect(await menuItems(a)).toEqual(['Refresh metadata'])
+    expect(await menuItems(b)).toEqual(['Refresh metadata', 'Make live', 'Delete…'])
   })
 
   it("names the explorable check by what it means: 'Opens in viewer'", () => {
@@ -89,7 +99,7 @@ describe('StoresTab', () => {
     render(<StoresTab slug="alpha" stores={[active]} datasources={datasources} onChanged={onChanged} />)
     fireEvent.change(screen.getByLabelText('Path'), { target: { value: 'new.zarr' } })
     fireEvent.change(screen.getByLabelText('Label'), { target: { value: 'v2' } })
-    fireEvent.click(screen.getByRole('button', { name: /Add store/ }))
+    fireEvent.click(screen.getByRole('button', { name: /Add version/ }))
     await waitFor(() => expect(addStore).toHaveBeenCalledWith('alpha', { datasource_id: 'src', path: 'new.zarr', label: 'v2' }))
     await waitFor(() => expect(onChanged).toHaveBeenCalled())
   })
@@ -98,7 +108,7 @@ describe('StoresTab', () => {
     vi.mocked(addStore).mockResolvedValue({ error: 'Store already exists' })
     render(<StoresTab slug="alpha" stores={[active]} datasources={datasources} onChanged={() => {}} />)
     fireEvent.change(screen.getByLabelText('Path'), { target: { value: 'active.zarr' } })
-    fireEvent.click(screen.getByRole('button', { name: /Add store/ }))
+    fireEvent.click(screen.getByRole('button', { name: /Add version/ }))
     expect(await screen.findByText('Store already exists')).toBeTruthy()
   })
 
@@ -108,7 +118,7 @@ describe('StoresTab', () => {
     const onSelect = vi.fn()
     render(<StoresTab slug="alpha" stores={[active, inactive]} datasources={datasources} onChanged={onChanged} onSelect={onSelect} />)
     const b = dataRows()[1]
-    fireEvent.click(within(b).getByRole('button', { name: /Refresh/ }))
+    fireEvent.click(await menuItem(b, 'Refresh metadata'))
     await waitFor(() => expect(refreshStore).toHaveBeenCalledWith('alpha', 'b'))
     await waitFor(() => expect(onChanged).toHaveBeenCalled())
     expect(onSelect).not.toHaveBeenCalled()
@@ -127,9 +137,9 @@ describe('StoresTab', () => {
     vi.mocked(deleteStore).mockResolvedValue({ data: null })
     const onChanged = vi.fn()
     render(<StoresTab slug="alpha" stores={[active, inactive]} datasources={datasources} onChanged={onChanged} />)
-    fireEvent.click(within(dataRows()[1]).getByRole('button', { name: /Delete/ }))
+    fireEvent.click(await menuItem(dataRows()[1], 'Delete…'))
     expect(deleteStore).not.toHaveBeenCalled()
-    fireEvent.click(await screen.findByRole('button', { name: 'OK' }))
+    fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Delete' }))
     await waitFor(() => expect(deleteStore).toHaveBeenCalledWith('alpha', 'b'))
     await waitFor(() => expect(onChanged).toHaveBeenCalled())
   })
@@ -154,8 +164,8 @@ describe('StoresTab', () => {
     expect(within(panel).queryByText('Opens in viewer')).toBeNull()
     expect(within(panel).queryByText('Warnings')).toBeNull()
     expect(screen.queryByText('Default colour column leiden is missing')).toBeNull()
-    expect(screen.getAllByRole('button', { name: 'Make live' })).toHaveLength(1)
     expect(within(panel).queryByRole('button', { name: 'Make live' })).toBeNull()
+    expect(await menuItems(screen.getByRole('button', { name: 'Actions for version 2' }).closest('tr') as HTMLElement)).toContain('Make live')
     expect(screen.queryByRole('link', { name: /Preview/ })).toBeNull()
     rerender(
       <MemoryRouter>
@@ -218,7 +228,7 @@ describe('StoresTab', () => {
 
   it('asks before deleting a version, naming it', async () => {
     render(<StoresTab slug="alpha" stores={[active, inactive]} datasources={datasources} onChanged={() => {}} />)
-    fireEvent.click(within(dataRows()[1]).getByRole('button', { name: /Delete/ }))
+    fireEvent.click(await menuItem(dataRows()[1], 'Delete…'))
     expect(await screen.findByText('Delete version 2?')).toBeTruthy()
   })
 })

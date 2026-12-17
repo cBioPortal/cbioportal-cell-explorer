@@ -265,13 +265,13 @@ describe('AdminDatasets', () => {
     renderPage()
     expect(screen.queryByText(/Only admins and the listed roles can open these/)).toBeNull()
     fireEvent.click(screen.getByText('Private'))
-    expect(screen.getByText("Only admins and the listed roles can open these. Change access on the dataset's Config tab.")).toBeTruthy()
+    expect(screen.getByText("Only admins and the listed roles can open these. Change access on the dataset's Overview tab.")).toBeTruthy()
   })
 
   it('names link to the fixing tab while a problem is on', () => {
     renderPage()
     fireEvent.click(screen.getByText('Private'))
-    expect(screen.getByText('Beta Set').closest('a')!.getAttribute('href')).toBe('/admin/datasets/beta-slug?tab=config')
+    expect(screen.getByText('Beta Set').closest('a')!.getAttribute('href')).toBe('/admin/datasets/beta-slug?tab=overview')
     fireEvent.click(screen.getByText('Private'))
     expect(screen.getByText('Beta Set').closest('a')!.getAttribute('href')).toBe('/admin/datasets/beta-slug')
   })

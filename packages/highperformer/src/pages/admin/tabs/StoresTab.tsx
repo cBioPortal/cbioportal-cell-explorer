@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Alert, Button, Form, Input, Popconfirm, Select, Space, Table, Tag, Typography } from 'antd'
+import { Alert, Button, Card, Form, Input, Select, Space, Table, Tag, Typography } from 'antd'
 import { harvestState, relativeTime } from '../adminFormat'
 import { addStore, deleteStore, refreshStore, type AdminStore, type StoreResult } from '../storesApi'
 import StoreComparePanel from '../StoreComparePanel'
 import { makeLiveWarnings } from '../versions'
-import InactiveStoreActions from '../InactiveStoreActions'
+import VersionActions from '../VersionActions'
+import RemoveDataset from '../RemoveDataset'
 import type { AdminDataset, AdminDatasource, AdminField } from '../types'
 
 const { Text } = Typography
@@ -142,31 +143,21 @@ export default function StoresTab({ slug, stores, dataset, datasources, onChange
             title: '',
             key: 'actions',
             render: (_, s) => (
-              <Space size={4} onClick={(e) => e.stopPropagation()}>
-                <Button size="small" loading={busy === s.id} onClick={() => run(s.id, () => refreshStore(slug, s.id))}>
-                  Refresh
-                </Button>
-                {!s.is_active && onActivated && (
-                  <InactiveStoreActions
-                    slug={slug}
-                    store={s}
-                    checks={dataset && fields ? makeLiveWarnings(dataset, s, fields) : []}
-                    liveVersion={activeStore?.version}
-                    onActivated={onActivated}
-                  />
-                )}
-                {!s.is_active && (
-                  <Popconfirm
-                    title={`Delete version ${s.version}?`}
-                    description="Its metadata is removed. The Zarr files are untouched."
-                    onConfirm={() => run(s.id, () => deleteStore(slug, s.id))}
-                  >
-                    <Button size="small" danger>
-                      Delete
-                    </Button>
-                  </Popconfirm>
-                )}
-              </Space>
+              // The menu opens in a portal; its clicks still bubble here, so keep them off the row.
+              <span onClick={(e) => e.stopPropagation()}>
+                <VersionActions
+                  slug={slug}
+                  store={s}
+                  busy={busy === s.id}
+                  onRefresh={() => void run(s.id, () => refreshStore(slug, s.id))}
+                  onDelete={() => void run(s.id, () => deleteStore(slug, s.id))}
+                  makeLive={
+                    onActivated
+                      ? { checks: dataset && fields ? makeLiveWarnings(dataset, s, fields) : [], liveVersion: activeStore?.version, onActivated }
+                      : undefined
+                  }
+                />
+              </span>
             ),
           },
         ]}
@@ -192,10 +183,15 @@ export default function StoresTab({ slug, stores, dataset, datasources, onChange
         </Form.Item>
         <Form.Item>
           <Button type="primary" htmlType="submit" loading={adding} disabled={!datasourceId || !path.trim()}>
-            Add store
+            Add version
           </Button>
         </Form.Item>
       </Form>
+      {dataset && (
+        <Card size="small" title="Remove dataset" style={{ marginTop: 24 }}>
+          <RemoveDataset dataset={dataset} />
+        </Card>
+      )}
     </div>
   )
 }

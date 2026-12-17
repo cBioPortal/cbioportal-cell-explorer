@@ -93,7 +93,7 @@ function FieldValues({ dataset, field, binding }: { dataset: AdminDataset; field
         <Text style={{ color: DANGER }}>
           Column <Text code>{state.name}</Text>{' '}
           {state.problem === 'missing'
-            ? 'is missing in this store.'
+            ? 'is missing in this version.'
             : 'has no recorded values (over 1,000 categories or not categorical).'}
         </Text>
       )

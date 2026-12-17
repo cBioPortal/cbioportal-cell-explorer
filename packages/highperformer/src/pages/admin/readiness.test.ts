@@ -40,7 +40,7 @@ describe('readiness', () => {
   it('a never-harvested dataset asks for a harvest first', () => {
     const r = byKey(dataset({ metadata: null, bindings: [] }))
     expect(r.harvest).toMatchObject({ status: 'todo', text: 'Not harvested' })
-    expect(r.level).toMatchObject({ status: 'todo', text: "Readiness: Can't open", tab: 'stores' })
+    expect(r.level).toMatchObject({ status: 'todo', text: "Readiness: Can't open", tab: 'versions' })
     expect(r.filters).toMatchObject({ status: 'todo', text: 'Filters: harvest first' })
     expect(r.strata).toMatchObject({ status: 'todo', text: 'Strata: harvest first' })
   })
@@ -81,7 +81,7 @@ describe('readiness', () => {
   })
 
   it('a store that is not explorable warns', () => {
-    expect(byKey(dataset(), store({ explorable_problems: ['no 2-D embedding'] })).level).toMatchObject({ status: 'warn', text: "Readiness: Can't open", tab: 'stores' })
+    expect(byKey(dataset(), store({ explorable_problems: ['no 2-D embedding'] })).level).toMatchObject({ status: 'warn', text: "Readiness: Can't open", tab: 'versions' })
   })
 
   it('no strata tables is a todo that opens the Strata tab', () => {
@@ -90,10 +90,10 @@ describe('readiness', () => {
     expect(byKey(dataset({ metadata: md({ strata: null }) })).strata).toMatchObject({ status: 'warn', text: 'Strata unknown' })
   })
 
-  it('private access names its roles and opens Config', () => {
+  it('private access names its roles and opens the Overview', () => {
     const r = byKey(dataset({ is_public: false, required_roles: ['lab'], chat_enabled: false }))
-    expect(r.access).toMatchObject({ status: 'info', text: 'Private · lab', tab: 'config' })
-    expect(r.chat).toMatchObject({ status: 'info', text: 'Chat off', tab: 'config' })
+    expect(r.access).toMatchObject({ status: 'info', text: 'Private · lab', tab: 'overview' })
+    expect(r.chat).toMatchObject({ status: 'info', text: 'Chat off', tab: 'overview' })
   })
 
   it('an inactive store counts a column-fed filter as set only if that store has the column', () => {
@@ -143,7 +143,7 @@ describe('readiness', () => {
     })
 
     it('level falls back to the explorable check until conformance loads', () => {
-      expect(levelOf(undefined)).toMatchObject({ status: 'warn', text: 'Readiness: Opens in viewer', tab: 'stores' })
+      expect(levelOf(undefined)).toMatchObject({ status: 'warn', text: 'Readiness: Opens in viewer', tab: 'versions' })
       expect(levelOf(undefined)?.ladder).toBeUndefined()
       expect(readiness(dataset(), store(), FIELDS).map((i) => i.key)).not.toContain('explorable')
     })

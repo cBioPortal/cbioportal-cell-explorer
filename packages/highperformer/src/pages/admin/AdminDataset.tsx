@@ -16,7 +16,7 @@ import StoresTab from './tabs/StoresTab'
 import FieldsTab from './tabs/FieldsTab'
 import StrataTab from './tabs/StrataTab'
 import DiagnosticsTab, { DIAGNOSTIC_SECTIONS, type DiagnosticSection } from './tabs/DiagnosticsTab'
-import ConfigTab from './tabs/ConfigTab'
+import { AccessCard, DefaultViewCard } from './tabs/ConfigCards'
 import OntologyTab from './tabs/OntologyTab'
 import { readiness } from './readiness'
 import { useConformance } from './conformanceApi'
@@ -25,9 +25,10 @@ import { useAdminContext } from './useAdminData'
 
 const { Text, Title } = Typography
 
-const TAB_KEYS = ['overview', 'fields', 'ontology', 'config', 'stores', 'strata', 'diagnostics']
-// Links from before Info merged into Overview and before Tags became Fields.
-const OLD_TABS: Record<string, string> = { info: 'overview', tags: 'fields' }
+const TAB_KEYS = ['overview', 'fields', 'ontology', 'versions', 'strata', 'diagnostics']
+// Links from before Info and Config merged into Overview, Tags became Fields and Stores became Versions;
+// the API's readiness items still name 'stores'.
+const OLD_TABS: Record<string, string> = { info: 'overview', config: 'overview', tags: 'fields', stores: 'versions' }
 const isSection = (s: string | null): s is DiagnosticSection => DIAGNOSTIC_SECTIONS.includes(s as DiagnosticSection)
 
 /** The tab and Diagnostics section a `?tab=`/`?section=` pair opens; old Storage and Performance tabs open Diagnostics. */
@@ -273,9 +274,9 @@ export default function AdminDataset() {
   // A draft's id for the calls that target it; the live store (or the stand-in while stores load) needs none.
   const draftId = selected.is_active ? undefined : selected.id
   // A URL naming a store waits for the stores, so an edit meant for a draft can't reach the live store.
-  const storesAlert = storesError && <Alert type="error" showIcon title="Could not load stores" description={storesError} />
+  const storesAlert = storesError && <Alert type="error" showIcon title="Could not load the versions" description={storesError} />
   const forSelected = (tab: ReactNode) =>
-    !params.get('store') || stores ? tab : (storesAlert || <Text type="secondary">Loading the store…</Text>)
+    !params.get('store') || stores ? tab : (storesAlert || <Text type="secondary">Loading the version…</Text>)
   const harvest = harvestState(shown.metadata)
 
   // With more than one version: the picker, and for a version that isn't live its stage and actions.
@@ -300,7 +301,7 @@ export default function AdminDataset() {
         </Tag>
       )}
       {!selected.is_active && (
-        <Button size="small" type="link" style={{ padding: '0 4px' }} onClick={() => openTab('stores')}>
+        <Button size="small" type="link" style={{ padding: '0 4px' }} onClick={() => openTab('versions')}>
           Compare with live
         </Button>
       )}
@@ -315,6 +316,8 @@ export default function AdminDataset() {
           onStoreChanged={storeChanged}
           details={<DatasetDetailsCard dataset={dataset} />}
           tagVersion={tagVersion}
+          access={<AccessCard dataset={dataset} />}
+          defaultView={forSelected(<DefaultViewCard dataset={shown} store={draftId} version={selected.version} tagVersion={tagVersion} onChanged={refreshAll} />)}
         /> },
     { key: 'fields', label: 'Field mapping', children: forSelected(<FieldsTab dataset={shown} store={draftId} version={selected.version} tagVersion={tagVersion} onChanged={refreshAll} />) },
     {
@@ -324,10 +327,9 @@ export default function AdminDataset() {
         <OntologyTab dataset={shown} store={draftId} version={selected.version} tagVersion={tagVersion} onChanged={refreshOrWarn} onOpen={(tab) => openTab(tab)} onMapChanged={bumpConformance} />,
       ),
     },
-    { key: 'config', label: 'Config', children: forSelected(<ConfigTab dataset={shown} store={draftId} version={selected.version} tagVersion={tagVersion} onChanged={refreshAll} />) },
     {
-      key: 'stores',
-      label: 'Stores',
+      key: 'versions',
+      label: 'Versions',
       children: stores ? (
         <StoresTab
           slug={dataset.slug}

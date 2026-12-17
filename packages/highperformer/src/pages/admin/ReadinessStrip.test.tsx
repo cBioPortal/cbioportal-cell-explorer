@@ -22,7 +22,7 @@ const level: ReadinessItem = {
     { level: 'harmonised', label: 'Ontology mapped', meaning: 'Every value confirmed.', reached: false, missing: [] },
   ],
 }
-const access: ReadinessItem = { key: 'access', status: 'info', text: 'Public', tab: 'config' }
+const access: ReadinessItem = { key: 'access', status: 'info', text: 'Public', tab: 'overview' }
 
 describe('ReadinessStrip', () => {
   it('clicking the level chip shows the ladder', async () => {
@@ -55,6 +55,6 @@ describe('ReadinessStrip', () => {
     const onOpen = vi.fn()
     render(<ReadinessStrip items={[level, access]} onOpen={onOpen} />)
     fireEvent.click(screen.getByText('Public'))
-    expect(onOpen).toHaveBeenCalledWith('config', undefined)
+    expect(onOpen).toHaveBeenCalledWith('overview', undefined)
   })
 })

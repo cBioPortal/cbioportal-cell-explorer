@@ -12,3 +12,5 @@ Admin: the strata planner is removed from the Strata tab, to be revisited separa
 Admin: field wording says what each field "reads from" (the Fields tab's Source column is now Reads from); "bound" is gone from Ontology mapping, which lists fields with values and fields with none.
 
 Admin: the dataset page's Fields tab is now Field mapping. The Fields page puts the homepage filters above the field list (the Filters tab is gone; old links still land there), marks the fixed fields "built-in", and explains Kind, Canonical column and Suggested names in "?" tooltips on their headers.
+
+Admin: the dataset page drops its Config tab: Access & features and the Default view sit on the Overview, and Remove dataset (which removes every version) is at the foot of the Stores tab, now called Versions (Add version; old links still open it). Each version's row has one "⋯" menu: Refresh metadata, Make live and Delete. On Ontology mapping, Confirm, History and Clear are icon buttons in fixed places.

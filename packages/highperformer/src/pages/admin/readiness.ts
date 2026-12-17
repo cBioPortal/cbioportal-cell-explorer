@@ -55,10 +55,10 @@ export function readiness(dataset: AdminDataset, store: AdminStore, fields: Admi
   const levelItem: ReadinessItem = conformance
     ? levelOf(conformance, harvested)
     : !harvested
-      ? { key: 'level', status: 'todo', text: LEVELS.not_explorable.text, tab: 'stores' }
+      ? { key: 'level', status: 'todo', text: LEVELS.not_explorable.text, tab: 'versions' }
       : store.explorable_problems.length === 0
-        ? { key: 'level', status: LEVELS.explorable.status, text: LEVELS.explorable.text, tab: 'stores' }
-        : { key: 'level', status: 'warn', text: LEVELS.not_explorable.text, tab: 'stores' }
+        ? { key: 'level', status: LEVELS.explorable.status, text: LEVELS.explorable.text, tab: 'versions' }
+        : { key: 'level', status: 'warn', text: LEVELS.not_explorable.text, tab: 'versions' }
 
   const filters = enabledFilters(fields)
   let filterItem: ReadinessItem
@@ -87,14 +87,14 @@ export function readiness(dataset: AdminDataset, store: AdminStore, fields: Admi
     key: 'access',
     status: 'info',
     text: dataset.is_public ? 'Public' : `Private · ${rolesText(dataset)}`,
-    tab: 'config',
+    tab: 'overview',
   }
   // Anonymous chat only takes effect on a public dataset with chat on; then it needs a look.
   const anonymous = dataset.anonymous_chat && dataset.chat_enabled && dataset.is_public
   const chatText = [dataset.chat_enabled ? 'Chat on' : 'Chat off', anonymous && 'anonymous', dataset.mcp_enabled && 'MCP']
     .filter(Boolean)
     .join(' · ')
-  const chat: ReadinessItem = { key: 'chat', status: anonymous ? 'warn' : 'info', text: chatText, tab: 'config' }
+  const chat: ReadinessItem = { key: 'chat', status: anonymous ? 'warn' : 'info', text: chatText, tab: 'overview' }
 
   return [harvest, levelItem, filterItem, strata, access, chat]
 }

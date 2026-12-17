@@ -96,14 +96,14 @@ beforeEach(() => {
 describe('StrataTab', () => {
   it('shows unknown state', () => {
     render(<StrataTab {...props(ds(null))} />)
-    expect(screen.getByText('Unknown: not harvested yet, or the strata read failed. Use Refresh on the Stores tab, then check the server logs.')).toBeTruthy()
+    expect(screen.getByText('Unknown: not harvested yet, or the strata read failed. Use Refresh on the Versions tab, then check the server logs.')).toBeTruthy()
     expect(screen.queryByRole('button', { name: /refresh/i })).toBeNull()
   })
 
   it('points an inactive store to the Stores tab Refresh too', () => {
     const d = ds(null)
     render(<StrataTab {...props(d)} store={{ ...activeStore, is_active: false, metadata: d.metadata } as AdminStore} />)
-    expect(screen.getByText('Unknown: not harvested yet, or the strata read failed. Use Refresh on the Stores tab, then check the server logs.')).toBeTruthy()
+    expect(screen.getByText('Unknown: not harvested yet, or the strata read failed. Use Refresh on the Versions tab, then check the server logs.')).toBeTruthy()
     expect(screen.queryByRole('button', { name: /refresh/i })).toBeNull()
   })
 

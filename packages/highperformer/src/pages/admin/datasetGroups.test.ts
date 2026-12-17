@@ -177,6 +177,6 @@ describe('problem help', () => {
     expect(Object.keys(PROBLEM_FIX).sort()).toEqual([...PROBLEMS].sort())
     expect(PROBLEM_FIX['missing-filters']).toEqual({ tab: 'fields' })
     expect(PROBLEM_FIX['no-strata']).toEqual({ tab: 'strata' })
-    expect(PROBLEM_FIX.private).toEqual({ tab: 'config' })
+    expect(PROBLEM_FIX.private).toEqual({ tab: 'overview' })
   })
 })

@@ -38,8 +38,13 @@ const activeStore = store({ id: 'a', path: 'a/b.zarr', version: 1, is_active: tr
 const newStore = store({ id: 'b', path: 'new.zarr', version: 2 })
 // The picker names version 2 by number and file name.
 const V2 = /^2 · new\.zarr$/
-// The Make live button on the version's row of the Stores table (the only one: the live row has none).
-const rowMakeLive = () => screen.findByRole('button', { name: 'Make live' })
+// Opens version N's actions menu ("⋯") in the Versions table and returns the menu.
+const actionsOf = async (version: number) => {
+  fireEvent.click(await screen.findByRole('button', { name: `Actions for version ${version}` }))
+  return (await screen.findAllByRole('menu')).at(-1) as HTMLElement
+}
+// Make live in version 2's actions menu (the live row's menu has none).
+const rowMakeLive = async () => within(await actionsOf(2)).getByRole('menuitem', { name: 'Make live' })
 // Picks a version from the picker at the top of the page.
 const pickVersion = (label: string) => {
   fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Version' }))
@@ -142,7 +147,7 @@ describe('AdminDataset', () => {
     await waitFor(() => expect(listStores).toHaveBeenCalled())
     const versions = () => new Set(useConformance.mock.calls.map((c) => c[2]))
     const before = versions().size
-    fireEvent.click(screen.getByRole('tab', { name: 'Config' }))
+    fireEvent.click(screen.getByRole('tab', { name: 'Versions' }))
     fireEvent.click(screen.getByRole('tab', { name: 'Overview' }))
     await waitFor(() => expect(versions().size).toBeGreaterThan(before))
   })
@@ -153,7 +158,7 @@ describe('AdminDataset', () => {
     // The newest version asked for; earlier tests' calls stay in the mock.
     const latest = () => Number(useConformance.mock.calls.at(-1)?.[2] ?? 0)
     const before = latest()
-    fireEvent.click(screen.getByRole('tab', { name: 'Config' }))
+    fireEvent.click(screen.getByRole('tab', { name: 'Versions' }))
     await waitFor(() => expect(latest()).toBeGreaterThan(before))
   })
 
@@ -269,7 +274,7 @@ describe('AdminDataset', () => {
     spy.mockRestore()
   })
 
-  it('has no Refresh metadata button on the Overview; the Stores table refreshes each version', async () => {
+  it('has no Refresh metadata button on the Overview; the Versions table refreshes each version', async () => {
     vi.mocked(listStores).mockResolvedValue({ data: [activeStore, newStore] })
     vi.mocked(refreshStore).mockResolvedValue({ data: activeStore })
     vi.mocked(refreshMetadata).mockReset()
@@ -283,8 +288,9 @@ describe('AdminDataset', () => {
       expect(r).toHaveLength(2)
       return r
     })
+    expect(rows).toHaveLength(2)
     const calls = vi.mocked(listStores).mock.calls.length
-    fireEvent.click(within(rows[0]).getByRole('button', { name: 'Refresh' }))
+    fireEvent.click(within(await actionsOf(1)).getByRole('menuitem', { name: 'Refresh metadata' }))
     await waitFor(() => expect(refreshStore).toHaveBeenCalledWith('alpha', activeStore.id))
     // Reloads the versions (and the dataset) so the header follows the new harvest.
     await waitFor(() => expect(vi.mocked(listStores).mock.calls.length).toBeGreaterThan(calls))
@@ -330,20 +336,21 @@ describe('AdminDataset', () => {
     expect(screen.getByRole('button', { name: 'Edit JSON' })).toBeTruthy()
   })
 
-  it('opens Config for config links and the overview for old info links', () => {
+  it('opens the Overview, with access and the default view, for old config and info links', () => {
     renderAt('/admin/datasets/alpha?tab=config', [dataset({ prompt_addendum: 'Be terse please' })])
     expect(screen.getByText('Be terse please')).toBeTruthy()
     expect(screen.getByText('None (viewer defaults)')).toBeTruthy()
-    expect(screen.getByRole('tab', { name: 'Config', selected: true })).toBeTruthy()
+    expect(screen.getByRole('tab', { name: 'Overview', selected: true })).toBeTruthy()
     cleanup()
     renderAt('/admin/datasets/alpha?tab=info', [dataset({})])
     expect(screen.getByRole('tab', { name: 'Overview', selected: true })).toBeTruthy()
   })
 
   it('resolveTab maps old keys', () => {
-    expect(resolveTab('config', null)).toEqual({ tab: 'config', section: 'storage' })
+    expect(resolveTab('config', null)).toEqual({ tab: 'overview', section: 'storage' })
     expect(resolveTab('info', null).tab).toBe('overview')
     expect(resolveTab('tags', null).tab).toBe('fields')
+    expect(resolveTab('stores', null).tab).toBe('versions')
     expect(resolveTab('ontology', null).tab).toBe('ontology')
     expect(resolveTab('performance', null)).toEqual({ tab: 'diagnostics', section: 'performance' })
     expect(resolveTab('storage', null)).toEqual({ tab: 'diagnostics', section: 'storage' })
@@ -357,17 +364,14 @@ describe('AdminDataset', () => {
     expect(resolveTab(null, null).tab).toBe('overview')
   })
 
-  it('tabs read Overview, Field mapping, Ontology mapping, Config, Stores, Strata, Diagnostics', () => {
+  it('tabs read Overview, Field mapping, Ontology mapping, Versions, Strata, Diagnostics', () => {
     renderAt('/admin/datasets/alpha', [dataset({})])
-    expect(screen.getAllByRole('tab').map((t) => t.textContent)).toEqual(['Overview', 'Field mapping', 'Ontology mapping', 'Config', 'Stores', 'Strata', 'Diagnostics'])
+    expect(screen.getAllByRole('tab').map((t) => t.textContent)).toEqual(['Overview', 'Field mapping', 'Ontology mapping', 'Versions', 'Strata', 'Diagnostics'])
   })
 
-  it('access controls live on Config, not Overview', () => {
+  it('the Overview holds access and features and the default view', () => {
     renderAt('/admin/datasets/alpha', [dataset({ metadata: metadata() })])
-    expect(screen.queryByRole('switch', { name: 'Public' })).toBeNull()
-    expect(screen.queryByText('Default view')).toBeNull()
-    cleanup()
-    renderAt('/admin/datasets/alpha?tab=config', [dataset({ metadata: metadata() })])
+    expect(screen.getByText('Access & features')).toBeTruthy()
     expect(screen.getByRole('switch', { name: 'Public' })).toBeTruthy()
     expect(screen.getByText('Default view')).toBeTruthy()
   })
@@ -396,8 +400,9 @@ describe('AdminDataset', () => {
 
   it('a readiness item opens its tab', () => {
     renderAt('/admin/datasets/alpha', [dataset({ metadata: metadata() })])
+    fireEvent.click(screen.getByRole('tab', { name: 'Versions' }))
     fireEvent.click(within(screen.getByTestId('readiness-strip')).getByText('Public'))
-    expect(screen.getByRole('tab', { name: 'Config', selected: true })).toBeTruthy()
+    expect(screen.getByRole('tab', { name: 'Overview', selected: true })).toBeTruthy()
   })
 
   it('opens the Field mapping tab for old tags tab links', () => {
@@ -435,25 +440,25 @@ describe('AdminDataset', () => {
       expect(screen.queryByText(/Viewing version|All tabs display|Previewing|Back to active/)).toBeNull()
       expect(screen.queryByRole('button', { name: 'Switch to live' })).toBeNull()
       fireEvent.click(within(bar).getByRole('button', { name: 'Compare with live' }))
-      expect(screen.getByRole('tab', { name: 'Stores', selected: true })).toBeTruthy()
-      // On the Stores tab: Make live only on the version's row, not in the comparison, none on the live row.
+      expect(screen.getByRole('tab', { name: 'Versions', selected: true })).toBeTruthy()
+      // On the Versions tab: Make live only in the version's row menu, not in the comparison, none for the live row.
       const panel = (await screen.findByTestId('compare-title')).closest('.ant-card') as HTMLElement
       expect(within(panel).queryByRole('button', { name: 'Make live' })).toBeNull()
-      const rows = Array.from(document.querySelectorAll<HTMLElement>('.ant-table-tbody tr.ant-table-row'))
-      expect(rows).toHaveLength(2)
-      expect(within(rows[0]).queryByRole('button', { name: 'Make live' })).toBeNull()
-      expect(within(rows[1]).getByRole('button', { name: 'Make live' })).toBeTruthy()
+      expect(within(await actionsOf(1)).queryByRole('menuitem', { name: 'Make live' })).toBeNull()
+      expect(await rowMakeLive()).toBeTruthy()
     })
 
     it('tags the cards that follow the picked version; the tab names stay plain', async () => {
       vi.mocked(listStores).mockResolvedValue({ data: [activeStore, { ...newStore, metadata: metadata() }] })
       renderAt('/admin/datasets/alpha?store=b', [dataset({ metadata: metadata() })])
       await screen.findByText(V2)
-      for (const tab of ['Overview', 'Field mapping', 'Ontology mapping', 'Config', 'Stores', 'Strata', 'Diagnostics'])
+      for (const tab of ['Overview', 'Field mapping', 'Ontology mapping', 'Versions', 'Strata', 'Diagnostics'])
         expect(screen.getByRole('tab', { name: tab })).toBeTruthy()
       const title = (text: string) => screen.getByText(text).closest('.ant-card-head-title')?.textContent
       expect(title('Storage')).toBe('StorageVersion 2')
       expect(title('Contents')).toBe('ContentsVersion 2')
+      expect(title('Default view')).toBe('Default viewVersion 2')
+      expect(title('Access & features')).toBe('Access & features')
       fireEvent.click(screen.getByRole('tab', { name: 'Field mapping' }))
       await waitFor(() => expect(screen.getByRole('tabpanel').textContent).toContain('Version 2'))
       fireEvent.click(screen.getByRole('tab', { name: 'Diagnostics' }))
@@ -514,11 +519,12 @@ describe('AdminDataset', () => {
       vi.mocked(listStores).mockResolvedValue({ data: [activeStore, { ...newStore, explorable_problems: ['X is missing'] }] })
       vi.mocked(preflightStore).mockResolvedValue({ data: { explorable_problems: ["X is missing"], warnings: [] } })
       renderAt('/admin/datasets/alpha?store=b&tab=stores', [dataset({ metadata: metadata() })])
-      const button = (await screen.findAllByRole("button", { name: "Make live" }))[0] as HTMLButtonElement
-      expect(button.disabled).toBe(true)
-      fireEvent.mouseEnter(button.parentElement!)
-      expect(await screen.findByRole('tooltip')).toBeTruthy()
-      expect(screen.getByRole('tooltip').textContent).toContain('X is missing')
+      const item = await rowMakeLive()
+      expect(item.getAttribute('aria-disabled')).toBe('true')
+      fireEvent.click(item)
+      expect(preflightStore).not.toHaveBeenCalled()
+      fireEvent.mouseEnter(within(item).getByText('Make live'))
+      expect((await screen.findByRole('tooltip')).textContent).toContain('X is missing')
     })
 
     it('activate shows preflight warnings then activates and reloads', async () => {
@@ -624,9 +630,9 @@ describe('AdminDataset', () => {
 
       it("a draft's tabs wait for its store: nothing to edit while the stores load", async () => {
         vi.mocked(listStores).mockReturnValue(new Promise(() => {}))
-        for (const tab of ['fields', 'ontology', 'config']) {
+        for (const tab of ['fields', 'ontology', 'overview']) {
           renderAt(`/admin/datasets/alpha?store=b&tab=${tab}`, [live()], undefined, undefined, undefined, [cellType])
-          expect(screen.getByText('Loading the store…')).toBeTruthy()
+          expect(screen.getByText('Loading the version…')).toBeTruthy()
           expect(screen.queryByRole('combobox', { name: 'Cell type source' })).toBeNull()
           expect(screen.queryByRole('button', { name: /back to auto/ })).toBeNull()
           expect(screen.queryByRole('button', { name: 'Edit JSON' })).toBeNull()
@@ -640,7 +646,7 @@ describe('AdminDataset', () => {
         vi.mocked(listStores).mockResolvedValue({ error: 'stores unreachable' })
         renderAt('/admin/datasets/alpha?store=b&tab=fields', [live()], undefined, undefined, undefined, [cellType])
         expect(await screen.findByText('stores unreachable')).toBeTruthy()
-        expect(screen.getByText('Could not load stores')).toBeTruthy()
+        expect(screen.getByText('Could not load the versions')).toBeTruthy()
         expect(screen.queryByRole('combobox', { name: 'Cell type source' })).toBeNull()
       })
 
@@ -648,7 +654,7 @@ describe('AdminDataset', () => {
         vi.mocked(listStores).mockReturnValue(new Promise(() => {}))
         renderAt('/admin/datasets/alpha?tab=fields', [live()], undefined, undefined, undefined, [cellType])
         expect(screen.getByRole('combobox', { name: 'Cell type source' })).toBeTruthy()
-        expect(screen.queryByText('Loading the store…')).toBeNull()
+        expect(screen.queryByText('Loading the version…')).toBeNull()
       })
 
       it('saving a link on a draft writes to the draft and reloads the stores', async () => {
@@ -677,8 +683,8 @@ describe('AdminDataset', () => {
         expect(getValueMap).not.toHaveBeenCalledWith('alpha', '')
       })
 
-      it("Config edits the draft's default view; the live store still saves through the dataset", async () => {
-        renderAt('/admin/datasets/alpha?store=b&tab=config', [live()])
+      it("the Overview edits the draft's default view; the live store still saves through the dataset", async () => {
+        renderAt('/admin/datasets/alpha?store=b', [live()])
         await screen.findByText(V2)
         expect(screen.getByText('Default view').closest('.ant-card-head-title')?.textContent).toBe('Default viewVersion 2')
         expect(screen.getByText('None (viewer defaults)')).toBeTruthy()
@@ -709,11 +715,11 @@ describe('AdminDataset', () => {
     })
   })
 
-  it('removing a dataset needs its slug typed', async () => {
+  it('removing a dataset, at the foot of Versions, needs its slug typed', async () => {
     vi.mocked(deleteDataset).mockResolvedValue(undefined)
     const reload = vi.fn(async () => {})
-    renderAt('/admin/datasets/alpha?tab=config', [dataset({ metadata: metadata() })], () => {}, reload)
-    fireEvent.click(screen.getByRole('button', { name: 'Remove dataset…' }))
+    renderAt('/admin/datasets/alpha?tab=stores', [dataset({ metadata: metadata() })], () => {}, reload)
+    fireEvent.click(await screen.findByRole('button', { name: 'Remove dataset…' }))
     const dialog = await screen.findByRole('dialog')
     const remove = within(dialog).getByRole('button', { name: 'Remove' }) as HTMLButtonElement
     expect(remove.disabled).toBe(true)
@@ -727,9 +733,12 @@ describe('AdminDataset', () => {
     expect(reload).toHaveBeenCalled()
   })
 
-  it('the remove card says files are kept', () => {
-    renderAt('/admin/datasets/alpha?tab=config', [dataset({ metadata: metadata() })])
-    expect(screen.getByText('Removes this dataset from the catalogue. Files in the datasource are not touched.')).toBeTruthy()
+  it('the remove card says every version goes and files are kept', async () => {
+    renderAt('/admin/datasets/alpha?tab=stores', [dataset({ metadata: metadata() })])
+    expect(await screen.findByText('Removes this dataset and all its versions from the catalogue. Files in the datasource are not touched.')).toBeTruthy()
+    cleanup()
+    renderAt('/admin/datasets/alpha', [dataset({ metadata: metadata() })])
+    expect(screen.queryByRole('button', { name: 'Remove dataset…' })).toBeNull()
   })
 
   it('header has no edit controls; the collection link stays in the trail', () => {

@@ -166,7 +166,7 @@ describe('FieldsTab', () => {
 
   it('says when the bound column is missing in this store', () => {
     renderTab(ds(sample))
-    expect(row('cancer_type').textContent).toContain('Column gone is missing in this store.')
+    expect(row('cancer_type').textContent).toContain('Column gone is missing in this version.')
   })
 
   it('says when the bound column cannot feed a field', () => {
