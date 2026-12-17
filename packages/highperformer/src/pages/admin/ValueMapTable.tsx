@@ -12,7 +12,7 @@ import type { BatchResult, FieldMap, MapEntry, MapHistoryRow, ValueRow } from '.
 const { Text } = Typography
 
 const SOURCE_TEXT: Record<string, string> = {
-  file_ids: 'from file ids',
+  file_ids: 'from IDs column',
   placeholder: 'placeholder',
   term_match: 'name match',
 }
@@ -41,7 +41,13 @@ function Status({ entry }: { entry: MapEntry | null }) {
       <Tag color="blue">suggested</Tag>
       {entry.source && (
         <div>
-          <Text type="secondary" style={{ fontSize: 12, whiteSpace: 'nowrap' }}>{SOURCE_TEXT[entry.source] ?? entry.source}</Text>
+          {entry.source === 'file_ids' ? (
+            <Tooltip title="Taken from the IDs column set on the Field mapping tab.">
+              <Text type="secondary" style={{ fontSize: 12, whiteSpace: 'nowrap', cursor: 'help' }}>{SOURCE_TEXT.file_ids}</Text>
+            </Tooltip>
+          ) : (
+            <Text type="secondary" style={{ fontSize: 12, whiteSpace: 'nowrap' }}>{SOURCE_TEXT[entry.source] ?? entry.source}</Text>
+          )}
         </div>
       )}
     </span>
