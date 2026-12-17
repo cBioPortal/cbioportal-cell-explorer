@@ -21,13 +21,7 @@ type Key = (typeof FIELDS)[number][0]
 type Values = Partial<Record<Key, string | null>>
 
 /** Add a collection, or edit one; the slug follows the name until edited. */
-export default function CollectionModal({ collection, open, onClose, onSaved }: {
-  collection?: AdminCollection
-  open: boolean
-  onClose: () => void
-  /** Called with the saved collection, after the reload and before closing. */
-  onSaved?: (c: AdminCollection) => void
-}) {
+export default function CollectionModal({ collection, open, onClose }: { collection?: AdminCollection; open: boolean; onClose: () => void }) {
   const { reload } = useAdminContext()
   const [form] = Form.useForm<Values>()
   const [slugEdited, setSlugEdited] = useState(!!collection)
@@ -36,7 +30,6 @@ export default function CollectionModal({ collection, open, onClose, onSaved }: 
 
   const close = () => {
     setError(null)
-    form.resetFields()
     onClose()
   }
 
@@ -47,11 +40,9 @@ export default function CollectionModal({ collection, open, onClose, onSaved }: 
     try {
       const name = body.name ?? ''
       const slug = body.slug ?? ''
-      const saved = collection
-        ? await updateCollection(collection.slug, { ...body, name, slug })
-        : await createCollection({ ...body, name, slug })
+      if (collection) await updateCollection(collection.slug, { ...body, name, slug })
+      else await createCollection({ ...body, name, slug })
       await reload()
-      onSaved?.(saved)
       close()
     } catch (e) {
       setError((e as Error).message)

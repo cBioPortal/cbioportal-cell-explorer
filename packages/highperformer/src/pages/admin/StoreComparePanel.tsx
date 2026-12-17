@@ -83,7 +83,7 @@ export default function StoreComparePanel({ slug, active, candidate, dataset, fi
   })
   items.push({
     key: 'explorable',
-    label: 'Opens in viewer',
+    label: 'Explorable',
     children: candidate.explorable_problems.length ? <Lines danger items={candidate.explorable_problems} /> : <Text type="success">✓</Text>,
   })
 

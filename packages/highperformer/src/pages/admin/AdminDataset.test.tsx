@@ -1,5 +1,5 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
-import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
+import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import AdminDataset, { resolveTab } from './AdminDataset'
 import { AdminDataContext, type AdminData } from './useAdminData'
@@ -63,16 +63,11 @@ function dataset(overrides: Partial<DatasetT>): DatasetT {
   }
 }
 
-function Location() {
-  return <div data-testid="location">{useLocation().search}</div>
-}
-
 function renderAt(
   url: string,
   datasets: DatasetT[],
   replaceDataset: (d: DatasetT) => void = () => {},
   reload: () => Promise<void> = async () => {},
-  basename?: string,
 ) {
   const value: AdminData = {
     status: 'ready',
@@ -82,18 +77,17 @@ function renderAt(
     saving: new Set<string>(),
     setSaving: () => {},
     datasets,
-    collections: [{ id: 'c1', name: 'Coll One', slug: 'coll-one' } as AdminData['collections'][number]],
+    collections: [{ id: 'c1', name: 'Coll One' } as AdminData['collections'][number]],
     datasources: [{ id: 'src', name: 'Src Name', base_url: 'https://cdn.example/root' } as AdminData['datasources'][number]],
     fields: [],
   }
   render(
-    <MemoryRouter initialEntries={[basename ? `${basename}${url}` : url]} basename={basename}>
+    <MemoryRouter initialEntries={[url]}>
       <AdminDataContext.Provider value={value}>
         <Routes>
           <Route path="/admin/datasets/:slug" element={<AdminDataset />} />
           <Route path="/admin" element={<div>dataset list</div>} />
         </Routes>
-        <Location />
       </AdminDataContext.Provider>
     </MemoryRouter>,
   )
@@ -132,119 +126,62 @@ describe('AdminDataset', () => {
     await waitFor(() => expect(versions().size).toBeGreaterThan(before))
   })
 
-  it('refetches the level on every tab change, since the level chip shows on every tab', async () => {
-    renderAt('/admin/datasets/alpha?tab=fields', [dataset({})])
-    await waitFor(() => expect(listStores).toHaveBeenCalled())
-    // The newest version asked for; earlier tests' calls stay in the mock.
-    const latest = () => Number(useConformance.mock.calls.at(-1)?.[2] ?? 0)
-    const before = latest()
-    fireEvent.click(screen.getByRole('tab', { name: 'Config' }))
-    await waitFor(() => expect(latest()).toBeGreaterThan(before))
-  })
-
-  it('a missing item in the level ladder opens its tab on its field', async () => {
-    useConformance.mockReturnValue({
-      schema_version: '1', level: 'described',
-      missing: { explorable: [], described: [], harmonised: [{ text: 'Disease: 3 values not confirmed', tab: 'ontology', field: 'disease' }] },
-    } as never)
-    try {
-      renderAt('/admin/datasets/alpha?tab=fields', [dataset({ metadata: metadata() })])
-      fireEvent.click(screen.getByText('Level: Core fields linked'))
-      fireEvent.click(await screen.findByRole('button', { name: 'Disease: 3 values not confirmed' }))
-      await waitFor(() => expect(screen.getByTestId('location').textContent).toContain('field=disease'))
-      expect(screen.getByTestId('location').textContent).toContain('tab=ontology')
-    } finally {
-      useConformance.mockReturnValue(undefined)
-    }
-  })
-
   it('shows not-found for unknown slug', () => {
     renderAt('/admin/datasets/nope', [dataset({})])
     expect(screen.getByText('No dataset with slug nope')).toBeTruthy()
   })
 
-  it('heads the page with collection and short name; the slug is in Details', () => {
+  it('heads the page with collection, short name and slug', () => {
     renderAt('/admin/datasets/alpha', [dataset({ name: 'Coll One — All Cells' })])
-    const header = screen.getByTestId('dataset-header')
-    expect(within(header).getByRole('link', { name: 'Coll One' }).getAttribute('href')).toBe('/admin/collections/coll-one')
-    expect(within(header).getByRole('heading', { name: 'All Cells' })).toBeTruthy()
-    expect(within(screen.getByTestId('dataset-details')).getByText('alpha')).toBeTruthy()
+    expect(screen.getByRole('link', { name: 'Coll One' }).getAttribute('href')).toBe('/admin?q=Coll%20One')
+    expect(screen.getByRole('heading', { name: 'All Cells' })).toBeTruthy()
+    expect(screen.getAllByText('alpha').length).toBeGreaterThan(0)
   })
 
-  it('the trail links to Datasets and the collection', () => {
-    renderAt('/admin/datasets/alpha', [dataset({ collection_id: 'c1' })])
-    const header = screen.getByTestId('dataset-header')
-    expect(within(header).getByRole('link', { name: 'Datasets' }).getAttribute('href')).toBe('/admin')
-    expect(within(header).getByRole('link', { name: 'Coll One' }).getAttribute('href')).toBe('/admin/collections/coll-one')
+  it('links back to the datasets list', () => {
+    renderAt('/admin/datasets/alpha', [dataset({})])
+    const back = screen.getByRole('link', { name: 'Datasets' })
+    expect(back.querySelector('.anticon-arrow-left')).toBeTruthy()
+    expect(back.getAttribute('href')).toBe('/admin')
   })
 
-  it('the header keeps only Open in viewer as an action, and no slug', () => {
-    renderAt('/admin/datasets/alpha', [dataset({ metadata: metadata() })])
-    const header = screen.getByTestId('dataset-header')
-    expect(within(header).queryByRole('button', { name: 'Edit' })).toBeNull()
-    expect(within(header).queryByRole('button', { name: /Refresh metadata/ })).toBeNull()
-    expect(within(header).queryByText('alpha')).toBeNull()
-    expect(within(header).getByRole('link', { name: /Open in viewer/ }).getAttribute('href')).toBe('/view?dataset=alpha')
-  })
-
-  it('Open in viewer links under the app base path, so copied links work', () => {
-    renderAt('/admin/datasets/alpha', [dataset({})], undefined, undefined, '/base')
-    const link = within(screen.getByTestId('dataset-header')).getByRole('link', { name: /Open in viewer/ })
-    expect(link.getAttribute('href')).toBe('/base/view?dataset=alpha')
-  })
-
-  it('the size row never starts with a separator', async () => {
-    vi.mocked(listStores).mockResolvedValue({ data: [activeStore, newStore] })
-    renderAt('/admin/datasets/alpha?store=b', [dataset({})])
-    await screen.findByRole('button', { name: 'Activate' })
-    expect(screen.getByTestId('dataset-size').textContent?.trim().startsWith('·')).toBe(false)
-  })
-
-  it('Overview starts with the Details card', async () => {
-    renderAt('/admin/datasets/alpha', [dataset({ collection_id: 'c1', metadata: metadata() })])
-    const details = screen.getByTestId('dataset-details')
-    expect(within(details).getByText('alpha')).toBeTruthy()
-    fireEvent.click(within(details).getByRole('button', { name: 'Edit' }))
-    expect(await screen.findByRole('dialog', { name: 'Edit dataset' })).toBeTruthy()
-  })
-
-  it('summarises size in the header line and status in the strip', () => {
+  it('summarises size and health in the header', () => {
     renderAt('/admin/datasets/alpha', [dataset({ metadata: metadata() })])
     const header = screen.getByTestId('dataset-header')
     expect(within(header).getByText(/373K cells/)).toBeTruthy()
     expect(within(header).getByText(/21K genes/)).toBeTruthy()
-    const strip = within(header).getByTestId('readiness-strip')
-    expect(within(strip).getByText('2 strata tables')).toBeTruthy()
-    expect(within(strip).getByText(/^Harvested /)).toBeTruthy()
+    expect(within(header).getByText(/2 strata tables/)).toBeTruthy()
+    expect(within(header).getByLabelText('Harvested')).toBeTruthy()
   })
 
-  it('status strip is in the header on every tab', () => {
-    renderAt('/admin/datasets/alpha?tab=fields', [dataset({ metadata: metadata() })])
-    const strip = within(screen.getByTestId('dataset-header')).getByTestId('readiness-strip')
-    expect(within(strip).getByText('2 strata tables')).toBeTruthy()
-    expect(within(strip).getByText('Public')).toBeTruthy()
-  })
-
-  it('header shows each status once', () => {
-    renderAt('/admin/datasets/alpha', [dataset({ is_public: false, required_roles: ['lab', 'core'], chat_enabled: true, metadata: metadata() })])
+  it('marks a private dataset in the header with its roles', () => {
+    renderAt('/admin/datasets/alpha', [dataset({ is_public: false, required_roles: ['lab', 'core'], metadata: metadata() })])
     const header = screen.getByTestId('dataset-header')
-    expect(within(header).getAllByText(/strata table/)).toHaveLength(1)
-    expect(within(header).getAllByText(/Private/)).toHaveLength(1)
-    expect(within(header).getAllByText(/Chat on/)).toHaveLength(1)
-    expect(within(header).queryByLabelText('Harvested')).toBeNull()
+    expect(within(header).getByLabelText('Private: lab, core')).toBeTruthy()
     expect(within(header).getByText('Private · lab, core')).toBeTruthy()
-    expect(screen.getAllByTestId('readiness-strip')).toHaveLength(1)
   })
 
-  it('says not harvested for a dataset with no metadata', () => {
+  it('says nothing about access in the header for a public dataset', () => {
+    renderAt('/admin/datasets/alpha', [dataset({ metadata: metadata() })])
+    expect(within(screen.getByTestId('dataset-header')).queryByText(/Private/)).toBeNull()
+  })
+
+  it('says never harvested for a dataset with no metadata', () => {
     renderAt('/admin/datasets/alpha', [dataset({})])
-    expect(within(screen.getByTestId('readiness-strip')).getByText('Not harvested')).toBeTruthy()
+    expect(within(screen.getByTestId('dataset-header')).getByText(/Never harvested/)).toBeTruthy()
   })
 
   it('puts a harvest error in a banner under the header', () => {
     renderAt('/admin/datasets/alpha', [dataset({ metadata: metadata({ status: 'error', error: 'store unreachable' }) })])
     expect(within(screen.getByRole('alert')).getByText('Harvest failed')).toBeTruthy()
     expect(screen.getByText('store unreachable')).toBeTruthy()
+  })
+
+  it('says just "no strata" in the header for a dataset without strata', () => {
+    renderAt('/admin/datasets/alpha', [dataset({ metadata: metadata({ strata: { schema_version: null, atomic: null, coarse: [] } as never }) })])
+    const header = screen.getByTestId('dataset-header')
+    expect(within(header).getByText('no strata')).toBeTruthy()
+    expect(within(header).queryByText('none')).toBeNull()
   })
 
   it('renders without duplicate React keys', () => {
@@ -281,14 +218,13 @@ describe('AdminDataset', () => {
     expect(replace).not.toHaveBeenCalled()
   })
 
-  it("has one Refresh metadata button, in Overview's Storage card", () => {
+  it('has one Refresh metadata button, in the header, on Overview and on Strata', () => {
     renderAt('/admin/datasets/alpha', [dataset({ metadata: metadata() })])
     expect(screen.getAllByRole('button', { name: /Refresh metadata/ })).toHaveLength(1)
-    const storage = screen.getByText('Storage').closest('.ant-card') as HTMLElement
-    expect(within(storage).getByRole('button', { name: /Refresh metadata/ })).toBeTruthy()
+    expect(within(screen.getByTestId('dataset-header')).getByRole('button', { name: /Refresh metadata/ })).toBeTruthy()
     cleanup()
     renderAt('/admin/datasets/alpha?tab=strata', [dataset({ metadata: metadata({ strata: null }) })])
-    expect(screen.queryByRole('button', { name: /Refresh metadata/ })).toBeNull()
+    expect(screen.getAllByRole('button', { name: /Refresh metadata/ })).toHaveLength(1)
   })
 
   it('header Refresh on an inactive store refreshes that store, not the active one', async () => {
@@ -587,12 +523,12 @@ describe('AdminDataset', () => {
     expect(screen.getByText('Removes this dataset from the catalogue. Files in the datasource are not touched.')).toBeTruthy()
   })
 
-  it('header has no edit controls; the collection link stays in the trail', () => {
+  it('sets the collection from the header', async () => {
+    vi.mocked(updateDataset).mockResolvedValue(dataset({ collection_id: null, metadata: metadata() }))
     renderAt('/admin/datasets/alpha', [dataset({ collection_id: 'c1', metadata: metadata() })])
-    const header = screen.getByTestId('dataset-header')
-    for (const name of ['Edit', 'Edit name', 'Change collection', 'Edit description', 'Add a description']) {
-      expect(within(header).queryByRole('button', { name })).toBeNull()
-    }
-    expect(within(header).getByRole('link', { name: 'Coll One' }).getAttribute('href')).toBe('/admin/collections/coll-one')
+    fireEvent.click(within(screen.getByTestId('dataset-header')).getByRole('button', { name: 'Change collection' }))
+    fireEvent.mouseDown(screen.getByLabelText('Collection'))
+    fireEvent.click(await screen.findByTitle('No collection'))
+    await waitFor(() => expect(updateDataset).toHaveBeenCalledWith('alpha', { collection_id: null }))
   })
 })

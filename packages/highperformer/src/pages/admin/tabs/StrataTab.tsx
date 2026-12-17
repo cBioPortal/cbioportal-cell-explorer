@@ -140,7 +140,7 @@ export default function StrataTab({ dataset: activeDataset, datasource, store, o
   if (strata == null) {
     return (
       <>
-        <p>Unknown: not harvested yet, or the strata read failed. Use Refresh metadata on the Overview tab, then check the server logs.</p>
+        <p>Unknown: not harvested yet, or the strata read failed. Use Refresh metadata at the top, then check the server logs.</p>
       </>
     )
   }

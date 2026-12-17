@@ -140,16 +140,6 @@ describe('groupDatasets', () => {
     expect(nb.cells).toBe(400)
   })
 
-  it('lists empty collections when asked, unless a search or problem filter is on', () => {
-    const withEmpty = [...collections, { id: 'c3', name: 'Empty one' } as AdminCollection]
-    expect(groupDatasets(datasets, withEmpty, { query: '', problem: null }, facets).map((g) => g.name)).not.toContain('Empty one')
-    const all = groupDatasets(datasets, withEmpty, { query: '', problem: null, includeEmpty: true }, facets)
-    expect(all.map((g) => g.name)).toEqual(['Atlas B', 'Empty one', 'HTAN Neuroblastoma', null])
-    expect(all[1]).toMatchObject({ id: 'c3', datasets: [], cells: null })
-    expect(groupDatasets(datasets, withEmpty, { query: 'atlas', problem: null, includeEmpty: true }, facets).map((g) => g.name)).not.toContain('Empty one')
-    expect(groupDatasets(datasets, withEmpty, { query: '', problem: 'private', includeEmpty: true }, facets).map((g) => g.name)).not.toContain('Empty one')
-  })
-
   it('leaves cells unknown when no dataset in the group reports a count', () => {
     const groups = groupDatasets(datasets, collections, { query: 'never', problem: null }, facets)
     expect(groups[0].cells).toBeNull()

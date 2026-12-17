@@ -1,4 +1,4 @@
-import { cleanup, render, screen, within } from '@testing-library/react'
+import { cleanup, render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeAll, describe, expect, it } from 'vitest'
 import OverviewTab from './tabs/OverviewTab'
@@ -34,37 +34,6 @@ describe('OverviewTab', () => {
     expect(screen.getByText('zarr v2')).toBeTruthy()
     expect(screen.getByText('https://cdn.example/new.zarr')).toBeTruthy()
     expect(screen.queryByRole('button', { name: /Refresh metadata/ })).toBeNull()
-  })
-
-  it('folds the harvest into Storage', () => {
-    const store = {
-      id: 'a', datasource_id: 'src', path: 'a.zarr', is_active: true,
-      metadata: md({ fetched_at: '2026-12-01T00:00:00', last_attempt_at: '2026-12-01T00:00:00' }),
-    } as unknown as AdminStore
-    render(<MemoryRouter><OverviewTab dataset={dataset} datasource={datasource} store={store} /></MemoryRouter>)
-    expect(screen.queryByText('Harvest')).toBeNull()
-    const storage = screen.getByText('Storage').closest('.ant-card') as HTMLElement
-    expect(within(storage).getByText('Last harvest')).toBeTruthy()
-    expect(within(storage).getByText(/^ok · /)).toBeTruthy()
-    expect(within(storage).queryByText('Last success')).toBeNull()
-  })
-
-  it('a failed attempt after an earlier success shows both', () => {
-    const store = {
-      id: 'a', datasource_id: 'src', path: 'a.zarr', is_active: true,
-      metadata: md({ status: 'error', fetched_at: '2026-12-01T00:00:00', last_attempt_at: '2026-12-02T00:00:00' }),
-    } as unknown as AdminStore
-    render(<MemoryRouter><OverviewTab dataset={dataset} datasource={datasource} store={store} /></MemoryRouter>)
-    const storage = screen.getByText('Storage').closest('.ant-card') as HTMLElement
-    expect(within(storage).getByText(/^error · /)).toBeTruthy()
-    expect(within(storage).getByText('Last success')).toBeTruthy()
-  })
-
-  it('never harvested says so', () => {
-    const store = { id: 'a', datasource_id: 'src', path: 'a.zarr', is_active: true, metadata: null } as unknown as AdminStore
-    render(<MemoryRouter><OverviewTab dataset={dataset} datasource={datasource} store={store} /></MemoryRouter>)
-    expect(screen.getByText('never harvested')).toBeTruthy()
-    expect(screen.queryByText('Last success')).toBeNull()
   })
 
   it('shows the expression-data rows in Contents for the selected store', () => {

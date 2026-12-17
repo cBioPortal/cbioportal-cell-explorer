@@ -3,7 +3,6 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import AdminDatasets from './AdminDatasets'
 import { createDataset } from './saveDataset'
-import { createCollection } from './collectionsApi'
 import { AdminDataContext, type AdminData } from './useAdminData'
 import type { AdminDataset, AdminField } from './types'
 
@@ -20,7 +19,6 @@ beforeAll(() => {
   })) as unknown as typeof window.matchMedia
 })
 
-vi.mock('./collectionsApi', () => ({ createCollection: vi.fn(), updateCollection: vi.fn(), deleteCollection: vi.fn() }))
 vi.mock('./saveDataset', async (orig) => ({ ...(await orig<typeof import('./saveDataset')>()), createDataset: vi.fn() }))
 
 afterEach(cleanup)
@@ -110,7 +108,7 @@ function renderPage(url = '/admin', list = datasets, fields: AdminField[] = []) 
     saving: new Set<string>(),
     setSaving: () => {},
     datasets: list,
-    collections: [{ id: 'c1', name: 'Coll One', slug: 'coll-one' } as AdminData['collections'][number]],
+    collections: [{ id: 'c1', name: 'Coll One' } as AdminData['collections'][number]],
     datasources: [{ id: 'src', name: 'Public bucket' } as AdminData['datasources'][number]],
     fields,
   }
@@ -120,7 +118,6 @@ function renderPage(url = '/admin', list = datasets, fields: AdminField[] = []) 
         <Routes>
           <Route path="/admin" element={<AdminDatasets />} />
           <Route path="/admin/datasets/:slug" element={<div>opened</div>} />
-          <Route path="/admin/collections/:slug" element={<div>collection page</div>} />
         </Routes>
       </AdminDataContext.Provider>
     </MemoryRouter>,
@@ -210,53 +207,9 @@ describe('AdminDatasets', () => {
     expect(screen.queryByText('Beta Set')).toBeNull()
   })
 
-  it('collection name opens its page', async () => {
-    renderPage()
-    const link = screen.getByRole('link', { name: 'Coll One' })
-    expect(link.getAttribute('href')).toBe('/admin/collections/coll-one')
-    fireEvent.click(link)
-    expect(await screen.findByText('collection page')).toBeTruthy()
-  })
-
-  it('a cancelled Add collection starts empty next time', async () => {
-    renderPage()
-    fireEvent.click(screen.getByRole('button', { name: 'Add collection' }))
-    let dialog = await screen.findByRole('dialog', { name: 'Add collection' })
-    fireEvent.change(within(dialog).getByLabelText('Name'), { target: { value: 'Half typed' } })
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }))
-    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Add collection' })).toBeNull())
-    fireEvent.click(screen.getByRole('button', { name: 'Add collection' }))
-    dialog = await screen.findByRole('dialog', { name: 'Add collection' })
-    expect((within(dialog).getByLabelText('Name') as HTMLInputElement).value).toBe('')
-  })
-
-  it('collection name click does not fold the group', () => {
-    renderPage()
-    const link = screen.getByRole('link', { name: 'Coll One' })
-    link.addEventListener('click', (e) => e.preventDefault())
-    fireEvent.click(link)
-    expect(screen.getByText('Alpha Atlas')).toBeTruthy()
-  })
-
-  it('No collection heading is not a link', () => {
-    renderPage()
-    expect(screen.queryByRole('link', { name: 'No collection' })).toBeNull()
-    expect(screen.getByText('No collection')).toBeTruthy()
-  })
-
-  it("Add collection opens the new collection's page", async () => {
-    vi.mocked(createCollection).mockResolvedValue({ id: 'n', name: 'New', slug: 'new' } as AdminData['collections'][number])
-    renderPage()
-    fireEvent.click(screen.getByRole('button', { name: 'Add collection' }))
-    const dialog = await screen.findByRole('dialog', { name: 'Add collection' })
-    fireEvent.change(within(dialog).getByLabelText('Name'), { target: { value: 'New' } })
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }))
-    expect(await screen.findByText('collection page')).toBeTruthy()
-  })
-
   it('collapses a group from its header', () => {
     renderPage()
-    fireEvent.click(within(rowOf('Coll One')).getByText('· 2 datasets'))
+    fireEvent.click(screen.getByText('Coll One'))
     expect(screen.queryByText('Alpha Atlas')).toBeNull()
     expect(screen.getByText('Beta Set')).toBeTruthy()
   })

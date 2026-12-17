@@ -1,6 +1,7 @@
 import { useMemo, useState, type ReactNode } from 'react'
-import { Link, useNavigate, useSearchParams } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { Button, Input, Space, Tooltip, Typography } from 'antd'
+import type { ColumnsType } from 'antd/es/table'
 import {
   LockOutlined,
   MinusCircleOutlined,
@@ -11,24 +12,27 @@ import {
 } from '@ant-design/icons'
 import { formatCount } from '../../utils/formatCount'
 import AddDatasetModal from './AddDatasetModal'
-import CollectionGroupedTable from './CollectionGroupedTable'
-import CollectionModal from './CollectionModal'
-import { datasetColumns } from './datasetColumns'
+import CollectionGroupedTable, { type GroupedRow } from './CollectionGroupedTable'
 import {
   PROBLEMS,
   PROBLEM_HELP,
   asItemGroups,
+  datasetHref,
+  displayName,
   groupDatasets,
   problemCounts,
   summarise,
   type DatasetGroup,
+  type DatasetItemGroup,
   type Problem,
 } from './datasetGroups'
-import { enabledFilters } from './filterMapping'
-import { plural } from './statusIcons'
+import { canEdit, enabledFilters, filterState } from './filterMapping'
+import { DANGER, Features, Harvest, PrivateIcon, Strata, WARN, plural } from './statusIcons'
+import type { AdminDataset, AdminField } from './types'
 import { useAdminContext } from './useAdminData'
 
 const { Text } = Typography
+
 
 const PROBLEM_ICONS: Record<Problem, ReactNode> = {
   'harvest-error': <WarningFilled />,
@@ -48,20 +52,71 @@ const PROBLEM_LABELS: Record<Problem, string> = {
   private: 'Private',
 }
 
-/** A collection's name opens its page; the rest of the heading row folds the group. */
-const groupHeading = (slugOf: (id: string) => string | undefined) => (g: DatasetGroup) => {
-  const slug = g.id ? slugOf(g.id) : undefined
+type Row = GroupedRow<DatasetItemGroup['items'][number], DatasetItemGroup>
+
+const count = (n: number | null | undefined) => (n == null ? '—' : formatCount(n))
+
+function cellsOf(r: Row): number {
+  return (r.kind === 'heading' ? r.group.cells : r.item.dataset.metadata?.n_obs) ?? -1
+}
+
+const groupHeading = (g: DatasetGroup) => (
+  <span>
+    <strong data-testid="group-name">{g.name ?? 'No collection'}</strong>{' '}
+    <Text type="secondary">· {plural(g.datasets.length, 'dataset')}</Text>
+  </span>
+)
+
+function FilterMarker({ d, facets }: { d: AdminDataset; facets: AdminField[] }) {
+  const missing: string[] = []
+  const broken: string[] = []
+  for (const f of facets) {
+    const s = filterState(d, f)
+    if (s.kind === 'missing') missing.push(f.label)
+    else if (s.kind === 'broken') broken.push(`${f.label} (${s.name})`)
+  }
+  if (missing.length === 0 && broken.length === 0) return null
+  const parts = [
+    ...(missing.length ? [`Missing: ${missing.join(', ')}`] : []),
+    ...(broken.length ? [`Broken: ${broken.join(', ')}`] : []),
+  ]
+  const text = parts.join(' · ')
+  const tip = canEdit(d) ? text : `${text} · Refresh this dataset's metadata to choose columns.`
   return (
-    <span>
-      <strong data-testid="group-name">
-        {slug ? (
-          <Link to={`/admin/collections/${slug}`} onClick={(e) => e.stopPropagation()}>{g.name}</Link>
-        ) : (
-          g.name ?? 'No collection'
-        )}
-      </strong>{' '}
-      <Text type="secondary">· {plural(g.datasets.length, 'dataset')}</Text>
-    </span>
+    <Tooltip title={tip}>
+      <span
+        role="img"
+        aria-label={`Filters need attention: ${text}`}
+        style={{ color: broken.length ? DANGER : WARN, flexShrink: 0 }}
+      >
+        ◇
+      </span>
+    </Tooltip>
+  )
+}
+
+function NameCell({ d, collection, facets, problem }: { d: AdminDataset; collection: string | null; facets: AdminField[]; problem: Problem | null }) {
+  const tip = (
+    <div>
+      <div>{d.name}</div>
+      <code style={{ fontSize: 11 }}>{d.slug}</code>
+    </div>
+  )
+  return (
+    <div style={{ display: 'flex', alignItems: 'center', gap: 6, minWidth: 0 }}>
+      <Tooltip title={tip} placement="topLeft">
+        <Link
+          to={datasetHref(d.slug, problem)}
+          style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', minWidth: 0 }}
+        >
+          {displayName(d.name, collection)}
+        </Link>
+      </Tooltip>
+      <FilterMarker d={d} facets={facets} />
+      {!d.is_public && (
+        <PrivateIcon d={d} />
+      )}
+    </div>
   )
 }
 
@@ -69,22 +124,65 @@ export default function AdminDatasets() {
   const { datasets, collections, fields, status } = useAdminContext()
   const facets = useMemo(() => enabledFilters(fields), [fields])
   const [params] = useSearchParams()
-  // ?q= starts the list searched.
+  // ?q= lets the dataset page's collection breadcrumb land on that collection.
   const [query, setQuery] = useState(() => params.get('q') ?? '')
   const [problem, setProblem] = useState<Problem | null>(null)
   const [adding, setAdding] = useState(false)
-  const [addingCollection, setAddingCollection] = useState(false)
-  const navigate = useNavigate()
-  const heading = useMemo(() => groupHeading((id) => collections.find((c) => c.id === id)?.slug), [collections])
 
   const summary = useMemo(() => summarise(datasets), [datasets])
   const counts = useMemo(() => problemCounts(datasets, facets), [datasets, facets])
   const groups = useMemo(
-    () => asItemGroups(groupDatasets(datasets, collections, { query, problem, includeEmpty: true }, facets)),
+    () => asItemGroups(groupDatasets(datasets, collections, { query, problem }, facets)),
     [datasets, collections, query, problem, facets],
   )
 
-  const columns = datasetColumns(facets, problem)
+  const columns: ColumnsType<Row> = [
+    {
+      title: 'Name',
+      key: 'name',
+      ellipsis: true,
+      // Heading rows show groupHeading (passed as `heading` below).
+      render: (_, r) => (r.kind === 'item' ? <NameCell d={r.item.dataset} collection={r.group.name} facets={facets} problem={problem} /> : null),
+    },
+    {
+      title: 'Cells',
+      key: 'cells',
+      width: 90,
+      align: 'right',
+      sorter: (a, b) => cellsOf(a) - cellsOf(b),
+      render: (_, r) =>
+        r.kind === 'heading' ? <Text type="secondary">{count(r.group.cells)}</Text> : count(r.item.dataset.metadata?.n_obs),
+    },
+    {
+      title: 'Genes',
+      key: 'genes',
+      width: 80,
+      align: 'right',
+      responsive: ['md'],
+      render: (_, r) => (r.kind === 'item' ? count(r.item.dataset.metadata?.n_vars) : null),
+    },
+    {
+      title: 'Features',
+      key: 'features',
+      width: 90,
+      responsive: ['md'],
+      render: (_, r) => (r.kind === 'item' ? <Features d={r.item.dataset} /> : null),
+    },
+    {
+      title: 'Harvest',
+      key: 'harvest',
+      width: 76,
+      align: 'center',
+      render: (_, r) => (r.kind === 'item' ? <Harvest d={r.item.dataset} /> : null),
+    },
+    {
+      title: 'Strata',
+      key: 'strata',
+      width: 70,
+      align: 'center',
+      render: (_, r) => (r.kind === 'item' ? <Strata d={r.item.dataset} /> : null),
+    },
+  ]
 
   const activeProblems = PROBLEMS.filter((p) => counts[p] > 0)
 
@@ -123,20 +221,14 @@ export default function AdminDatasets() {
             onChange={(e) => setQuery(e.target.value)}
             style={{ maxWidth: 320 }}
           />
-          <Button onClick={() => setAddingCollection(true)}>Add collection</Button>
           <Button type="primary" onClick={() => setAdding(true)}>Add dataset</Button>
         </Space>
       </div>
       <AddDatasetModal open={adding} onClose={() => setAdding(false)} />
-      <CollectionModal
-        open={addingCollection}
-        onClose={() => setAddingCollection(false)}
-        onSaved={(c) => navigate(`/admin/collections/${c.slug}`)}
-      />
       <CollectionGroupedTable
         groups={groups}
         columns={columns}
-        heading={heading}
+        heading={groupHeading}
         tableLayout="fixed"
         loading={status === 'loading'}
       />
