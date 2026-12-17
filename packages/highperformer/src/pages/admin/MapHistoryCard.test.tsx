@@ -55,6 +55,14 @@ describe('MapHistoryCard', () => {
     expect(within(items[1]).getByText(/automatic/)).toBeTruthy()
   })
 
+  it('names a constant set on Field mapping and offers no undo for it', async () => {
+    api.listMapHistory.mockResolvedValue([batch('b1', { action: 'constant', actor: 'jane@example.org', count: 2, field_keys: ['disease'] })])
+    renderCard()
+    const item = await screen.findByTestId('batch-b1')
+    expect(within(item).getByText('set as a constant on Field mapping: 2 values in Disease')).toBeTruthy()
+    expect((within(item).getByRole('button', { name: 'Undo' }) as HTMLButtonElement).disabled).toBe(true)
+  })
+
   it('expands a batch to its rows', async () => {
     api.listMapHistory.mockResolvedValue([batch('b1', {
       count: 25,
