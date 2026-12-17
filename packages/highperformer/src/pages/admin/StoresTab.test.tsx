@@ -58,6 +58,12 @@ describe('StoresTab', () => {
     expect(within(b).getByRole('button', { name: /Delete/ })).toBeTruthy()
   })
 
+  it("names the explorable check by what it means: 'Opens in viewer'", () => {
+    render(<StoresTab slug="alpha" stores={[active, inactive]} datasources={datasources} onChanged={() => {}} />)
+    expect(screen.getByRole('columnheader', { name: 'Opens in viewer' })).toBeTruthy()
+    expect(screen.queryByRole('columnheader', { name: 'Explorable' })).toBeNull()
+  })
+
   it('shows explorable problems for a store', () => {
     render(<StoresTab slug="alpha" stores={[active, inactive]} datasources={datasources} onChanged={() => {}} />)
     const b = dataRows()[1]
@@ -130,6 +136,7 @@ describe('StoresTab', () => {
     )
     expect(screen.getByText('Compared with the active store')).toBeTruthy()
     expect(screen.getByText('+ X_pca')).toBeTruthy()
+    expect(within(screen.getByText('Compared with the active store').closest('.ant-card') as HTMLElement).getByText('Opens in viewer')).toBeTruthy()
     expect(await screen.findByText('Default colour column leiden is missing')).toBeTruthy()
     expect(screen.getByRole('link', { name: /Preview/ })).toBeTruthy()
     rerender(

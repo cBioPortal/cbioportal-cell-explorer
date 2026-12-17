@@ -1,6 +1,7 @@
 import type { Conformance } from './conformanceApi'
-import { harvestState, strataState } from './adminFormat'
-import { levelLabel } from './ontologyLevel'
+import type { components } from '@cbioportal-cell-explorer/api-client'
+import { harvestState, relativeTime, strataState } from './adminFormat'
+import { LADDER, levelLabel, levelMeaning } from './ontologyLevel'
 import { enabledFilters, filterState, isHarvested } from './filterMapping'
 import { plural, rolesText } from './statusIcons'
 import type { AdminStore } from './storesApi'
@@ -9,13 +10,26 @@ import type { AdminDataset, AdminField } from './types'
 
 export type ReadinessStatus = 'ok' | 'warn' | 'todo' | 'info'
 
+type MissingItem = components['schemas']['MissingItem']
+
+/** One level of the ladder: whether it is reached, and (first unreached only) what it still needs. */
+export interface LadderStep {
+  level: Conformance['level']
+  label: string
+  meaning: string
+  reached: boolean
+  missing: MissingItem[]
+}
+
 export interface ReadinessItem {
-  key: 'harvest' | 'explorable' | 'level' | 'filters' | 'strata' | 'access' | 'chat'
+  key: 'harvest' | 'level' | 'filters' | 'strata' | 'access' | 'chat'
   status: ReadinessStatus
   text: string
   /** The dataset tab where the item is fixed or changed. */
   tab: string
   section?: DiagnosticSection
+  /** The levels, for the Level chip once conformance has loaded. */
+  ladder?: LadderStep[]
 }
 
 /**
@@ -26,22 +40,25 @@ export interface ReadinessItem {
  */
 export function readiness(dataset: AdminDataset, store: AdminStore, fields: AdminField[], conformance?: Conformance): ReadinessItem[] {
   const harvested = isHarvested(dataset)
-  const h = harvestState(dataset.metadata).kind
+  const hs = harvestState(dataset.metadata)
+  const h = hs.kind
 
+  const when = hs.kind === 'unknown' ? '' : ` ${relativeTime(hs.at)}`.trimEnd()
   const harvest: ReadinessItem =
     h === 'ok'
-      ? { key: 'harvest', status: 'ok', text: 'Harvested', tab: 'overview' }
+      ? { key: 'harvest', status: 'ok', text: `Harvested${when}`, tab: 'overview' }
       : h === 'error'
-        ? { key: 'harvest', status: 'warn', text: 'Harvest failed', tab: 'overview' }
+        ? { key: 'harvest', status: 'warn', text: `Harvest failed${when}`, tab: 'overview' }
         : { key: 'harvest', status: 'todo', text: 'Not harvested', tab: 'overview' }
 
-  const explorable: ReadinessItem = !harvested
-    ? { key: 'explorable', status: 'todo', text: 'Explorable: harvest first', tab: 'stores' }
-    : store.explorable_problems.length === 0
-      ? { key: 'explorable', status: 'ok', text: 'Explorable', tab: 'stores' }
-      : { key: 'explorable', status: 'warn', text: 'Not explorable', tab: 'stores' }
-
-  const levelItem = conformance && levelOf(conformance)
+  // Until conformance loads, the store's own explorable check decides between the two lowest levels.
+  const levelItem: ReadinessItem = conformance
+    ? levelOf(conformance, harvested)
+    : !harvested
+      ? { key: 'level', status: 'todo', text: LEVELS.not_explorable.text, tab: 'stores' }
+      : store.explorable_problems.length === 0
+        ? { key: 'level', status: LEVELS.explorable.status, text: LEVELS.explorable.text, tab: 'stores' }
+        : { key: 'level', status: 'warn', text: LEVELS.not_explorable.text, tab: 'stores' }
 
   const filters = enabledFilters(fields)
   let filterItem: ReadinessItem
@@ -81,9 +98,14 @@ export function readiness(dataset: AdminDataset, store: AdminStore, fields: Admi
     text: dataset.is_public ? 'Public' : `Private · ${rolesText(dataset)}`,
     tab: 'config',
   }
-  const chat: ReadinessItem = { key: 'chat', status: 'info', text: dataset.chat_enabled ? 'Chat on' : 'Chat off', tab: 'config' }
+  // Anonymous chat only takes effect on a public dataset with chat on; then it needs a look.
+  const anonymous = dataset.anonymous_chat && dataset.chat_enabled && dataset.is_public
+  const chatText = [dataset.chat_enabled ? 'Chat on' : 'Chat off', anonymous && 'anonymous', dataset.mcp_enabled && 'MCP']
+    .filter(Boolean)
+    .join(' · ')
+  const chat: ReadinessItem = { key: 'chat', status: anonymous ? 'warn' : 'info', text: chatText, tab: 'config' }
 
-  return [harvest, explorable, ...(levelItem ? [levelItem] : []), filterItem, strata, access, chat]
+  return [harvest, levelItem, filterItem, strata, access, chat]
 }
 
 const LEVELS = {
@@ -93,9 +115,19 @@ const LEVELS = {
   harmonised: { status: 'ok', text: `Level: ${levelLabel('harmonised')}`, next: null },
 } as const
 
-/** The level, linked to the tab of the first thing missing for the next level up. */
-function levelOf(c: Conformance): ReadinessItem {
-  const { status, text, next } = LEVELS[c.level]
+/** The level with its ladder, linked to the tab of the first thing missing for the next level up. */
+function levelOf(c: Conformance, harvested: boolean): ReadinessItem {
+  const { text, next } = LEVELS[c.level]
+  // Harvested but can't open is a problem to look at, not just a step still to do.
+  const status: ReadinessStatus = c.level === 'not_explorable' && harvested ? 'warn' : LEVELS[c.level].status
   const first = next ? c.missing[next]?.[0] : undefined
-  return { key: 'level', status, text, tab: first?.tab ?? 'overview' }
+  const reachedUpTo = c.level === 'not_explorable' ? -1 : LADDER.indexOf(c.level)
+  const ladder = LADDER.map((level, i) => ({
+    level,
+    label: levelLabel(level),
+    meaning: levelMeaning(level),
+    reached: i <= reachedUpTo,
+    missing: i === reachedUpTo + 1 ? (c.missing[level] ?? []) : [],
+  }))
+  return { key: 'level', status, text, tab: first?.tab ?? 'overview', ladder }
 }

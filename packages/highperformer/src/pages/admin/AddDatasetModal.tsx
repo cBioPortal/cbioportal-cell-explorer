@@ -10,7 +10,12 @@ const { Text } = Typography
 type Values = { datasource_id: string; path: string; name: string; slug: string; collection_id: string | null; description?: string }
 
 /** Register a dataset by datasource and path; it starts private with chat off and opens on success. */
-export default function AddDatasetModal({ open, onClose }: { open: boolean; onClose: () => void }) {
+export default function AddDatasetModal({ open, onClose, collectionId = null }: {
+  open: boolean
+  onClose: () => void
+  /** Preselects the collection, e.g. when adding from a collection's page. */
+  collectionId?: string | null
+}) {
   const { datasources, collections, reload } = useAdminContext()
   const navigate = useNavigate()
   const [form] = Form.useForm<Values>()
@@ -19,6 +24,7 @@ export default function AddDatasetModal({ open, onClose }: { open: boolean; onCl
   const [error, setError] = useState<string | null>(null)
 
   const close = () => {
+    form.resetFields()
     setSlugEdited(false)
     setError(null)
     onClose()
@@ -60,7 +66,7 @@ export default function AddDatasetModal({ open, onClose }: { open: boolean; onCl
         form={form}
         layout="vertical"
         onFinish={onFinish}
-        initialValues={{ datasource_id: datasources.length === 1 ? datasources[0].id : undefined, collection_id: null }}
+        initialValues={{ datasource_id: datasources.length === 1 ? datasources[0].id : undefined, collection_id: collectionId }}
         onValuesChange={(changed: Partial<Values>) => {
           if ('slug' in changed) setSlugEdited(true)
           else if ('name' in changed && !slugEdited) form.setFieldValue('slug', slugify(changed.name ?? ''))

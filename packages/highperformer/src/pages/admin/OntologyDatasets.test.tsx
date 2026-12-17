@@ -157,7 +157,7 @@ describe('OntologyDatasets, no term chosen', () => {
     renderIt()
     await screen.findByText('CRC atlas')
     fireEvent.mouseDown(screen.getByLabelText('Level'))
-    fireEvent.click(await screen.findByTitle('Harmonised'))
+    fireEvent.click(await screen.findByTitle('Ontology mapped'))
     expect(slugs()).toEqual(['all'])
   })
 
@@ -195,7 +195,7 @@ describe('OntologyDatasets, no term chosen', () => {
   it('explains the level on hover', async () => {
     renderIt()
     await screen.findByText('PBMC')
-    fireEvent.mouseEnter(within(tr('pbmc')).getByText('Not explorable'))
+    fireEvent.mouseEnter(within(tr('pbmc')).getByText("Can't open"))
     expect(await screen.findByText('Bind a field')).toBeTruthy()
   })
 
@@ -248,7 +248,7 @@ describe('OntologyDatasets, terms chosen', () => {
     expect(within(all).getByText('14,344')).toBeTruthy()
     expect(within(all).getByText('372,619')).toBeTruthy()
     expect(within(all).getByText('Neuroblastoma')).toBeTruthy()
-    expect(within(all).getByText('Harmonised')).toBeTruthy()
+    expect(within(all).getByText('Ontology mapped')).toBeTruthy()
     expect(within(all).getAllByText('10/10').length).toBeGreaterThan(0)
     const link = within(all).getByText('All Cells').closest('a')
     expect(link?.getAttribute('href')).toBe('/admin/datasets/all?tab=ontology')
@@ -333,7 +333,7 @@ describe('OntologyDatasets, terms chosen', () => {
       renderIt(both)
       await waitFor(() => expect(slugs()).toEqual(['all', 'mac', 'crc']))
       fireEvent.mouseDown(screen.getByLabelText('Level'))
-      fireEvent.click(await screen.findByTitle('Described'))
+      fireEvent.click(await screen.findByTitle('Core fields linked'))
       expect(slugs()).toEqual(['mac', 'crc'])
     })
 

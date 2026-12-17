@@ -54,10 +54,12 @@ interface Props {
   dataset: AdminDataset
   /** Open another tab of the dataset page. */
   onOpen: (tab: string) => void
+  /** After a value-map change, so the page can refresh the level. */
+  onMapChanged?: () => void
 }
 
 /** One dataset's ontology mapping: pick a bound field, map its values to terms, see and undo changes. */
-export default function OntologyTab({ dataset, onOpen }: Props) {
+export default function OntologyTab({ dataset, onOpen, onMapChanged }: Props) {
   const { fields } = useAdminContext()
   const [params, setParams] = useSearchParams()
   const [valueMap, setValueMap] = useState<ValueMap | null>(null)
@@ -82,7 +84,8 @@ export default function OntologyTab({ dataset, onOpen }: Props) {
   const mapChanged = useCallback(async () => {
     await loadMap()
     setHistoryTick((n) => n + 1)
-  }, [loadMap])
+    onMapChanged?.()
+  }, [loadMap, onMapChanged])
   // A binding change or metadata refresh hands over a new dataset: its map may differ.
   useEffect(() => {
     void loadMap()
