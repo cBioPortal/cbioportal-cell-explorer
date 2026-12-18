@@ -6,6 +6,7 @@ import { KEY_PATTERN, RESERVED_KEYS, errorText, keyFromLabel } from './fieldForm
 import type { AdminField } from './types'
 import { useAdminContext } from './useAdminData'
 import HelpHeading from './HelpHeading'
+import SchemaWord from './SchemaWord'
 
 const { Text, Title } = Typography
 
@@ -199,7 +200,7 @@ export default function FieldsList() {
           <div>
             <Title level={5} style={{ margin: 0 }}>Fields</Title>
             <Text type="secondary">
-              The fields of the Cell Explorer schema. Each dataset maps its columns onto these fields on its Field mapping tab.
+              The fields of the Cell Explorer <SchemaWord />. Each dataset maps its columns onto these fields on its Field mapping tab.
             </Text>
           </div>
           <Button icon={<PlusOutlined />} disabled={busy} onClick={() => openEditor('new')}>Add custom field</Button>

@@ -5,6 +5,7 @@ import { Alert, Card, Checkbox, Input, Space, Table, Tag, Typography, Collapse }
 import BindingPicker from '../BindingPicker'
 import HelpHeading from '../HelpHeading'
 import IdColumnPicker from '../IdColumnPicker'
+import SchemaWord from '../SchemaWord'
 import { bindingState, isHarvested, usedBy } from '../filterMapping'
 import { DANGER, plural } from '../statusIcons'
 import { otherColumns } from '../tagMapping'
@@ -167,7 +168,7 @@ export default function FieldsTab({ dataset, store, version, tagVersion, onChang
             Fields
             <VersionTag version={tagVersion} />{' '}
             <Text type="secondary" style={{ fontSize: 12, fontWeight: 400 }}>
-              Fields of the Cell Explorer schema, defined on the <Link to="/admin/fields">Fields page</Link>. Each reads from a column of
+              Fields of the Cell Explorer <SchemaWord />, defined on the <Link to="/admin/fields">Fields page</Link>. Each reads from a column of
               this dataset.
             </Text>
           </span>
