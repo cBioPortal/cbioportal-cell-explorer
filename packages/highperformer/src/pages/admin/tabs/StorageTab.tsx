@@ -433,8 +433,9 @@ export default function StorageTab({ dataset, datasource, store: dsStore }: Prop
     return null
   }, [outline, selectedKey])
 
-  // Values decodes the column a selected part (a categorical's codes, a nullable's values) belongs to
-  const valuesPath = selectedKey && selectedEntry?.parts?.includes(selectedKey) ? selectedEntry.path : selectedKey
+  // The part the Outline opens a column at (a categorical's codes, a nullable's values) decodes the
+  // whole column; its other parts (categories, mask) decode as stored
+  const valuesPath = selectedKey && selectedEntry?.parts && selectedEntry.detailPath === selectedKey ? selectedEntry.path : selectedKey
   const valuesMeta = valuesPath ? nodeMetaMap.get(valuesPath) ?? null : null
   const valuesAttrs = useMemo(() => {
     const md = valuesMeta?.metadata ?? {}

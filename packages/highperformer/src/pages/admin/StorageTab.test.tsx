@@ -134,6 +134,14 @@ describe('StorageTab', () => {
     expect(screen.getByTestId('store-values').textContent).toBe(`Values for obs/cell_type · categorical · codes,categories · ${access.url}`)
   })
 
+  it('decodes a categorical\'s categories as they are stored', async () => {
+    await renderTab()
+    fireEvent.click(screen.getByRole('button', { name: 'obs section' }))
+    fireEvent.click(within(screen.getByRole('table', { name: 'obs arrays' })).getByText('cell_type'))
+    fireEvent.click(screen.getByRole('button', { name: 'categories' }))
+    expect(screen.getByTestId('store-values').textContent).toBe(`Values for obs/cell_type/categories · string-array ·  · ${access.url}`)
+  })
+
   it('opens a categorical at its codes, with a link to its categories', async () => {
     await renderTab()
     fireEvent.click(screen.getByRole('button', { name: 'obs section' }))
