@@ -32,6 +32,8 @@ export type {
 } from "./decoders";
 
 // Strata layer
+export { readRows, readScalar } from "./rowDecoders";
+export type { CellValue, RowsOpener, RowsPage } from "./rowDecoders";
 export { StrataStore, findCoarseByAxes, findCoarseCovering } from "./StrataStore";
 export type {
   StrataTable,
