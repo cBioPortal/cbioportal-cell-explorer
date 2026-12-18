@@ -13,6 +13,13 @@ vi.mock('../../components/ChunkShapeViz', () => ({
   default: (p: { maxWidth?: number }) => <div data-testid="chunk-viz" data-max-width={p.maxWidth} />,
 }))
 
+// Values has its own tests; here only what Storage hands it matters.
+vi.mock('./tabs/StoreValues', () => ({
+  default: (p: { path: string; attrs: Record<string, unknown>; childNames: string[]; url: string }) => (
+    <div data-testid="store-values">{`Values for ${p.path} · ${String(p.attrs['encoding-type'] ?? '')} · ${p.childNames.join(',')} · ${p.url}`}</div>
+  ),
+}))
+
 beforeAll(() => {
   window.matchMedia = ((query: string) => ({
     matches: true, media: query, onchange: null,
@@ -65,6 +72,17 @@ describe('StorageTab', () => {
     await renderTab()
     expect(datasetAccess).toHaveBeenCalledWith('alpha', dataset, datasource, dsStore)
     expect(ZarrStore.open).toHaveBeenCalledWith(access.url, access.overrides)
+  })
+
+  it('hands the selected key to Values, with its attributes and children', async () => {
+    await renderTab()
+    expect(screen.queryByTestId('store-values')).toBeNull()
+    fireEvent.click(screen.getByText('Raw tree'))
+    const tree = screen.getByRole('tree')
+    fireEvent.click(within(tree).getByText('uns'))
+    expect(screen.getByTestId('store-values').textContent).toBe(`Values for uns · dict · cell_type_colors · ${access.url}`)
+    fireEvent.click(within(tree).getByText('X'))
+    expect(screen.getByTestId('store-values').textContent).toBe(`Values for X ·  ·  · ${access.url}`)
   })
 
   it('sums the store up in one line, with the URL to copy', async () => {

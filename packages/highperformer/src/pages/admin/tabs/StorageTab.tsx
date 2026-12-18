@@ -9,6 +9,7 @@ import type { AdminStore } from '../storesApi'
 import type { AdminDataset, AdminDatasource } from '../types'
 import { parseConsolidated, type NodeMeta } from '../storeNodes'
 import { outlineStore, type OutlineEntry } from '../storeOutline'
+import StoreValues from './StoreValues'
 import type { ColumnsType } from 'antd/es/table'
 
 const { Text } = Typography
@@ -179,6 +180,17 @@ export default function StorageTab({ dataset, datasource, store: dsStore }: Prop
 
   const selectedMetadata = selectedKey ? metadataMap.get(selectedKey) ?? null : null
   const selectedNodeMeta = selectedKey ? nodeMetaMap.get(selectedKey) ?? null : null
+  // Shard indexes read so far, shared with Values' page costs; key `${path}|${coords}`
+  const shardIndexes = useMemo(() => new Map<string, ShardIndex>(), [store])
+  const selectedAttrs = useMemo(() => {
+    const md = selectedNodeMeta?.metadata ?? {}
+    return ((md.attributes ?? md['.zattrs'] ?? {}) as Record<string, unknown>)
+  }, [selectedNodeMeta])
+  const selectedChildren = useMemo(() => {
+    if (!selectedKey) return []
+    const prefix = `${selectedKey}/`
+    return [...nodeMetaMap.keys()].filter((k) => k.startsWith(prefix) && !k.slice(prefix.length).includes('/')).map((k) => k.slice(prefix.length))
+  }, [selectedKey, nodeMetaMap])
 
   // Shard selection and index fetching
   const [selectedShard, setSelectedShard] = useState<number | null>(null)
@@ -245,6 +257,7 @@ export default function StorageTab({ dataset, datasource, store: dsStore }: Prop
 
     fetchShardIndex(url, selectedKey, chunks, innerChunks, coords, init)
       .then((idx) => {
+        shardIndexes.set(`${selectedKey}|${coords.join(',')}`, idx)
         if (!cancelled) {
           setShardIndex(idx)
           setShardIndexLoading(false)
@@ -298,6 +311,7 @@ export default function StorageTab({ dataset, datasource, store: dsStore }: Prop
             const coords = ndim > 1 ? [row, col] : [row]
             try {
               const si = await fetchShardIndex(url!, scanKey, chunks, innerChunks, coords, init)
+              shardIndexes.set(`${scanKey}|${coords.join(',')}`, si)
               if (!controller.signal.aborted) {
                 results.set(idx, si)
               }
@@ -679,6 +693,20 @@ export default function StorageTab({ dataset, datasource, store: dsStore }: Prop
                 </Text>
               )}
             </>
+          )}
+          {store && url && selectedKey && selectedNodeMeta && (
+            <StoreValues
+              key={selectedKey}
+              store={store}
+              url={url}
+              init={init}
+              path={selectedKey}
+              meta={selectedNodeMeta}
+              attrs={selectedAttrs}
+              childNames={selectedChildren}
+              nodeMetaMap={nodeMetaMap}
+              shardIndexes={shardIndexes}
+            />
           )}
         </>
       ) : (
