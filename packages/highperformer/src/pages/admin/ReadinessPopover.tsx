@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Button, Popover, Progress, Tag, Typography } from 'antd'
-import { CheckCircleFilled, ExclamationCircleFilled, InfoCircleOutlined, MinusCircleOutlined } from '@ant-design/icons'
+import { CheckCircleFilled, CloseCircleFilled, ExclamationCircleFilled, InfoCircleOutlined, MinusCircleOutlined } from '@ant-design/icons'
 import type { LadderStep, Readiness, ReadinessStatus, SectionView } from './readiness'
 import HelpHeading from './HelpHeading'
 import ReadinessDots from './ReadinessDots'
@@ -84,10 +84,11 @@ function Section({ view, onOpen }: { view: SectionView; onOpen: (tab: string, se
   )
 }
 
-const ROW_COLOR: Record<ReadinessStatus, string | undefined> = { ok: '#52c41a', warn: '#faad14', todo: '#bfbfbf', info: undefined }
+const ROW_COLOR: Record<ReadinessStatus, string | undefined> = { ok: '#52c41a', warn: '#faad14', bad: '#ff4d4f', todo: '#bfbfbf', info: undefined }
 const ROW_ICON: Record<ReadinessStatus, React.ReactNode> = {
   ok: <CheckCircleFilled />,
   warn: <ExclamationCircleFilled />,
+  bad: <CloseCircleFilled />,
   todo: <MinusCircleOutlined />,
   info: <InfoCircleOutlined style={{ color: '#bfbfbf' }} />,
 }

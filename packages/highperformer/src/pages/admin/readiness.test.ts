@@ -65,7 +65,7 @@ describe('readiness', () => {
     const s = store({ explorable_problems: ['No embedding'] })
     expect(section(dataset(), 'explore', s).label).toBe("Can't open")
     expect(section(dataset(), 'explore', s).color).toBe('red')
-    expect(section(dataset(), 'explore', s).rows[1]).toMatchObject({ status: 'warn', text: "Can't open: No embedding", tab: 'versions' })
+    expect(section(dataset(), 'explore', s).rows[1]).toMatchObject({ status: 'bad', text: "Can't open: No embedding", tab: 'versions' })
     const item = { text: 'No expression matrix', tab: 'stores' as const, field: null }
     expect(section(dataset(), 'explore', store(), FIELDS, conf('not_explorable', { explorable: [item] })).rows[1].text).toBe("Can't open: No expression matrix")
   })

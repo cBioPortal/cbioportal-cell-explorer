@@ -9,7 +9,7 @@ import type { AdminStore } from './storesApi'
 import type { DiagnosticSection } from './tabs/DiagnosticsTab'
 import type { AdminDataset, AdminField } from './types'
 
-export type ReadinessStatus = 'ok' | 'warn' | 'todo' | 'info'
+export type ReadinessStatus = 'ok' | 'warn' | 'bad' | 'todo' | 'info'
 
 type MissingItem = components['schemas']['MissingItem']
 
@@ -85,7 +85,7 @@ export function readiness(dataset: AdminDataset, store: AdminStore, fields: Admi
         : { status: 'todo', text: 'Not harvested', tab: 'overview' }
   const problem = conformance?.missing.explorable?.[0]?.text ?? store.explorable_problems[0]
   const opensRow: SectionRow = blocked
-    ? { status: harvested ? 'warn' : 'todo', text: problem ? `Can't open: ${problem}` : "Can't open", tab: 'versions' }
+    ? { status: harvested ? 'bad' : 'todo', text: problem ? `Can't open: ${problem}` : "Can't open", tab: 'versions' }
     : { status: 'ok', text: 'Opens in viewer' }
   const filtersRow: SectionRow = !harvested
     ? { status: 'todo', text: 'Filters: harvest first', tab: 'fields' }
