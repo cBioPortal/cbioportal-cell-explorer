@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import type { components } from '@cbioportal-cell-explorer/api-client'
 import { api } from '../../api'
+import { getCoverage } from './ontologyApi'
 
 export type Conformance = components['schemas']['Conformance']
 
@@ -31,4 +32,39 @@ export function useConformance(slug: string | undefined, storeId: string | undef
     }
   }, [slug, storeId, version])
   return state && state.key === key ? state.value : undefined
+}
+
+const NEXT: Partial<Record<Conformance['level'], string>> = { not_explorable: 'explorable', explorable: 'described', described: 'harmonised' }
+
+/** Every dataset's conformance by slug; undefined while loading, 'error' when the request failed. */
+export type CoverageConformance = Map<string, Conformance> | 'error' | undefined
+
+/**
+ * Each dataset's level for the datasets list, from the ontology coverage report, fetched once. Coverage
+ * lists only what blocks the next level up, so that is all `missing` holds.
+ */
+export function useCoverage(): CoverageConformance {
+  const [coverage, setCoverage] = useState<CoverageConformance>(undefined)
+  useEffect(() => {
+    let stale = false
+    getCoverage().then(
+      (rows) => {
+        if (stale) return
+        const byslug = new Map<string, Conformance>()
+        for (const r of rows) {
+          const level = r.level as Conformance['level']
+          const next = NEXT[level]
+          byslug.set(r.slug, { schema_version: '', level, missing: next ? { [next]: r.missing } : {} })
+        }
+        setCoverage(byslug)
+      },
+      () => {
+        if (!stale) setCoverage('error')
+      },
+    )
+    return () => {
+      stale = true
+    }
+  }, [])
+  return coverage
 }

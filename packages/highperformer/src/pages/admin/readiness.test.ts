@@ -12,9 +12,10 @@ const FIELDS = [filterField('tissue', 1), filterField('cell_type', 2), filterFie
 const bound = (field: string, o: Partial<FieldBinding> = {}): FieldBinding =>
   ({ field, state: 'auto', column: field, constant: null, values: ['x'], problem: null, ...o }) as FieldBinding
 
+const AT = '2026-12-01T00:00:00'
 const md = (o: object = {}) =>
   ({
-    status: 'ok', fetched_at: '2026-12-01T00:00:00', last_attempt_at: '2026-12-01T00:00:00', error: null,
+    status: 'ok', fetched_at: AT, last_attempt_at: AT, error: null,
     obs_columns: ['tissue', 'cell_type', 'disease', 'assay'].map((name) => ({ name, dtype: 'categorical', values: ['x'] })),
     strata: { schema_version: '1', atomic: { n_strata: 4 }, coarse: [{ slug: 'a' }] },
     ...o,
@@ -27,143 +28,105 @@ const dataset = (o: Partial<AdminDataset> = {}): AdminDataset =>
   }) as AdminDataset
 const store = (o: Partial<AdminStore> = {}): AdminStore => ({ id: 's', is_active: true, explorable_problems: [], ...o }) as AdminStore
 
-const byKey = (d: AdminDataset, s = store(), fields = FIELDS) => Object.fromEntries(readiness(d, s, fields).map((i) => [i.key, i]))
+const conf = (level: Conformance['level'], missing: Partial<Conformance['missing']> = {}): Conformance => ({
+  schema_version: '1', level, missing: { explorable: [], described: [], harmonised: [], ...missing },
+})
+
+const section = (d: AdminDataset, key: 'explore' | 'metadata' | 'chat', s = store(), fields = FIELDS, c?: Conformance) =>
+  readiness(d, s, fields, c).sections.find((x) => x.key === key)!
+const texts = (d: AdminDataset, key: 'explore' | 'metadata' | 'chat', s = store(), fields = FIELDS, c?: Conformance) =>
+  section(d, key, s, fields, c).rows.map((r) => r.text)
 
 describe('readiness', () => {
-  it('a healthy public dataset is ready, in item order', () => {
-    const items = readiness(dataset(), store(), FIELDS)
-    expect(items.map((i) => i.key)).toEqual(['harvest', 'level', 'filters', 'strata', 'access', 'chat'])
-    expect(items.map((i) => i.status)).toEqual(['ok', 'warn', 'ok', 'ok', 'info', 'info'])
-    expect(items.map((i) => i.text)).toEqual([`Harvested ${relativeTime('2026-12-01T00:00:00')}`, 'Readiness: Opens in viewer', 'Filters 4/4 set', '2 strata tables', 'Public', 'Chat on'])
+  it('a healthy public dataset: three sections, each with its rows', () => {
+    const r = readiness(dataset(), store(), FIELDS)
+    expect(r.statuses).toEqual({ explore: 'ready', metadata: 'unknown', chat: 'fast' })
+    expect(r.sections.map((s) => s.key)).toEqual(['explore', 'metadata', 'chat'])
+    expect(r.sections.map((s) => [s.label, s.color])).toEqual([['Ready', 'green'], ['Not loaded yet', 'grey'], ['Fast', 'green']])
+    expect(texts(dataset(), 'explore')).toEqual([`Harvested ${relativeTime(AT)}`, 'Opens in viewer', 'Filters 4/4 set'])
+    expect(r.access).toEqual({ text: 'Public', tab: 'overview' })
   })
 
-  it('a never-harvested dataset asks for a harvest first', () => {
-    const r = byKey(dataset({ metadata: null, bindings: [] }))
-    expect(r.harvest).toMatchObject({ status: 'todo', text: 'Not harvested' })
-    expect(r.level).toMatchObject({ status: 'todo', text: "Readiness: Can't open", tab: 'versions' })
-    expect(r.filters).toMatchObject({ status: 'todo', text: 'Filters: harvest first' })
-    expect(r.strata).toMatchObject({ status: 'todo', text: 'Strata: harvest first' })
+  it('never harvested: Explore asks for a harvest and the others wait on it', () => {
+    const d = dataset({ metadata: null, bindings: [] })
+    const r = readiness(d, store(), FIELDS, conf('not_explorable'))
+    expect(r.sections.map((s) => s.label)).toEqual(['Not harvested', 'Waiting on Explore', 'Waiting on Explore'])
+    expect(r.sections[1].ladder).toBeUndefined()
+    expect(texts(d, 'explore')).toEqual(['Not harvested', "Can't open", 'Filters: harvest first'])
   })
 
-  it('harvest chip says when', () => {
-    const at = '2026-12-01T00:00:00'
-    expect(byKey(dataset()).harvest).toMatchObject({ status: 'ok', text: `Harvested ${relativeTime(at)}` })
-    expect(byKey(dataset({ metadata: md({ status: 'error', error: 'boom' }) })).harvest).toMatchObject({
-      status: 'warn',
-      text: `Harvest failed ${relativeTime(at)}`,
-    })
+  it('a failed harvest says when', () => {
+    const d = dataset({ metadata: md({ status: 'error', error: 'boom' }) })
+    expect(section(d, 'explore').label).toBe('Harvest failed')
+    expect(section(d, 'explore').rows[0]).toMatchObject({ status: 'warn', text: `Harvest failed ${relativeTime(AT)}`, tab: 'overview' })
   })
 
-  it('chat chip lists anonymous chat and MCP', () => {
-    expect(byKey(dataset({ chat_enabled: true, anonymous_chat: true, mcp_enabled: true })).chat.text).toBe('Chat on · anonymous · MCP')
-    expect(byKey(dataset({ chat_enabled: false, mcp_enabled: true })).chat.text).toBe('Chat off · MCP')
-  })
-
-  it('anonymous chat is a warning, and only shown while it takes effect', () => {
-    expect(byKey(dataset({ chat_enabled: true, anonymous_chat: true })).chat).toMatchObject({ status: 'warn', text: 'Chat on · anonymous' })
-    expect(byKey(dataset({ chat_enabled: false, anonymous_chat: true })).chat).toMatchObject({ status: 'info', text: 'Chat off' })
-    expect(byKey(dataset({ is_public: false, required_roles: ['lab'], chat_enabled: true, anonymous_chat: true })).chat).toMatchObject({
-      status: 'info',
-      text: 'Chat on',
-    })
+  it("can't open falls back to the store check until conformance loads", () => {
+    const s = store({ explorable_problems: ['No embedding'] })
+    expect(section(dataset(), 'explore', s).label).toBe("Can't open")
+    expect(section(dataset(), 'explore', s).color).toBe('red')
+    expect(section(dataset(), 'explore', s).rows[1]).toMatchObject({ status: 'bad', text: "Can't open: No embedding", tab: 'versions' })
+    const item = { text: 'No expression matrix', tab: 'stores' as const, field: null }
+    expect(section(dataset(), 'explore', store(), FIELDS, conf('not_explorable', { explorable: [item] })).rows[1].text).toBe("Can't open: No expression matrix")
   })
 
   it('a filter with no source leaves filters short', () => {
     const d = dataset({ bindings: [...FIELDS.slice(0, 3).map((f) => bound(f.key)), bound('assay', { column: null, values: null })] })
-    expect(byKey(d).filters).toMatchObject({ status: 'warn', text: 'Filters 3/4 set', tab: 'fields' })
+    expect(section(d, 'explore').label).toBe('Filters 3/4 set')
+    expect(section(d, 'explore').rows[2]).toMatchObject({ status: 'warn', text: 'Filters 3/4 set', tab: 'fields' })
   })
 
   it('an explicit None and a constant both count as set', () => {
     const d = dataset({
       bindings: [bound('tissue'), bound('cell_type'), bound('disease', { state: 'none', column: null, values: null }), bound('assay', { state: 'constant', column: null, constant: '10x' })],
     })
-    expect(byKey(d).filters).toMatchObject({ status: 'ok', text: 'Filters 4/4 set' })
+    expect(section(d, 'explore').rows[2]).toMatchObject({ status: 'ok', text: 'Filters 4/4 set' })
   })
 
-  it('a store that is not explorable warns', () => {
-    expect(byKey(dataset(), store({ explorable_problems: ['no 2-D embedding'] })).level).toMatchObject({ status: 'warn', text: "Readiness: Can't open", tab: 'versions' })
-  })
-
-  it('no strata tables is a todo that opens the Strata tab', () => {
-    const r = byKey(dataset({ metadata: md({ strata: { schema_version: '1', atomic: null, coarse: [] } }) }))
-    expect(r.strata).toMatchObject({ status: 'todo', text: 'No strata tables', tab: 'strata' })
-    expect(byKey(dataset({ metadata: md({ strata: null }) })).strata).toMatchObject({ status: 'warn', text: 'Strata unknown' })
-  })
-
-  it('private access names its roles and opens the Overview', () => {
-    const r = byKey(dataset({ is_public: false, required_roles: ['lab'], chat_enabled: false }))
-    expect(r.access).toMatchObject({ status: 'info', text: 'Private · lab', tab: 'overview' })
-    expect(r.chat).toMatchObject({ status: 'info', text: 'Chat off', tab: 'overview' })
-  })
-
-  it('an inactive store counts a column-fed filter as set only if that store has the column', () => {
+  it('a non-live store counts a column-fed filter as set only if that store has the column', () => {
     const cols = ['tissue', 'cell_type', 'disease'].map((name) => ({ name, dtype: 'categorical', values: ['x'] }))
     const d = dataset({
       metadata: md({ obs_columns: cols }),
       bindings: [bound('tissue'), bound('cell_type'), bound('disease'), bound('assay', { state: 'column', column: 'assay' })],
     })
-    expect(byKey(d, store({ is_active: false })).filters).toMatchObject({ status: 'warn', text: 'Filters 3/4 set' })
-    const constant = dataset({
-      metadata: md({ obs_columns: cols }),
-      bindings: [bound('tissue'), bound('cell_type'), bound('disease'), bound('assay', { state: 'constant', column: null, constant: '10x' })],
-    })
-    expect(byKey(constant, store({ is_active: false })).filters).toMatchObject({ status: 'ok', text: 'Filters 4/4 set' })
+    expect(section(d, 'explore', store({ is_active: false })).label).toBe('Filters 3/4 set')
+    expect(section(d, 'explore', store({ is_active: true })).label).toBe('Ready')
   })
 
   it('no enabled filters is just information', () => {
-    expect(byKey(dataset(), store(), []).filters).toMatchObject({ status: 'info', text: 'No filters' })
+    expect(section(dataset(), 'explore', store(), []).rows[2]).toMatchObject({ status: 'info', text: 'No filters' })
+    expect(section(dataset(), 'explore', store(), []).label).toBe('Ready')
   })
 
-  describe('level', () => {
-    const conf = (level: Conformance['level'], missing: Partial<Conformance['missing']> = {}): Conformance => ({
-      schema_version: '1', level, missing: { explorable: [], described: [], harmonised: [], ...missing },
-    })
-    const levelOf = (c?: Conformance) => readiness(dataset(), store(), FIELDS, c).find((i) => i.key === 'level')
+  describe('metadata', () => {
+    const ladderOf = (c?: Conformance) => section(dataset(), 'metadata', store(), FIELDS, c).ladder
 
-    it('level item reflects conformance', () => {
-      expect(levelOf(conf('harmonised'))).toMatchObject({ status: 'ok', text: 'Readiness: Ontology mapped' })
-      expect(levelOf(conf('described'))).toMatchObject({ status: 'warn', text: 'Readiness: Core fields linked' })
-      expect(levelOf(conf('explorable'))).toMatchObject({ status: 'warn', text: 'Readiness: Opens in viewer' })
-      expect(readiness(dataset(), store(), FIELDS, conf('harmonised')).map((i) => i.key).slice(0, 3)).toEqual(['harvest', 'level', 'filters'])
+    it('its label and colour follow conformance', () => {
+      const of = (c: Conformance) => section(dataset(), 'metadata', store(), FIELDS, c)
+      expect([of(conf('harmonised')).label, of(conf('harmonised')).color]).toEqual(['Ontology mapped', 'green'])
+      expect([of(conf('described')).label, of(conf('described')).color]).toEqual(['Core fields linked', 'gold'])
+      expect([of(conf('explorable')).label, of(conf('explorable')).color]).toEqual(['Not linked', 'grey'])
     })
 
-    it('level item links to the first missing tab', () => {
-      const item = (text: string, tab: 'fields' | 'ontology' | 'overview' | 'stores') => ({ text, tab, field: null })
-      expect(levelOf(conf('not_explorable', { explorable: [item('a', 'stores')], described: [item('b', 'fields')] }))?.tab).toBe('stores')
-      expect(levelOf(conf('explorable', { described: [item('b', 'fields')], harmonised: [item('c', 'ontology')] }))?.tab).toBe('fields')
-      expect(levelOf(conf('described', { harmonised: [item('c', 'ontology')] }))?.tab).toBe('ontology')
-      expect(levelOf(conf('harmonised'))?.tab).toBe('overview')
+    it('no ladder until conformance loads', () => {
+      expect(ladderOf(undefined)).toBeUndefined()
     })
 
-    it("a harvested dataset that can't open stays a warning once conformance loads", () => {
-      expect(levelOf(conf('not_explorable'))).toMatchObject({ status: 'warn', text: "Readiness: Can't open" })
-      expect(readiness(dataset({ metadata: null }), store(), FIELDS, conf('not_explorable')).find((i) => i.key === 'level')).toMatchObject({
-        status: 'todo',
-      })
-    })
-
-    it('level falls back to the explorable check until conformance loads', () => {
-      expect(levelOf(undefined)).toMatchObject({ status: 'warn', text: 'Readiness: Opens in viewer', tab: 'versions' })
-      expect(levelOf(undefined)?.ladder).toBeUndefined()
-      expect(readiness(dataset(), store(), FIELDS).map((i) => i.key)).not.toContain('explorable')
-    })
-
-    it('ladder marks reached levels and lists what the next one needs', () => {
+    it('the ladder has the two metadata steps and lists what the next one needs', () => {
       const b = { text: 'Tissue: no column assigned', tab: 'fields' as const, field: 'tissue' }
       const c = { text: 'Disease: 3 values not confirmed', tab: 'ontology' as const, field: 'disease' }
-      const ladder = levelOf(conf('explorable', { described: [b], harmonised: [c] }))?.ladder
+      const ladder = ladderOf(conf('explorable', { described: [b], harmonised: [c] }))
       expect(ladder?.map((s) => [s.level, s.label, s.reached, s.missing])).toEqual([
-        ['explorable', 'Opens in viewer', true, []],
         ['described', 'Core fields linked', false, [b]],
         ['harmonised', 'Ontology mapped', false, []],
       ])
-      expect(ladder?.[1].meaning).toBe('Cell type, tissue, disease, assay and organism are linked, and gene symbols are known.')
-      expect(levelOf(conf('harmonised'))?.ladder?.every((s) => s.reached && s.missing.length === 0)).toBe(true)
+      expect(ladder?.[0].meaning).toBe('Cell type, tissue, disease, assay and organism are linked, and gene symbols are known.')
+      expect(ladderOf(conf('harmonised'))?.every((s) => s.reached && s.missing.length === 0)).toBe(true)
     })
 
     it('Ontology mapped counts the core fields fully mapped', () => {
       const m = (field: string, text: string) => ({ text, tab: 'ontology' as const, field })
-      const step = (c: Conformance) => levelOf(c)?.ladder?.find((s) => s.level === 'harmonised')
+      const step = (c: Conformance) => ladderOf(c)?.find((s) => s.level === 'harmonised')
       const two = [m('disease', 'Disease: 3 values not confirmed'), m('disease', 'Disease: 1 value uses deprecated terms'), m('tissue', 'Tissue: 2 values not confirmed')]
       expect(step(conf('described', { harmonised: two }))?.progress).toEqual({ done: 3, total: 5 })
       const all = ['cell_type', 'tissue', 'disease', 'assay', 'organism'].map((f) => m(f, `${f}: 1 value not confirmed`))
@@ -171,16 +134,44 @@ describe('readiness', () => {
       expect(step(conf('explorable', { harmonised: two }))?.progress).toBeUndefined()
     })
 
-    it('the next step shows how far along it is: five core fields and gene symbols', () => {
+    it('Core fields linked shows how far along it is: five core fields and gene symbols', () => {
       const f = (field: string) => ({ text: `${field}: no column assigned`, tab: 'fields' as const, field })
       const genes = { text: 'Gene symbols unknown', tab: 'overview' as const, field: null }
-      const step = (c: Conformance) => levelOf(c)?.ladder?.find((s) => s.level === 'described')
+      const step = (c: Conformance) => ladderOf(c)?.find((s) => s.level === 'described')
       expect(step(conf('explorable', { described: [f('assay')] }))?.progress).toEqual({ done: 5, total: 6 })
       expect(step(conf('explorable', { described: [f('assay'), genes] }))?.progress).toEqual({ done: 4, total: 6 })
       const none = ['cell_type', 'tissue', 'disease', 'assay', 'organism'].map(f)
       expect(step(conf('explorable', { described: [...none, genes] }))?.progress).toBeUndefined()
       expect(step(conf('described'))?.progress).toBeUndefined()
-      expect(step(conf('not_explorable', { described: [f('assay')] }))?.progress).toBeUndefined()
     })
+  })
+
+  describe('chat', () => {
+    const strata = (atomic: object | null, coarse: object[]) => md({ strata: { schema_version: '1', atomic, coarse } })
+
+    it('lists anonymous chat and MCP; anonymous is a warning only while it takes effect', () => {
+      expect(section(dataset({ anonymous_chat: true, mcp_enabled: true }), 'chat').rows[0]).toMatchObject({ status: 'warn', text: 'Chat on · anonymous · MCP', tab: 'overview' })
+      expect(section(dataset({ chat_enabled: false, mcp_enabled: true }), 'chat').rows[0]).toMatchObject({ status: 'info', text: 'Chat off · MCP' })
+      expect(section(dataset({ is_public: false, required_roles: ['lab'], anonymous_chat: true }), 'chat').rows[0]).toMatchObject({ status: 'info', text: 'Chat on' })
+    })
+
+    it('a strata row for each case, opening the Strata tab', () => {
+      const row = (d: AdminDataset) => section(d, 'chat').rows[1]
+      expect(row(dataset({ metadata: strata({ n_strata: 4 }, [{ slug: 'a' }, { slug: 'b' }]) }))).toMatchObject({ status: 'ok', text: 'Grouping table · 2 shortcut tables', tab: 'strata' })
+      expect(row(dataset({ metadata: strata({ n_strata: 4 }, []) }))).toMatchObject({ status: 'warn', text: 'Grouping table only, no shortcut tables' })
+      expect(row(dataset({ metadata: strata(null, [{ slug: 'a' }]) }))).toMatchObject({ status: 'ok', text: '1 shortcut table' })
+      expect(row(dataset({ metadata: strata(null, []) }))).toMatchObject({ status: 'todo', text: 'No strata tables' })
+      expect(row(dataset({ metadata: md({ strata: null }) }))).toMatchObject({ status: 'warn', text: 'Strata unknown' })
+    })
+
+    it('slow chat explains itself', () => {
+      const slow = section(dataset({ metadata: strata({ n_strata: 4 }, []) }), 'chat')
+      expect([slow.label, slow.color, slow.note]).toEqual(['Slow', 'gold', 'Chat works, but big questions scan all cells.'])
+      expect(section(dataset(), 'chat').note).toBeUndefined()
+    })
+  })
+
+  it('private access names its roles', () => {
+    expect(readiness(dataset({ is_public: false, required_roles: ['lab'] }), store(), FIELDS).access).toEqual({ text: 'Private · lab', tab: 'overview' })
   })
 })

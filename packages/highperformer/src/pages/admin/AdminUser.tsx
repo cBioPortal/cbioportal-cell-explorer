@@ -99,7 +99,7 @@ function AccessTab({ report }: { report: Report }) {
     const rows = report.datasets.map(
       (a) => known.get(a.slug) ?? ({ id: a.slug, slug: a.slug, name: a.name, collection_id: null } as AdminDataset),
     )
-    return groupDatasets(rows, collections, { query: '', problem: null }, []).map((g) => ({
+    return groupDatasets(rows, collections, { query: '' }).map((g) => ({
       id: g.id,
       name: g.name,
       items: g.datasets.map((dataset) => ({ dataset, access: bySlug.get(dataset.slug)! })),

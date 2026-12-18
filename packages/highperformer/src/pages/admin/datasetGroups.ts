@@ -1,38 +1,88 @@
-import { collectionName, harvestState, strataState } from './adminFormat'
-import { needsAttention } from './filterMapping'
+import { collectionName } from './adminFormat'
+import type { CoverageConformance } from './conformanceApi'
+import { readiness, type Readiness } from './readiness'
+import {
+  SECTION_KEYS,
+  STATUS_INFO,
+  statusInfo,
+  type ChatStatus,
+  type ExploreStatus,
+  type MetadataStatus,
+  type SectionStatuses,
+} from './readinessSections'
+import type { AdminStore } from './storesApi'
 import type { AdminCollection, AdminDataset, AdminField } from './types'
 import type { DiagnosticSection } from './tabs/DiagnosticsTab'
 
-export type Problem = 'harvest-error' | 'missing-filters' | 'not-harvested' | 'strata-unknown' | 'no-strata' | 'private'
-
-export const PROBLEMS: Problem[] = ['harvest-error', 'missing-filters', 'not-harvested', 'strata-unknown', 'no-strata', 'private']
-
-/** What each problem means and where it is fixed, shown on the problem buttons. */
-export const PROBLEM_HELP: Record<Problem, string> = {
-  'harvest-error': 'The last metadata read from the store failed. Open a dataset to see the error and its logs, then refresh.',
-  'missing-filters': "◇ marks datasets where a homepage filter has no column assigned, or one that cannot be used. Set it on the dataset's Field mapping tab.",
-  'not-harvested': 'Metadata has never been read from the store. Open a dataset and refresh it.',
-  'strata-unknown': "The strata read failed or hasn't run. Refresh the dataset, then check its Strata tab.",
-  'no-strata': "No strata tables, so grouped questions scan the raw data. See the dataset's Strata tab.",
-  private: "Only admins and the listed roles can open these. Change access on the dataset's Overview tab.",
+/** The list's filter: a status per readiness section and an access, each null for "Any". */
+export interface ReadinessFilter {
+  explore: ExploreStatus | null
+  metadata: MetadataStatus | null
+  chat: ChatStatus | null
+  access: 'public' | 'private' | null
 }
 
-/** The dataset tab that fixes each problem; dataset links open there while the problem filter is on. */
-export const PROBLEM_FIX: Record<Problem, { tab: string; section?: DiagnosticSection }> = {
-  'harvest-error': { tab: 'overview' },
-  'missing-filters': { tab: 'fields' },
-  'not-harvested': { tab: 'overview' },
-  'strata-unknown': { tab: 'strata' },
-  'no-strata': { tab: 'strata' },
-  private: { tab: 'overview' },
+export const NO_FILTER: ReadinessFilter = { explore: null, metadata: null, chat: null, access: null }
+
+// On the list each dataset is described by its live store.
+const LIVE = { is_active: true, explorable_problems: [] } as unknown as AdminStore
+
+/** A dataset's readiness on the list: the dataset page's own sections, with conformance from coverage. */
+export function listReadiness(d: AdminDataset, facets: AdminField[], coverage: CoverageConformance): Readiness {
+  return readiness(d, LIVE, facets, coverage instanceof Map ? coverage.get(d.slug) : undefined)
 }
 
-/** Link to a dataset, opening the tab that fixes `problem` when one is given. */
-export function datasetHref(slug: string, problem: Problem | null): string {
+/** Each dataset's readiness by slug, worked out once for the list. */
+export function readinessBySlug(datasets: AdminDataset[], facets: AdminField[], coverage: CoverageConformance): Map<string, Readiness> {
+  return new Map(datasets.map((d) => [d.slug, listReadiness(d, facets, coverage)]))
+}
+
+const zeros = <K extends string>(keys: K[]) => Object.fromEntries(keys.map((k) => [k, 0])) as Record<K, number>
+
+export function statusCounts(datasets: AdminDataset[], statusOf: (d: AdminDataset) => SectionStatuses) {
+  const counts = {
+    explore: zeros(Object.keys(STATUS_INFO.explore) as ExploreStatus[]),
+    metadata: zeros(Object.keys(STATUS_INFO.metadata) as MetadataStatus[]),
+    chat: zeros(Object.keys(STATUS_INFO.chat) as ChatStatus[]),
+    access: zeros<'public' | 'private'>(['public', 'private']),
+  }
+  for (const d of datasets) {
+    const s = statusOf(d)
+    counts.explore[s.explore] += 1
+    counts.metadata[s.metadata] += 1
+    counts.chat[s.chat] += 1
+    counts.access[d.is_public ? 'public' : 'private'] += 1
+  }
+  return counts
+}
+
+export function matchesFilter(d: AdminDataset, s: SectionStatuses, f: ReadinessFilter): boolean {
+  return (
+    (f.explore == null || s.explore === f.explore) &&
+    (f.metadata == null || s.metadata === f.metadata) &&
+    (f.chat == null || s.chat === f.chat) &&
+    (f.access == null || (f.access === 'public') === d.is_public)
+  )
+}
+
+/** The tab that fixes what the filter picks out: the first filtered section with something to do, else access. */
+export function fixFor(s: SectionStatuses, f: ReadinessFilter): { tab: string; section?: DiagnosticSection } | undefined {
+  for (const key of SECTION_KEYS) {
+    if (f[key] == null) continue
+    const fix = statusInfo(key, s[key]).fix
+    if (fix) return fix
+  }
+  return f.access === 'private' ? { tab: 'overview' } : undefined
+}
+
+/** Link to a dataset, opening the tab given (and its section or field). */
+export function datasetHref(slug: string, fix?: { tab: string; section?: DiagnosticSection; field?: string }): string {
   const base = `/admin/datasets/${slug}`
-  if (!problem) return base
-  const fix = PROBLEM_FIX[problem]
-  return `${base}?tab=${fix.tab}${fix.section ? `&section=${fix.section}` : ''}`
+  if (!fix) return base
+  const p = new URLSearchParams({ tab: fix.tab })
+  if (fix.section) p.set('section', fix.section)
+  if (fix.field) p.set('field', fix.field)
+  return `${base}?${p}`
 }
 
 export interface DatasetGroup {
@@ -62,32 +112,6 @@ export function displayName(name: string, collection: string | null): string {
   return name
 }
 
-/** `filters`: the turned-on filter fields, for 'missing-filters'. */
-export function hasProblem(d: AdminDataset, problem: Problem, filters: AdminField[]): boolean {
-  const harvest = harvestState(d.metadata).kind
-  switch (problem) {
-    case 'harvest-error':
-      return harvest === 'error'
-    case 'missing-filters':
-      return needsAttention(d, filters)
-    case 'not-harvested':
-      return harvest === 'unknown'
-    // A failed harvest also leaves strata unknown; count it under the harvest.
-    case 'strata-unknown':
-      return harvest === 'ok' && strataState(d.metadata) === 'unknown'
-    case 'no-strata':
-      return strataState(d.metadata) === 'none'
-    case 'private':
-      return !d.is_public
-  }
-}
-
-export function problemCounts(datasets: AdminDataset[], filters: AdminField[]): Record<Problem, number> {
-  const counts = Object.fromEntries(PROBLEMS.map((p) => [p, 0])) as Record<Problem, number>
-  for (const d of datasets) for (const p of PROBLEMS) if (hasProblem(d, p, filters)) counts[p] += 1
-  return counts
-}
-
 export function summarise(datasets: AdminDataset[]) {
   const collectionIds = new Set(datasets.map((d) => d.collection_id).filter((id) => id != null))
   return {
@@ -100,15 +124,14 @@ export function summarise(datasets: AdminDataset[]) {
 export function groupDatasets(
   datasets: AdminDataset[],
   collections: AdminCollection[],
-  { query, problem, includeEmpty = false }: { query: string; problem: Problem | null; includeEmpty?: boolean },
-  filters: AdminField[],
+  { query, keep, includeEmpty = false }: { query: string; keep?: (d: AdminDataset) => boolean; includeEmpty?: boolean },
 ): DatasetGroup[] {
   const q = query.trim().toLowerCase()
   const groups = new Map<string | null, DatasetGroup>()
 
   for (const d of datasets) {
     const coll = collectionName(d.collection_id, collections)
-    if (problem && !hasProblem(d, problem, filters)) continue
+    if (keep && !keep(d)) continue
     if (q && ![d.name, d.slug, coll ?? ''].some((s) => s.toLowerCase().includes(q))) continue
     const id = coll == null ? null : d.collection_id
     let group = groups.get(id)
@@ -122,7 +145,7 @@ export function groupDatasets(
   }
 
   // With includeEmpty and no filter on, every collection gets a heading, so an empty one can still be opened (and deleted).
-  if (includeEmpty && !q && !problem) {
+  if (includeEmpty && !q && !keep) {
     for (const c of collections) if (!groups.has(c.id)) groups.set(c.id, { id: c.id, name: c.name, datasets: [], cells: null })
   }
 

@@ -38,7 +38,7 @@ const datasetColumns: ColumnsType<DatasetRow> = [
 ]
 
 function DatasetGroups({ datasets, collections }: { datasets: AdminDataset[]; collections: AdminCollection[] }) {
-  const groups = asItemGroups(groupDatasets(datasets, collections, { query: '', problem: null }, []))
+  const groups = asItemGroups(groupDatasets(datasets, collections, { query: '' }))
   return (
     <div style={{ marginTop: 8 }}>
       <CollectionGroupedTable groups={groups} columns={datasetColumns} emptyText="No datasets" />

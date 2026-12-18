@@ -1,15 +1,21 @@
 import { describe, expect, it } from 'vitest'
 import {
-  PROBLEMS,
-  PROBLEM_FIX,
-  PROBLEM_HELP,
+  NO_FILTER,
+  datasetHref,
   displayName,
+  fixFor,
   groupDatasets,
-  hasProblem,
-  problemCounts,
+  listReadiness,
+  matchesFilter,
+  statusCounts,
+  readinessBySlug,
   summarise,
 } from './datasetGroups'
+import type { Conformance } from './conformanceApi'
 import type { AdminCollection, AdminDataset, AdminField } from './types'
+
+const conf = (level: Conformance['level']): Conformance => ({ schema_version: '', level, missing: {} })
+const listStatuses = (d: AdminDataset, f: AdminField[], c: Map<string, Conformance> | 'error' | undefined) => listReadiness(d, f, c).statuses
 
 const facets = [
   { key: 'tissue', label: 'Tissue', canonical: 'tissue', suggested: [], filter: { order: 0, enabled: true } },
@@ -94,20 +100,29 @@ describe('summarise', () => {
   })
 })
 
-describe('problemCounts', () => {
-  it('counts each problem once, blaming a failed harvest not the strata', () => {
-    expect(problemCounts(datasets, facets)).toEqual({
-      'harvest-error': 1,
-      'missing-filters': 0,
-      'not-harvested': 1,
-      'strata-unknown': 1,
-      'no-strata': 1,
-      private: 1,
-    })
+describe('statusCounts', () => {
+  it('counts each dataset once per section', () => {
+    const list = [
+      dataset({ slug: 'a', chat_enabled: true }),
+      dataset({ slug: 'b', metadata: null }),
+      dataset({ slug: 'c', chat_enabled: false, is_public: false }),
+    ]
+    const ready = readinessBySlug(list, [], new Map([['a', conf('harmonised')], ['c', conf('described')]]))
+    const counts = statusCounts(list, (d) => ready.get(d.slug)!.statuses)
+    expect(counts.explore).toMatchObject({ ready: 2, 'not-harvested': 1 })
+    expect(counts.metadata).toMatchObject({ mapped: 1, linked: 1, blocked: 1 })
+    expect(counts.chat).toMatchObject({ fast: 1, off: 1, blocked: 1 })
+    expect(counts.access).toEqual({ public: 2, private: 1 })
+  })
+
+  it('levels not loaded leave metadata unknown', () => {
+    for (const levels of ['error', undefined] as const) {
+      expect(listStatuses(dataset({ slug: 'a' }), facets, levels).metadata).toBe('unknown')
+    }
   })
 })
 
-describe('missing-filters', () => {
+describe('missing filters', () => {
   const withCols = (slug: string, cols: string[]) =>
     dataset({
       slug,
@@ -115,25 +130,48 @@ describe('missing-filters', () => {
       metadata: metadata({ obs_columns: cols.map(col) } as Partial<Metadata>),
     })
 
-  it('counts a dataset with one missing filter, not never-harvested ones', () => {
-    const list = [
-      withCols('one-missing', ['tissue']),
-      withCols('all-set', ['tissue', 'assay']),
-      dataset({ slug: 'never', metadata: null }),
-    ]
-    expect(problemCounts(list, facets)['missing-filters']).toBe(1)
-    expect(hasProblem(list[0], 'missing-filters', facets)).toBe(true)
-    expect(hasProblem(list[2], 'missing-filters', facets)).toBe(false)
-    const failed = dataset({ slug: 'failed', metadata: metadata({ status: 'error', fetched_at: null, obs_columns: [] } as Partial<Metadata>) })
-    expect(hasProblem(failed, 'missing-filters', facets)).toBe(false)
-    const groups = groupDatasets(list, [], { query: '', problem: 'missing-filters' }, facets)
-    expect(groups[0].datasets.map((d) => d.slug)).toEqual(['one-missing'])
+  it('a filter nothing is bound to counts as unset, as on the dataset page', () => {
+    const unbound = dataset({ slug: 'u', bindings: [], metadata: metadata({ obs_columns: [col('tissue')] } as Partial<Metadata>) })
+    expect(listStatuses(unbound, facets, undefined).explore).toBe('filters-unset')
+  })
+
+  it('count as unset filters in Explore', () => {
+    expect(listStatuses(withCols('one-missing', ['tissue']), facets, undefined).explore).toBe('filters-unset')
+    expect(listStatuses(withCols('all-set', ['tissue', 'assay']), facets, undefined).explore).toBe('ready')
+  })
+})
+
+describe('matchesFilter', () => {
+  it('ANDs the sections and access', () => {
+    const slow = dataset({ slug: 's', chat_enabled: true, metadata: metadata({ strata: { schema_version: '1', atomic: null, coarse: [] } }) })
+    const privateSlow = { ...slow, slug: 'p', is_public: false }
+    const fast = dataset({ slug: 'f', chat_enabled: true })
+    const keep = (f: typeof NO_FILTER) =>
+      [slow, privateSlow, fast].filter((d) => matchesFilter(d, listStatuses(d, facets, undefined), f)).map((d) => d.slug)
+    expect(keep(NO_FILTER)).toEqual(['s', 'p', 'f'])
+    expect(keep({ ...NO_FILTER, chat: 'slow' })).toEqual(['s', 'p'])
+    expect(keep({ ...NO_FILTER, chat: 'slow', access: 'private' })).toEqual(['p'])
+    expect(keep({ ...NO_FILTER, access: 'public' })).toEqual(['s', 'f'])
+  })
+})
+
+describe('fixFor', () => {
+  const s = { explore: 'ready', metadata: 'linked', chat: 'slow' } as const
+  it("opens the first filtered section's tab", () => {
+    expect(fixFor(s, { ...NO_FILTER, metadata: 'linked' })).toEqual({ tab: 'ontology' })
+    expect(fixFor(s, { ...NO_FILTER, chat: 'slow' })).toEqual({ tab: 'strata' })
+    expect(fixFor(s, { ...NO_FILTER, access: 'private' })).toEqual({ tab: 'overview' })
+    expect(fixFor(s, { ...NO_FILTER, explore: 'ready' })).toBeUndefined()
+    expect(fixFor(s, NO_FILTER)).toBeUndefined()
+    expect(datasetHref('x', { tab: 'strata' })).toBe('/admin/datasets/x?tab=strata')
+    expect(datasetHref('x')).toBe('/admin/datasets/x')
+    expect(datasetHref('x', { tab: 'ontology', field: 'disease' })).toBe('/admin/datasets/x?tab=ontology&field=disease')
   })
 })
 
 describe('groupDatasets', () => {
   it('groups by collection name with no collection last', () => {
-    const groups = groupDatasets(datasets, collections, { query: '', problem: null }, facets)
+    const groups = groupDatasets(datasets, collections, { query: '' })
     expect(groups.map((g) => g.name)).toEqual(['Atlas B', 'HTAN Neuroblastoma', null])
     const nb = groups[1]
     expect(nb.datasets.map((d) => d.slug)).toEqual(['nb-all', 'nb-mac'])
@@ -142,41 +180,35 @@ describe('groupDatasets', () => {
 
   it('lists empty collections when asked, unless a search or problem filter is on', () => {
     const withEmpty = [...collections, { id: 'c3', name: 'Empty one' } as AdminCollection]
-    expect(groupDatasets(datasets, withEmpty, { query: '', problem: null }, facets).map((g) => g.name)).not.toContain('Empty one')
-    const all = groupDatasets(datasets, withEmpty, { query: '', problem: null, includeEmpty: true }, facets)
+    expect(groupDatasets(datasets, withEmpty, { query: '' }).map((g) => g.name)).not.toContain('Empty one')
+    const all = groupDatasets(datasets, withEmpty, { query: '', includeEmpty: true })
     expect(all.map((g) => g.name)).toEqual(['Atlas B', 'Empty one', 'HTAN Neuroblastoma', null])
     expect(all[1]).toMatchObject({ id: 'c3', datasets: [], cells: null })
-    expect(groupDatasets(datasets, withEmpty, { query: 'atlas', problem: null, includeEmpty: true }, facets).map((g) => g.name)).not.toContain('Empty one')
-    expect(groupDatasets(datasets, withEmpty, { query: '', problem: 'private', includeEmpty: true }, facets).map((g) => g.name)).not.toContain('Empty one')
+    expect(groupDatasets(datasets, withEmpty, { query: 'atlas', includeEmpty: true }).map((g) => g.name)).not.toContain('Empty one')
+    expect(groupDatasets(datasets, withEmpty, { query: '', keep: (d) => !d.is_public, includeEmpty: true }).map((g) => g.name)).not.toContain('Empty one')
   })
 
   it('leaves cells unknown when no dataset in the group reports a count', () => {
-    const groups = groupDatasets(datasets, collections, { query: 'never', problem: null }, facets)
+    const groups = groupDatasets(datasets, collections, { query: 'never' })
     expect(groups[0].cells).toBeNull()
   })
 
   it('search matches name, slug or collection and drops empty groups', () => {
-    expect(groupDatasets(datasets, collections, { query: 'macro', problem: null }, facets).map((g) => g.name)).toEqual([
+    expect(groupDatasets(datasets, collections, { query: 'macro' }).map((g) => g.name)).toEqual([
       'HTAN Neuroblastoma',
     ])
-    expect(groupDatasets(datasets, collections, { query: 'NB-ALL', problem: null }, facets)[0].datasets).toHaveLength(1)
-    expect(groupDatasets(datasets, collections, { query: 'atlas b', problem: null }, facets)[0].datasets).toHaveLength(3)
+    expect(groupDatasets(datasets, collections, { query: 'NB-ALL' })[0].datasets).toHaveLength(1)
+    expect(groupDatasets(datasets, collections, { query: 'atlas b' })[0].datasets).toHaveLength(3)
   })
 
-  it('filters to one problem', () => {
-    const groups = groupDatasets(datasets, collections, { query: '', problem: 'harvest-error' }, facets)
+  it('keeps only the datasets a filter matches', () => {
+    const groups = groupDatasets(datasets, collections, { query: '', keep: (d) => d.slug === 'loose' })
     expect(groups).toHaveLength(1)
     expect(groups[0].name).toBeNull()
     expect(groups[0].datasets.map((d) => d.slug)).toEqual(['loose'])
   })
-})
 
-describe('problem help', () => {
-  it('every problem has help text and a fix tab', () => {
-    expect(Object.keys(PROBLEM_HELP).sort()).toEqual([...PROBLEMS].sort())
-    expect(Object.keys(PROBLEM_FIX).sort()).toEqual([...PROBLEMS].sort())
-    expect(PROBLEM_FIX['missing-filters']).toEqual({ tab: 'fields' })
-    expect(PROBLEM_FIX['no-strata']).toEqual({ tab: 'strata' })
-    expect(PROBLEM_FIX.private).toEqual({ tab: 'overview' })
+  it('a filter that matches nothing lists no groups, not empty collections', () => {
+    expect(groupDatasets(datasets, collections, { query: '', keep: () => false, includeEmpty: true })).toEqual([])
   })
 })

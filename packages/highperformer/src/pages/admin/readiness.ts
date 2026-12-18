@@ -4,11 +4,12 @@ import { harvestState, relativeTime, strataState } from './adminFormat'
 import { LADDER, levelLabel, levelMeaning } from './ontologyLevel'
 import { enabledFilters, filterState, isHarvested } from './filterMapping'
 import { plural, rolesText } from './statusIcons'
+import { sectionStatuses, statusInfo, statusLabel, type DotColor, type SectionKey, type SectionStatuses } from './readinessSections'
 import type { AdminStore } from './storesApi'
 import type { DiagnosticSection } from './tabs/DiagnosticsTab'
 import type { AdminDataset, AdminField } from './types'
 
-export type ReadinessStatus = 'ok' | 'warn' | 'todo' | 'info'
+export type ReadinessStatus = 'ok' | 'warn' | 'bad' | 'todo' | 'info'
 
 type MissingItem = components['schemas']['MissingItem']
 
@@ -33,82 +34,115 @@ const REQUIREMENTS: Partial<Record<LadderStep['level'], { total: number; left: (
   harmonised: { total: 5, left: (missing) => new Set(missing.map((m) => m.field ?? m.text)).size },
 }
 
-export interface ReadinessItem {
-  key: 'harvest' | 'level' | 'filters' | 'strata' | 'access' | 'chat'
-  status: ReadinessStatus
+/** One line in a section: what is done or left, and the dataset tab where it is changed. */
+export interface SectionRow {
   text: string
-  /** The dataset tab where the item is fixed or changed. */
-  tab: string
+  status: ReadinessStatus
+  tab?: string
   section?: DiagnosticSection
-  /** The levels, for the Readiness chip once conformance has loaded. */
-  ladder?: LadderStep[]
 }
 
+export interface SectionView {
+  key: SectionKey
+  label: string
+  color: DotColor
+  rows: SectionRow[]
+  /** Metadata only: Core fields linked, then Ontology mapped. */
+  ladder?: LadderStep[]
+  note?: string
+}
+
+export interface Readiness {
+  statuses: SectionStatuses
+  sections: SectionView[]
+  access: { text: string; tab: 'overview' }
+}
+
+const METADATA_STEPS = ['described', 'harmonised'] as const
+const rank = (level: Conformance['level']) => (LADDER as readonly string[]).indexOf(level)
+
 /**
- * What is done and what is left for a dataset, as the selected store
- * describes it. `dataset` carries that store's metadata; `store` is the
- * selected store. A filter counts as set when something feeds it or it is
- * explicitly None ("this dataset has no X" is a decision, not a gap).
+ * Where a dataset stands, as the selected store describes it, in three sections: Explore (harvested,
+ * opens, filters), Metadata (the ladder) and Chat (chat settings and strata). `dataset` carries that
+ * store's metadata; until conformance loads, the store's own explorable check decides whether it opens.
  */
-export function readiness(dataset: AdminDataset, store: AdminStore, fields: AdminField[], conformance?: Conformance): ReadinessItem[] {
+export function readiness(dataset: AdminDataset, store: AdminStore, fields: AdminField[], conformance?: Conformance): Readiness {
   const harvested = isHarvested(dataset)
-  const hs = harvestState(dataset.metadata)
-  const h = hs.kind
-
-  const when = hs.kind === 'unknown' ? '' : ` ${relativeTime(hs.at)}`.trimEnd()
-  const harvest: ReadinessItem =
-    h === 'ok'
-      ? { key: 'harvest', status: 'ok', text: `Harvested${when}`, tab: 'overview' }
-      : h === 'error'
-        ? { key: 'harvest', status: 'warn', text: `Harvest failed${when}`, tab: 'overview' }
-        : { key: 'harvest', status: 'todo', text: 'Not harvested', tab: 'overview' }
-
-  // Until conformance loads, the store's own explorable check decides between the two lowest levels.
-  const levelItem: ReadinessItem = conformance
-    ? levelOf(conformance, harvested)
-    : !harvested
-      ? { key: 'level', status: 'todo', text: LEVELS.not_explorable.text, tab: 'versions' }
-      : store.explorable_problems.length === 0
-        ? { key: 'level', status: LEVELS.explorable.status, text: LEVELS.explorable.text, tab: 'versions' }
-        : { key: 'level', status: 'warn', text: LEVELS.not_explorable.text, tab: 'versions' }
-
   const filters = enabledFilters(fields)
-  let filterItem: ReadinessItem
-  if (!harvested) filterItem = { key: 'filters', status: 'todo', text: 'Filters: harvest first', tab: 'fields' }
-  else if (filters.length === 0) filterItem = { key: 'filters', status: 'info', text: 'No filters', tab: 'fields' }
-  else {
-    const set = filters.length - unsetFilters(dataset, store, fields).length
-    const text = `Filters ${set}/${filters.length} set`
-    filterItem = { key: 'filters', status: set === filters.length ? 'ok' : 'warn', text, tab: 'fields' }
-  }
+  const unset = harvested ? unsetFilters(dataset, store, fields).length : 0
+  const level = conformance?.level ?? (harvested && store.explorable_problems.length > 0 ? 'not_explorable' : undefined)
+  const statuses = sectionStatuses(dataset, level, unset)
+  const blocked = statuses.metadata === 'blocked'
+  const filterCounts = { set: filters.length - unset, total: filters.length }
 
-  const strataTab = { tab: 'strata' }
-  let strata: ReadinessItem
-  if (!harvested) strata = { key: 'strata', status: 'todo', text: 'Strata: harvest first', ...strataTab }
-  else {
-    const state = strataState(dataset.metadata)
-    if (state === 'none') strata = { key: 'strata', status: 'todo', text: 'No strata tables', ...strataTab }
-    else if (state === 'unknown') strata = { key: 'strata', status: 'warn', text: 'Strata unknown', ...strataTab }
-    else {
-      const s = dataset.metadata!.strata!
-      strata = { key: 'strata', status: 'ok', text: plural((s.atomic ? 1 : 0) + s.coarse.length, 'strata table'), ...strataTab }
-    }
-  }
+  const hs = harvestState(dataset.metadata)
+  const when = hs.kind === 'unknown' ? '' : ` ${relativeTime(hs.at)}`.trimEnd()
+  const harvestRow: SectionRow =
+    hs.kind === 'ok'
+      ? { status: 'ok', text: `Harvested${when}`, tab: 'overview' }
+      : hs.kind === 'error'
+        ? { status: 'warn', text: `Harvest failed${when}`, tab: 'overview' }
+        : { status: 'todo', text: 'Not harvested', tab: 'overview' }
+  const problem = conformance?.missing.explorable?.[0]?.text ?? store.explorable_problems[0]
+  const opensRow: SectionRow = blocked
+    ? { status: harvested ? 'bad' : 'todo', text: problem ? `Can't open: ${problem}` : "Can't open", tab: 'versions' }
+    : { status: 'ok', text: 'Opens in viewer' }
+  const filtersRow: SectionRow = !harvested
+    ? { status: 'todo', text: 'Filters: harvest first', tab: 'fields' }
+    : filters.length === 0
+      ? { status: 'info', text: 'No filters', tab: 'fields' }
+      : { status: unset === 0 ? 'ok' : 'warn', text: `Filters ${filterCounts.set}/${filterCounts.total} set`, tab: 'fields' }
 
-  const access: ReadinessItem = {
-    key: 'access',
-    status: 'info',
-    text: dataset.is_public ? 'Public' : `Private · ${rolesText(dataset)}`,
-    tab: 'overview',
-  }
   // Anonymous chat only takes effect on a public dataset with chat on; then it needs a look.
   const anonymous = dataset.anonymous_chat && dataset.chat_enabled && dataset.is_public
   const chatText = [dataset.chat_enabled ? 'Chat on' : 'Chat off', anonymous && 'anonymous', dataset.mcp_enabled && 'MCP']
     .filter(Boolean)
     .join(' · ')
-  const chat: ReadinessItem = { key: 'chat', status: anonymous ? 'warn' : 'info', text: chatText, tab: 'overview' }
+  const chatRow: SectionRow = { status: anonymous ? 'warn' : 'info', text: chatText, tab: 'overview' }
 
-  return [harvest, levelItem, filterItem, strata, access, chat]
+  const view = <K extends SectionKey>(key: K, rows: SectionRow[], extra: Partial<SectionView> = {}): SectionView => ({
+    key,
+    label: statusLabel(key, statuses[key], filterCounts),
+    color: statusInfo(key, statuses[key]).color,
+    rows,
+    ...extra,
+  })
+
+  return {
+    statuses,
+    sections: [
+      view('explore', [harvestRow, opensRow, filtersRow]),
+      view('metadata', [], conformance && !blocked ? { ladder: metadataLadder(conformance) } : {}),
+      view('chat', [chatRow, strataRow(dataset, harvested)], statuses.chat === 'slow' ? { note: 'Chat works, but big questions scan all cells.' } : {}),
+    ],
+    access: { text: dataset.is_public ? 'Public' : `Private · ${rolesText(dataset)}`, tab: 'overview' },
+  }
+}
+
+function strataRow(dataset: AdminDataset, harvested: boolean): SectionRow {
+  const tab = 'strata'
+  if (!harvested) return { status: 'todo', text: 'Strata: harvest first', tab }
+  const state = strataState(dataset.metadata)
+  if (state === 'unknown') return { status: 'warn', text: 'Strata unknown', tab }
+  if (state === 'none') return { status: 'todo', text: 'No strata tables', tab }
+  const { atomic, coarse } = dataset.metadata!.strata!
+  if (atomic && coarse.length > 0) return { status: 'ok', text: `Grouping table · ${plural(coarse.length, 'shortcut table')}`, tab }
+  if (atomic) return { status: 'warn', text: 'Grouping table only, no shortcut tables', tab }
+  return { status: 'ok', text: plural(coarse.length, 'shortcut table'), tab }
+}
+
+/** The two metadata steps, reached or not, with what the first unreached one still needs. */
+function metadataLadder(c: Conformance): LadderStep[] {
+  const at = rank(c.level)
+  const next = METADATA_STEPS.find((step) => rank(step) > at)
+  return METADATA_STEPS.map((level) => ({
+    level,
+    label: levelLabel(level),
+    meaning: levelMeaning(level),
+    reached: rank(level) <= at,
+    missing: level === next ? (c.missing[level] ?? []) : [],
+    ...(level === next ? progressOf(level, c.missing[level] ?? []) : {}),
+  }))
 }
 
 /**
@@ -126,31 +160,6 @@ export function unsetFilters(dataset: AdminDataset, store: AdminStore, fields: A
     return store.is_active || columns.has(state.column.name)
   }
   return enabledFilters(fields).filter((f) => !isSet(f))
-}
-
-const LEVELS = {
-  not_explorable: { status: 'todo', text: `Readiness: ${levelLabel('not_explorable')}`, next: 'explorable' },
-  explorable: { status: 'warn', text: `Readiness: ${levelLabel('explorable')}`, next: 'described' },
-  described: { status: 'warn', text: `Readiness: ${levelLabel('described')}`, next: 'harmonised' },
-  harmonised: { status: 'ok', text: `Readiness: ${levelLabel('harmonised')}`, next: null },
-} as const
-
-/** The level with its ladder, linked to the tab of the first thing missing for the next level up. */
-function levelOf(c: Conformance, harvested: boolean): ReadinessItem {
-  const { text, next } = LEVELS[c.level]
-  // Harvested but can't open is a problem to look at, not just a step still to do.
-  const status: ReadinessStatus = c.level === 'not_explorable' && harvested ? 'warn' : LEVELS[c.level].status
-  const first = next ? c.missing[next]?.[0] : undefined
-  const reachedUpTo = c.level === 'not_explorable' ? -1 : LADDER.indexOf(c.level)
-  const ladder = LADDER.map((level, i) => ({
-    level,
-    label: levelLabel(level),
-    meaning: levelMeaning(level),
-    reached: i <= reachedUpTo,
-    missing: i === reachedUpTo + 1 ? (c.missing[level] ?? []) : [],
-    ...(i === reachedUpTo + 1 ? progressOf(level, c.missing[level] ?? []) : {}),
-  }))
-  return { key: 'level', status, text, tab: first?.tab ?? 'overview', ladder }
 }
 
 function progressOf(level: LadderStep['level'], missing: MissingItem[]): Pick<LadderStep, 'progress'> {
