@@ -244,6 +244,16 @@ export default function ValueMapTable({ slug, store, map, onChanged }: Props) {
     ...(map.counts.flagged > 0 ? [{ value: 'flagged' as const, label: `Flagged ${map.counts.flagged}` }] : []),
   ]
   const shown = map.values.filter(FILTER_TEST[filter])
+  // Confirming accepts placeholders too: say how many, so that is a choice
+  const placeholderSuggestions = map.values.filter(
+    (v) => v.entry?.status === 'suggested' && map.placeholders.includes(v.entry.target),
+  ).length
+  const termSuggestions = map.counts.suggested - placeholderSuggestions
+  const confirmLabel = placeholderSuggestions === 0
+    ? `Confirm ${plural(map.counts.suggested, 'suggestion')}`
+    : termSuggestions === 0
+      ? `Confirm ${plural(placeholderSuggestions, 'placeholder')}`
+      : `Confirm ${plural(termSuggestions, 'term')} + ${plural(placeholderSuggestions, 'placeholder')}`
   const hasCells = map.values.some((v) => v.cells != null)
 
   return (
@@ -265,7 +275,7 @@ export default function ValueMapTable({ slug, store, map, onChanged }: Props) {
             disabled={busy || map.counts.suggested === 0}
             onClick={() => void run(() => confirmSuggestions(slug, map.field, null, store))}
           >
-            {`Confirm ${plural(map.counts.suggested, 'suggestion')}`}
+            {confirmLabel}
           </Button>
         </Space>
       </div>
