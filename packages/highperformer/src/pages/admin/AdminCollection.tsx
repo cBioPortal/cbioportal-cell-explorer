@@ -6,7 +6,8 @@ import BackLink from './BackLink'
 import CollectionModal from './CollectionModal'
 import { deleteCollection } from './collectionsApi'
 import { datasetColumns, type DatasetRow } from './datasetColumns'
-import { asItemGroups, groupDatasets } from './datasetGroups'
+import { NO_FILTER, asItemGroups, groupDatasets, readinessBySlug } from './datasetGroups'
+import { useCoverage } from './conformanceApi'
 import { enabledFilters } from './filterMapping'
 import { useAdminContext } from './useAdminData'
 
@@ -29,10 +30,12 @@ export default function AdminCollection() {
   const collection = collections.find((c) => c.slug === slug) ?? collections.find((c) => c.id === shownId.current)
   if (collection) shownId.current = collection.id
   const facets = useMemo(() => enabledFilters(fields), [fields])
+  const coverage = useCoverage()
+  const ready = useMemo(() => readinessBySlug(datasets, facets, coverage), [datasets, facets, coverage])
 
   const rows = useMemo<DatasetRow[]>(() => {
     if (!collection) return []
-    const [group] = asItemGroups(groupDatasets(datasets, collections, { query: '', problem: null }, facets).filter((g) => g.id === collection.id))
+    const [group] = asItemGroups(groupDatasets(datasets, collections, { query: '' }).filter((g) => g.id === collection.id))
     return group ? group.items.map((item) => ({ kind: 'item', key: item.dataset.id, item, group })) : []
   }, [collection, collections, datasets, facets])
 
@@ -102,7 +105,7 @@ export default function AdminCollection() {
         size="small"
         pagination={false}
         tableLayout="fixed"
-        columns={datasetColumns(facets, null)}
+        columns={datasetColumns(facets, NO_FILTER, (d) => ready.get(d.slug)!)}
         dataSource={rows}
       />
       <CollectionModal

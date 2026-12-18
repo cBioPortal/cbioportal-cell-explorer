@@ -1,11 +1,13 @@
 import type { ColumnsType } from 'antd/es/table'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { Tooltip, Typography } from 'antd'
 import { formatCount } from '../../utils/formatCount'
 import type { GroupedRow } from './CollectionGroupedTable'
-import { datasetHref, displayName, type DatasetItemGroup, type Problem } from './datasetGroups'
+import { datasetHref, displayName, fixFor, type DatasetItemGroup, type ReadinessFilter } from './datasetGroups'
+import type { Readiness } from './readiness'
+import ReadinessPopover from './ReadinessPopover'
 import { canEdit, filterState } from './filterMapping'
-import { DANGER, Features, Harvest, PrivateIcon, Strata, WARN } from './statusIcons'
+import { DANGER, Features, PrivateIcon, WARN } from './statusIcons'
 import type { AdminDataset, AdminField } from './types'
 
 const { Text } = Typography
@@ -46,7 +48,7 @@ function FilterMarker({ d, facets }: { d: AdminDataset; facets: AdminField[] }) 
   )
 }
 
-function NameCell({ d, collection, facets, problem }: { d: AdminDataset; collection: string | null; facets: AdminField[]; problem: Problem | null }) {
+function NameCell({ d, collection, facets, href }: { d: AdminDataset; collection: string | null; facets: AdminField[]; href: string }) {
   const tip = (
     <div>
       <div>{d.name}</div>
@@ -57,7 +59,7 @@ function NameCell({ d, collection, facets, problem }: { d: AdminDataset; collect
     <div style={{ display: 'flex', alignItems: 'center', gap: 6, minWidth: 0 }}>
       <Tooltip title={tip} placement="topLeft">
         <Link
-          to={datasetHref(d.slug, problem)}
+          to={href}
           style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', minWidth: 0 }}
         >
           {displayName(d.name, collection)}
@@ -71,15 +73,28 @@ function NameCell({ d, collection, facets, problem }: { d: AdminDataset; collect
   )
 }
 
-/** The Datasets list's columns: name (with filter and private markers), cells, genes, features, harvest, strata. */
-export function datasetColumns(facets: AdminField[], problem: Problem | null): ColumnsType<DatasetRow> {
+/** The row's readiness dots; they open the sections, whose links open that dataset's tab. */
+function ReadinessCell({ slug, readiness }: { slug: string; readiness: Readiness }) {
+  const navigate = useNavigate()
+  return <ReadinessPopover compact readiness={readiness} onOpen={(tab, section, field) => navigate(datasetHref(slug, { tab, section, field }))} />
+}
+
+/**
+ * The Datasets list's columns: name (with filter and private markers), cells, genes, features, readiness.
+ * `readinessOf` looks up each dataset's readiness, worked out once by the caller.
+ */
+export function datasetColumns(facets: AdminField[], filter: ReadinessFilter, readinessOf: (d: AdminDataset) => Readiness): ColumnsType<DatasetRow> {
   return [
     {
       title: 'Name',
       key: 'name',
       ellipsis: true,
       // Heading rows show groupHeading (passed as `heading` below).
-      render: (_, r) => (r.kind === 'item' ? <NameCell d={r.item.dataset} collection={r.group.name} facets={facets} problem={problem} /> : null),
+      render: (_, r) => {
+        if (r.kind !== 'item') return null
+        const d = r.item.dataset
+        return <NameCell d={d} collection={r.group.name} facets={facets} href={datasetHref(d.slug, fixFor(readinessOf(d).statuses, filter))} />
+      },
     },
     {
       title: 'Cells',
@@ -106,18 +121,10 @@ export function datasetColumns(facets: AdminField[], problem: Problem | null): C
       render: (_, r) => (r.kind === 'item' ? <Features d={r.item.dataset} /> : null),
     },
     {
-      title: 'Harvest',
-      key: 'harvest',
-      width: 76,
-      align: 'center',
-      render: (_, r) => (r.kind === 'item' ? <Harvest d={r.item.dataset} /> : null),
-    },
-    {
-      title: 'Strata',
-      key: 'strata',
-      width: 70,
-      align: 'center',
-      render: (_, r) => (r.kind === 'item' ? <Strata d={r.item.dataset} /> : null),
+      title: 'Readiness',
+      key: 'readiness',
+      width: 96,
+      render: (_, r) => (r.kind === 'item' ? <ReadinessCell slug={r.item.dataset.slug} readiness={readinessOf(r.item.dataset)} /> : null),
     },
   ]
 }

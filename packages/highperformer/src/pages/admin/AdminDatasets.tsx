@@ -1,51 +1,40 @@
-import { useMemo, useState, type ReactNode } from 'react'
+import { useMemo, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
-import { Button, Input, Space, Tooltip, Typography } from 'antd'
-import {
-  LockOutlined,
-  MinusCircleOutlined,
-  QuestionCircleOutlined,
-  TableOutlined,
-  TagsOutlined,
-  WarningFilled,
-} from '@ant-design/icons'
+import { Button, Input, Select, Space, Typography } from 'antd'
 import { formatCount } from '../../utils/formatCount'
 import AddDatasetModal from './AddDatasetModal'
 import CollectionGroupedTable from './CollectionGroupedTable'
 import CollectionModal from './CollectionModal'
+import { useCoverage } from './conformanceApi'
 import { datasetColumns } from './datasetColumns'
 import {
-  PROBLEMS,
-  PROBLEM_HELP,
+  NO_FILTER,
   asItemGroups,
   groupDatasets,
-  problemCounts,
+  matchesFilter,
+  statusCounts,
+  readinessBySlug,
   summarise,
   type DatasetGroup,
-  type Problem,
+  type ReadinessFilter,
 } from './datasetGroups'
 import { enabledFilters } from './filterMapping'
+import { SECTION_KEYS, SECTION_LABEL, statusInfo, type SectionKey, type SectionStatuses } from './readinessSections'
 import { plural } from './statusIcons'
 import { useAdminContext } from './useAdminData'
 
 const { Text } = Typography
 
-const PROBLEM_ICONS: Record<Problem, ReactNode> = {
-  'harvest-error': <WarningFilled />,
-  'missing-filters': <TagsOutlined />,
-  'not-harvested': <MinusCircleOutlined />,
-  'strata-unknown': <QuestionCircleOutlined />,
-  'no-strata': <TableOutlined />,
-  private: <LockOutlined />,
-}
+const ANY = '__any'
 
-const PROBLEM_LABELS: Record<Problem, string> = {
-  'harvest-error': 'Harvest errors',
-  'missing-filters': 'Missing filters',
-  'not-harvested': 'Not harvested',
-  'strata-unknown': 'Strata unknown',
-  'no-strata': 'No strata',
-  private: 'Private',
+/** "Any", then each status some dataset has, with how many have it. */
+function sectionOptions<K extends SectionKey>(key: K, counts: Record<string, number>) {
+  return [
+    { value: ANY, label: 'Any' },
+    ...Object.entries(counts)
+      .filter(([, n]) => n > 0)
+      .map(([status, n]) => ({ value: status, label: `${statusInfo(key, status as SectionStatuses[K]).label} (${n})` })),
+  ]
 }
 
 /** A collection's name opens its page; the rest of the heading row folds the group. */
@@ -68,25 +57,29 @@ const groupHeading = (slugOf: (id: string) => string | undefined) => (g: Dataset
 export default function AdminDatasets() {
   const { datasets, collections, fields, status } = useAdminContext()
   const facets = useMemo(() => enabledFilters(fields), [fields])
+  const coverage = useCoverage()
   const [params] = useSearchParams()
   // ?q= starts the list searched.
   const [query, setQuery] = useState(() => params.get('q') ?? '')
-  const [problem, setProblem] = useState<Problem | null>(null)
+  const [filter, setFilter] = useState<ReadinessFilter>(NO_FILTER)
   const [adding, setAdding] = useState(false)
   const [addingCollection, setAddingCollection] = useState(false)
   const navigate = useNavigate()
   const heading = useMemo(() => groupHeading((id) => collections.find((c) => c.id === id)?.slug), [collections])
 
   const summary = useMemo(() => summarise(datasets), [datasets])
-  const counts = useMemo(() => problemCounts(datasets, facets), [datasets, facets])
-  const groups = useMemo(
-    () => asItemGroups(groupDatasets(datasets, collections, { query, problem, includeEmpty: true }, facets)),
-    [datasets, collections, query, problem, facets],
-  )
+  // Each dataset's readiness, worked out once per data change; counts, filtering and the columns all read it.
+  const ready = useMemo(() => readinessBySlug(datasets, facets, coverage), [datasets, facets, coverage])
+  const counts = useMemo(() => statusCounts(datasets, (d) => ready.get(d.slug)!.statuses), [datasets, ready])
+  const filtering = Object.values(filter).some((v) => v != null)
+  const groups = useMemo(() => {
+    const keep = filtering ? (d: (typeof datasets)[number]) => matchesFilter(d, ready.get(d.slug)!.statuses, filter) : undefined
+    return asItemGroups(groupDatasets(datasets, collections, { query, keep, includeEmpty: true }))
+  }, [datasets, collections, query, filter, filtering, ready])
 
-  const columns = datasetColumns(facets, problem)
-
-  const activeProblems = PROBLEMS.filter((p) => counts[p] > 0)
+  const columns = useMemo(() => datasetColumns(facets, filter, (d) => ready.get(d.slug)!), [facets, filter, ready])
+  const set = <K extends keyof ReadinessFilter>(key: K, value: string) =>
+    setFilter((f) => ({ ...f, [key]: value === ANY ? null : value }))
 
   return (
     <Space orientation="vertical" size="middle" style={{ width: '100%' }}>
@@ -95,25 +88,39 @@ export default function AdminDatasets() {
           <Text strong>
             {plural(summary.datasets, 'dataset')} · {formatCount(summary.cells)} cells · {plural(summary.collections, 'collection')}
           </Text>
-          {activeProblems.length > 0 && (
-            <Space size={[4, 4]} wrap>
-              {activeProblems.map((p) => (
-                <Tooltip key={p} title={PROBLEM_HELP[p]}>
-                  <Button
-                    size="small"
-                    icon={PROBLEM_ICONS[p]}
-                    danger={p === 'harvest-error'}
-                    type={problem === p ? 'primary' : 'default'}
-                    aria-pressed={problem === p}
-                    onClick={() => setProblem(problem === p ? null : p)}
-                  >
-                    <span>{PROBLEM_LABELS[p]}</span> <strong>{counts[p]}</strong>
-                  </Button>
-                </Tooltip>
-              ))}
-            </Space>
-          )}
-          {problem && <Text type="secondary">{PROBLEM_HELP[problem]}</Text>}
+          <Space size={[8, 8]} wrap>
+            {SECTION_KEYS.map((key) => (
+              <Select
+                key={key}
+                id={`readiness-filter-${key}`}
+                size="small"
+                aria-label={SECTION_LABEL[key]}
+                prefix={`${SECTION_LABEL[key]}:`}
+                value={filter[key] ?? ANY}
+                onChange={(v: string) => set(key, v)}
+                options={sectionOptions(key, counts[key])}
+                disabled={key === 'metadata' && !(coverage instanceof Map)}
+                popupMatchSelectWidth={false}
+                style={{ minWidth: 150 }}
+              />
+            ))}
+            <Select
+              id="readiness-filter-access"
+              size="small"
+              aria-label="Access"
+              prefix="Access:"
+              value={filter.access ?? ANY}
+              onChange={(v: string) => set('access', v)}
+              options={[
+                { value: ANY, label: 'Any' },
+                ...(['public', 'private'] as const)
+                  .filter((a) => counts.access[a] > 0)
+                  .map((a) => ({ value: a, label: `${a === 'public' ? 'Public' : 'Private'} (${counts.access[a]})` })),
+              ]}
+              popupMatchSelectWidth={false}
+              style={{ minWidth: 120 }}
+            />
+          </Space>
         </Space>
         <Space>
           <Input.Search

@@ -1,6 +1,6 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
-import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import AdminDatasets from './AdminDatasets'
 import { createDataset } from './saveDataset'
 import { createCollection } from './collectionsApi'
@@ -20,10 +20,21 @@ beforeAll(() => {
   })) as unknown as typeof window.matchMedia
 })
 
+const getCoverage = vi.hoisted(() => vi.fn())
+vi.mock('./ontologyApi', () => ({ getCoverage }))
 vi.mock('./collectionsApi', () => ({ createCollection: vi.fn(), updateCollection: vi.fn(), deleteCollection: vi.fn() }))
 vi.mock('./saveDataset', async (orig) => ({ ...(await orig<typeof import('./saveDataset')>()), createDataset: vi.fn() }))
 
 afterEach(cleanup)
+beforeEach(() => {
+  getCoverage.mockReset()
+  getCoverage.mockResolvedValue([
+    { slug: 'alpha', level: 'described', missing: [] },
+    { slug: 'delta', level: 'harmonised', missing: [] },
+    { slug: 'gamma', level: 'explorable', missing: [] },
+    { slug: 'epsilon', level: 'explorable', missing: [] },
+  ])
+})
 
 const reload = vi.fn(async () => {})
 
@@ -129,6 +140,22 @@ function renderPage(url = '/admin', list = datasets, fields: AdminField[] = []) 
 
 const rowOf = (text: string) => screen.getByText(text).closest('tr')!
 
+/** The open Select menu (antd keeps closed ones in the page, hidden). */
+const openMenu = () =>
+  waitFor(() => {
+    const menus = [...document.querySelectorAll<HTMLElement>('.ant-select-dropdown:not(.ant-select-dropdown-hidden)')]
+    expect(menus.length).toBeGreaterThan(0)
+    return menus.at(-1)!
+  })
+
+/** Choose `option` in the filter dropdown labelled `label`. */
+async function pick(label: string, option: string) {
+  const box = () => screen.getByRole('combobox', { name: label })
+  await waitFor(() => expect(box().closest('.ant-select')!.className).not.toContain('ant-select-disabled'))
+  fireEvent.mouseDown(box())
+  fireEvent.click(within(await openMenu()).getByTitle(option))
+}
+
 describe('AdminDatasets', () => {
   it('summarises the deployment', () => {
     renderPage()
@@ -152,7 +179,7 @@ describe('AdminDatasets', () => {
   it('marks a never-harvested private row', () => {
     renderPage()
     const row = rowOf('Beta Set')
-    expect(within(row).getByLabelText('Never harvested')).toBeTruthy()
+    expect(within(row).getByRole('img', { name: /^Explore: Not harvested, Metadata: Waiting on Explore/ })).toBeTruthy()
     expect(within(row).getByLabelText('Private: lab')).toBeTruthy()
     expect(within(row).getAllByText('—').length).toBeGreaterThan(0)
   })
@@ -160,32 +187,70 @@ describe('AdminDatasets', () => {
   it('marks a harvest error and keeps the formatted count', () => {
     renderPage()
     const row = rowOf('Gamma Data')
-    expect(within(row).getByLabelText('Harvest error')).toBeTruthy()
+    expect(within(row).getByRole('img', { name: /^Explore: Harvest failed,/ })).toBeTruthy()
     expect(within(row).getByText('1K')).toBeTruthy()
   })
 
-  it('shows strata and chat on a healthy row', () => {
+  it('each row shows its readiness dots, with the level once coverage loads', async () => {
     renderPage()
     const row = rowOf('Alpha Atlas')
-    expect(within(row).getByLabelText('Harvested')).toBeTruthy()
-    expect(within(row).getByLabelText('Strata tables')).toBeTruthy()
+    expect(await within(row).findByRole('img', { name: 'Explore: Ready, Metadata: Core fields linked, Chat: Slow' })).toBeTruthy()
     expect(within(row).getByLabelText('Chat')).toBeTruthy()
+    expect(screen.queryByRole('columnheader', { name: 'Harvest' })).toBeNull()
+    expect(screen.queryByRole('columnheader', { name: 'Strata' })).toBeNull()
+    expect(screen.getByRole('columnheader', { name: 'Readiness' })).toBeTruthy()
   })
 
-  it('filters to a problem from its chip, and back', () => {
+  it('filters by a section, and back', async () => {
     renderPage()
-    fireEvent.click(screen.getByText('Harvest errors'))
+    await pick('Chat', 'Off (2)')
     expect(screen.getByText('Gamma Data')).toBeTruthy()
+    expect(screen.getByText('Delta')).toBeTruthy()
     expect(screen.queryByText('Alpha Atlas')).toBeNull()
-    expect(screen.queryByText('Coll One')).toBeNull()
-    fireEvent.click(screen.getByText('Harvest errors'))
+    await pick('Chat', 'Any')
     expect(screen.getByText('Alpha Atlas')).toBeTruthy()
   })
 
-  it('only shows chips for problems that exist', () => {
+  it('a filtered row opens the tab that fixes it', async () => {
     renderPage()
-    expect(screen.getByText('Private')).toBeTruthy()
-    expect(screen.queryByText('No strata')).toBeNull()
+    await pick('Chat', 'Slow (1)')
+    expect(screen.getByText('Alpha Atlas').closest('a')!.getAttribute('href')).toBe('/admin/datasets/alpha?tab=strata')
+    await pick('Chat', 'Any')
+    expect(screen.getByText('Alpha Atlas').closest('a')!.getAttribute('href')).toBe('/admin/datasets/alpha')
+  })
+
+  it('filters by metadata level once coverage loads', async () => {
+    renderPage()
+    await pick('Metadata', 'Ontology mapped (1)')
+    expect(screen.getByText('Delta')).toBeTruthy()
+    expect(screen.queryByText('Alpha Atlas')).toBeNull()
+  })
+
+  it('waits on coverage for metadata, and survives it failing', async () => {
+    getCoverage.mockReset()
+    getCoverage.mockRejectedValue(new Error('Coverage failed: 403'))
+    renderPage()
+    await waitFor(() =>
+      expect(within(rowOf('Alpha Atlas')).getByRole('img', { name: /Metadata: Not loaded yet/ })).toBeTruthy(),
+    )
+    expect(screen.getByRole('combobox', { name: 'Metadata' }).closest('.ant-select')!.className).toContain('ant-select-disabled')
+    expect(screen.getByText('Gamma Data')).toBeTruthy()
+  })
+
+  it('filters by access', async () => {
+    renderPage()
+    await pick('Access', 'Private (1)')
+    expect(screen.getByText('Beta Set')).toBeTruthy()
+    expect(screen.queryByText('Alpha Atlas')).toBeNull()
+    expect(screen.getByText('Beta Set').closest('a')!.getAttribute('href')).toBe('/admin/datasets/beta-slug?tab=overview')
+  })
+
+  it('only offers statuses that some dataset has', async () => {
+    renderPage()
+    fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Explore' }))
+    const menu = await openMenu()
+    expect(within(menu).queryByTitle(/^Can't open/)).toBeNull()
+    expect(within(menu).getByTitle('Not harvested (1)')).toBeTruthy()
   })
 
   it('filters by slug', () => {
@@ -261,33 +326,20 @@ describe('AdminDatasets', () => {
     expect(screen.getByText('Beta Set')).toBeTruthy()
   })
 
-  it('an active problem shows its help', () => {
-    renderPage()
-    expect(screen.queryByText(/Only admins and the listed roles can open these/)).toBeNull()
-    fireEvent.click(screen.getByText('Private'))
-    expect(screen.getByText("Only admins and the listed roles can open these. Change access on the dataset's Overview tab.")).toBeTruthy()
-  })
-
-  it('names link to the fixing tab while a problem is on', () => {
-    renderPage()
-    fireEvent.click(screen.getByText('Private'))
-    expect(screen.getByText('Beta Set').closest('a')!.getAttribute('href')).toBe('/admin/datasets/beta-slug?tab=overview')
-    fireEvent.click(screen.getByText('Private'))
-    expect(screen.getByText('Beta Set').closest('a')!.getAttribute('href')).toBe('/admin/datasets/beta-slug')
-  })
-
   it('links names to the detail page', () => {
     renderPage()
     expect(screen.getByText('Alpha Atlas').closest('a')!.getAttribute('href')).toBe('/admin/datasets/alpha')
     expect(screen.getByText('Beta Set').closest('a')!.getAttribute('href')).toBe('/admin/datasets/beta-slug')
   })
 
-  it('flags missing filters and filters the table by them', () => {
+  it('flags missing filters and filters the table by them', async () => {
     renderPage('/admin', [...datasets, gappy], filterFields)
     expect(within(rowOf('Epsilon')).getByLabelText('Filters need attention: Missing: Assay')).toBeTruthy()
     expect(within(rowOf('Beta Set')).queryByLabelText(/Filters need attention/)).toBeNull()
-    fireEvent.click(screen.getByText('Missing filters'))
+    // Alpha and Delta have no bindings at all, so their filters are unset too, as their dataset pages say.
+    await pick('Explore', 'Filters unset (3)')
     expect(screen.getByText('Epsilon')).toBeTruthy()
+    expect(screen.getByText('Alpha Atlas')).toBeTruthy()
     expect(screen.queryByText('Beta Set')).toBeNull()
   })
 

@@ -1,20 +1,7 @@
 import type { ReactNode } from 'react'
-import { Tooltip, Typography } from 'antd'
-import {
-  ApiOutlined,
-  CheckCircleOutlined,
-  GlobalOutlined,
-  LockOutlined,
-  MessageOutlined,
-  MinusCircleOutlined,
-  QuestionCircleOutlined,
-  TableOutlined,
-  WarningFilled,
-} from '@ant-design/icons'
-import { harvestState, relativeTime, strataState } from './adminFormat'
+import { Tooltip } from 'antd'
+import { ApiOutlined, GlobalOutlined, LockOutlined, MessageOutlined } from '@ant-design/icons'
 import type { AdminDataset } from './types'
-
-const { Text } = Typography
 
 // Quiet grey for "fine", colour only for things that need a look.
 export const MUTED = '#bfbfbf'
@@ -66,54 +53,5 @@ export function Features({ d }: { d: AdminDataset }) {
         </Icon>
       )}
     </span>
-  )
-}
-
-export function Harvest({ d }: { d: AdminDataset }) {
-  const h = harvestState(d.metadata)
-  if (h.kind === 'unknown') {
-    return (
-      <Icon label="Never harvested" tip="Never harvested. Run a metadata refresh.">
-        <MinusCircleOutlined style={{ color: WARN }} />
-      </Icon>
-    )
-  }
-  if (h.kind === 'error') {
-    return (
-      <Icon label="Harvest error" tip={<>{h.error || 'Harvest failed'}<br />{relativeTime(h.at)}</>}>
-        <WarningFilled style={{ color: DANGER }} />
-      </Icon>
-    )
-  }
-  return (
-    <Icon label="Harvested" tip={`Harvested ${relativeTime(h.at)}`}>
-      <CheckCircleOutlined style={{ color: MUTED }} />
-    </Icon>
-  )
-}
-
-export function Strata({ d }: { d: AdminDataset }) {
-  // Without a good harvest, the strata state says nothing new.
-  if (harvestState(d.metadata).kind !== 'ok') return <Text type="secondary">—</Text>
-  const state = strataState(d.metadata)
-  if (state === 'none') return <Text type="secondary">none</Text>
-  if (state === 'unknown') {
-    return (
-      <Icon label="Strata unknown" tip="Not read yet, or the read failed. Run a metadata refresh, then check the server logs.">
-        <QuestionCircleOutlined style={{ color: WARN }} />
-      </Icon>
-    )
-  }
-  const s = d.metadata!.strata!
-  const tip = [
-    s.atomic ? `grouping table: ${plural(s.atomic.n_strata, 'group')}` : null,
-    s.coarse.length ? plural(s.coarse.length, 'shortcut table') : null,
-  ]
-    .filter(Boolean)
-    .join(' · ')
-  return (
-    <Icon label="Strata tables" tip={tip}>
-      <TableOutlined style={{ color: MUTED }} />
-    </Icon>
   )
 }
