@@ -193,7 +193,7 @@ export default function MappingGrid({ datasets, collections, fields }: Props) {
     )
 
   const rows: Row[] = useMemo(() => {
-    const groups = groupDatasets(datasets, collections, { query, problem: null }, filters)
+    const groups = groupDatasets(datasets, collections, { query })
     return groups
       .map((g): Row => {
         const children: Row[] = g.datasets
