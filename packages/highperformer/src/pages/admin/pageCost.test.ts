@@ -54,6 +54,31 @@ describe('pageCost', () => {
     expect(await pageCost([{ path: 'obs/ct/categories', meta, rows: 'all' }], vi.fn())).toEqual({ bytes: 30, exact: false })
   })
 
+  it('counts a shard that was never written (404) as nothing', async () => {
+    const get = vi.fn<GetShardIndex>(async () => { throw new Error('Failed to HEAD shard: 404') })
+    expect(await pageCost([{ path: 'obs/n', meta: sharded, rows: [0, 100] }], get)).toEqual({ bytes: 0, exact: true })
+  })
+
+  it('estimates the inner chunks of a shard whose index cannot be read', async () => {
+    const get = vi.fn<GetShardIndex>(async () => { throw new Error('Failed to fetch') })
+    // 2 inner chunks × 100 float32 elements
+    expect(await pageCost([{ path: 'obs/n', meta: sharded, rows: [0, 200] }], get)).toEqual({ bytes: 800, exact: false })
+  })
+
+  it('stops at the end of the array', async () => {
+    const get = vi.fn<GetShardIndex>(async () => index(5, () => 7))
+    const cost = await pageCost([{ path: 'obs/n', meta: sharded, rows: [900, 1000 + 100] }], get)
+    expect(get.mock.calls.map((c) => c[2])).toEqual([[1]])
+    expect(cost).toEqual({ bytes: 7, exact: true })
+  })
+
+  it('costs nothing for an empty sharded array', async () => {
+    const meta: NodeMeta = { ...sharded, shape: [0] }
+    const get = vi.fn<GetShardIndex>()
+    expect(await pageCost([{ path: 'obs/n', meta, rows: [0, 100] }], get)).toEqual({ bytes: 0, exact: true })
+    expect(get).not.toHaveBeenCalled()
+  })
+
   it('costs nothing for an empty page', async () => {
     expect(await pageCost([{ path: 'obs/n', meta: sharded, rows: [1000, 1000] }], vi.fn())).toEqual({ bytes: 0, exact: true })
   })

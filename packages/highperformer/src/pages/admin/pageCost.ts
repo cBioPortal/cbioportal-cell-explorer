@@ -46,7 +46,8 @@ export async function pageCost(parts: CostPart[], getShardIndex: GetShardIndex):
     const shape = meta.shape ?? []
     const chunks = meta.chunks ?? shape
     if (shape.length === 0 || chunks.length === 0) continue
-    const [r0, r1] = part.rows === 'all' ? [0, shape[0]] : part.rows
+    // Rows past the end read nothing
+    const [r0, r1] = part.rows === 'all' ? [0, shape[0]] : [part.rows[0], Math.min(part.rows[1], shape[0])]
     const twoD = shape.length === 2
     const ncols = twoD ? Math.min(part.columns ?? shape[1], shape[1]) : 1
     if (r1 <= r0 || ncols <= 0) continue
@@ -74,7 +75,16 @@ export async function pageCost(parts: CostPart[], getShardIndex: GetShardIndex):
       }
     }
     for (const { coords, linear } of byShard.values()) {
-      const index = await getShardIndex(part.path, meta, coords)
+      let index: ShardIndex
+      try {
+        index = await getShardIndex(part.path, meta, coords)
+      } catch (e) {
+        // A shard that was never written (all fill value) reads nothing; any other failure: estimate
+        if (/\b404\b/.test(e instanceof Error ? e.message : String(e))) continue
+        bytes += linear.length * inner.reduce((n, x) => n * x, 1) * dtypeBytes(meta.dtype)
+        exact = false
+        continue
+      }
       for (const i of linear) bytes += Number(index.entries[i]?.nbytes ?? 0n)
     }
   }
