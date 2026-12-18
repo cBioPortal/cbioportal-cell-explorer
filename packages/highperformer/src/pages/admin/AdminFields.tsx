@@ -32,8 +32,8 @@ export default function AdminFields() {
             label: 'Fields',
             children: (
               <Space orientation="vertical" size={32} style={{ width: '100%' }}>
-                <FiltersSettings />
                 <FieldsList />
+                <FiltersSettings />
               </Space>
             ),
           },
