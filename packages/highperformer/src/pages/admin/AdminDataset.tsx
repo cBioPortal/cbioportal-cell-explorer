@@ -371,7 +371,7 @@ export default function AdminDataset() {
         shown={shown}
         collection={collection}
         storeBar={storeBar}
-        status={<ReadinessStrip items={readiness(shown, selected, fields, conformance)} onOpen={openTab} />}
+        status={<ReadinessStrip readiness={readiness(shown, selected, fields, conformance)} onOpen={openTab} />}
         viewStore={draftId}
       />
       {harvest.kind === 'error' && (

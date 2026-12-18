@@ -169,7 +169,8 @@ describe('AdminDataset', () => {
     } as never)
     try {
       renderAt('/admin/datasets/alpha?tab=fields', [dataset({ metadata: metadata() })])
-      fireEvent.click(screen.getByText('Readiness: Core fields linked'))
+      fireEvent.click(within(screen.getByTestId('readiness-strip')).getByRole('button', { name: /^Readiness/ }))
+      expect((await screen.findByTestId('readiness-section-metadata')).textContent).toContain('Core fields linked')
       fireEvent.click(await screen.findByRole('button', { name: 'Disease: 3 values not confirmed' }))
       await waitFor(() => expect(screen.getByTestId('location').textContent).toContain('field=disease'))
       expect(screen.getByTestId('location').textContent).toContain('tab=ontology')
@@ -228,29 +229,30 @@ describe('AdminDataset', () => {
     expect(await screen.findByRole('dialog', { name: 'Edit dataset' })).toBeTruthy()
   })
 
-  it('summarises size in the header line and status in the strip', () => {
+  it('summarises size in the header line and status in the strip', async () => {
     renderAt('/admin/datasets/alpha', [dataset({ metadata: metadata() })])
     const header = screen.getByTestId('dataset-header')
     expect(within(header).getByText(/373K cells/)).toBeTruthy()
     expect(within(header).getByText(/21K genes/)).toBeTruthy()
     const strip = within(header).getByTestId('readiness-strip')
-    expect(within(strip).getByText('2 strata tables')).toBeTruthy()
-    expect(within(strip).getByText(/^Harvested /)).toBeTruthy()
+    fireEvent.click(within(strip).getByRole('button', { name: /^Readiness/ }))
+    expect((await screen.findByTestId('readiness-section-chat')).textContent).toContain('2 shortcut tables')
+    expect(screen.getByTestId('readiness-section-explore').textContent).toMatch(/Harvested /)
   })
 
   it('status strip is in the header on every tab', () => {
     renderAt('/admin/datasets/alpha?tab=fields', [dataset({ metadata: metadata() })])
     const strip = within(screen.getByTestId('dataset-header')).getByTestId('readiness-strip')
-    expect(within(strip).getByText('2 strata tables')).toBeTruthy()
+    expect(within(strip).getByRole('button', { name: /^Readiness/ })).toBeTruthy()
     expect(within(strip).getByText('Public')).toBeTruthy()
   })
 
   it('header shows each status once', () => {
     renderAt('/admin/datasets/alpha', [dataset({ is_public: false, required_roles: ['lab', 'core'], chat_enabled: true, metadata: metadata() })])
     const header = screen.getByTestId('dataset-header')
-    expect(within(header).getAllByText(/strata table/)).toHaveLength(1)
+    expect(within(header).getAllByRole('button', { name: /^Readiness/ })).toHaveLength(1)
     expect(within(header).getAllByText(/Private/)).toHaveLength(1)
-    expect(within(header).getAllByText(/Chat on/)).toHaveLength(1)
+    expect(within(header).queryByText(/Chat on/)).toBeNull()
     expect(within(header).queryByLabelText('Harvested')).toBeNull()
     expect(within(header).getByText('Private · lab, core')).toBeTruthy()
     expect(screen.getAllByTestId('readiness-strip')).toHaveLength(1)
@@ -258,7 +260,7 @@ describe('AdminDataset', () => {
 
   it('says not harvested for a dataset with no metadata', () => {
     renderAt('/admin/datasets/alpha', [dataset({})])
-    expect(within(screen.getByTestId('readiness-strip')).getByText('Not harvested')).toBeTruthy()
+    expect(within(screen.getByTestId('readiness-strip')).getByRole('img', { name: /^Explore: Not harvested, / })).toBeTruthy()
   })
 
   it('puts a harvest error in a banner under the header', () => {
@@ -391,11 +393,11 @@ describe('AdminDataset', () => {
     const noStrata = store({ id: 'b', path: 'new.zarr', label: 'v2', metadata: metadata({ strata: { schema_version: '1', atomic: null, coarse: [] } }) })
     vi.mocked(listStores).mockResolvedValue({ data: [activeStore, noStrata] })
     renderAt('/admin/datasets/alpha', [dataset({ metadata: metadata() })])
-    const strip = screen.getByTestId('readiness-strip')
-    expect(within(strip).getByText('2 strata tables')).toBeTruthy()
+    const dots = () => within(screen.getByTestId('readiness-strip')).getByRole('img', { name: /^Explore:/ })
+    expect(dots().getAttribute('aria-label')).toContain('Chat: Fast')
     cleanup()
     renderAt('/admin/datasets/alpha?store=b', [dataset({ metadata: metadata() })])
-    expect(await within(screen.getByTestId('readiness-strip')).findByText('No strata tables')).toBeTruthy()
+    await waitFor(() => expect(dots().getAttribute('aria-label')).toContain('Chat: Slow'))
   })
 
   it('a readiness item opens its tab', () => {
