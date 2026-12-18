@@ -182,15 +182,6 @@ export default function StorageTab({ dataset, datasource, store: dsStore }: Prop
   const selectedNodeMeta = selectedKey ? nodeMetaMap.get(selectedKey) ?? null : null
   // Shard indexes read so far, shared with Values' page costs; key `${path}|${coords}`
   const shardIndexes = useMemo(() => new Map<string, ShardIndex>(), [store])
-  const selectedAttrs = useMemo(() => {
-    const md = selectedNodeMeta?.metadata ?? {}
-    return ((md.attributes ?? md['.zattrs'] ?? {}) as Record<string, unknown>)
-  }, [selectedNodeMeta])
-  const selectedChildren = useMemo(() => {
-    if (!selectedKey) return []
-    const prefix = `${selectedKey}/`
-    return [...nodeMetaMap.keys()].filter((k) => k.startsWith(prefix) && !k.slice(prefix.length).includes('/')).map((k) => k.slice(prefix.length))
-  }, [selectedKey, nodeMetaMap])
 
   // Shard selection and index fetching
   const [selectedShard, setSelectedShard] = useState<number | null>(null)
@@ -441,6 +432,19 @@ export default function StorageTab({ dataset, datasource, store: dsStore }: Prop
     }
     return null
   }, [outline, selectedKey])
+
+  // Values decodes the column a selected part (a categorical's codes, a nullable's values) belongs to
+  const valuesPath = selectedKey && selectedEntry?.parts?.includes(selectedKey) ? selectedEntry.path : selectedKey
+  const valuesMeta = valuesPath ? nodeMetaMap.get(valuesPath) ?? null : null
+  const valuesAttrs = useMemo(() => {
+    const md = valuesMeta?.metadata ?? {}
+    return (md.attributes ?? md['.zattrs'] ?? {}) as Record<string, unknown>
+  }, [valuesMeta])
+  const valuesChildren = useMemo(() => {
+    if (!valuesPath) return []
+    const prefix = `${valuesPath}/`
+    return [...nodeMetaMap.keys()].filter((k) => k.startsWith(prefix) && !k.slice(prefix.length).includes('/')).map((k) => k.slice(prefix.length))
+  }, [valuesPath, nodeMetaMap])
 
   // Whatever opens in the details (from the raw tree, a parts link…) unfolds its section.
   const selectedSection = selectedEntry?.path.split('/')[0] ?? null
@@ -694,16 +698,16 @@ export default function StorageTab({ dataset, datasource, store: dsStore }: Prop
               )}
             </>
           )}
-          {store && url && selectedKey && selectedNodeMeta && (
+          {store && url && valuesPath && valuesMeta && (
             <StoreValues
-              key={selectedKey}
+              key={valuesPath}
               store={store}
               url={url}
               init={init}
-              path={selectedKey}
-              meta={selectedNodeMeta}
-              attrs={selectedAttrs}
-              childNames={selectedChildren}
+              path={valuesPath}
+              meta={valuesMeta}
+              attrs={valuesAttrs}
+              childNames={valuesChildren}
               nodeMetaMap={nodeMetaMap}
               shardIndexes={shardIndexes}
             />
