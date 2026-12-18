@@ -1,5 +1,22 @@
 # @cbioportal-cell-explorer/highperformer
 
+## 0.21.0
+
+### Minor Changes
+
+- [#377](https://github.com/cBioPortal/cbioportal-cell-explorer/pull/377) [`51c48bb`](https://github.com/cBioPortal/cbioportal-cell-explorer/commit/51c48bb6788643a8494114ee90941ce09e9a7476) Thanks [@hweej](https://github.com/hweej)! - Admin: readiness is one chip with Explore, Metadata and Chat sections (strata now count toward Chat), and the datasets list shows readiness dots with Explore, Metadata, Chat and Access filters.
+
+### Patch Changes
+
+- [#374](https://github.com/cBioPortal/cbioportal-cell-explorer/pull/374) [`c11e728`](https://github.com/cBioPortal/cbioportal-cell-explorer/commit/c11e728f5709e038d4c27185e2c14591ff59e214) Thanks [@hweej](https://github.com/hweej)! - Admin: the Fields page lists the fields above the homepage filters, Fields has a list icon in the sidebar, and "schema" is marked as a schema doc that is coming soon.
+
+- [#378](https://github.com/cBioPortal/cbioportal-cell-explorer/pull/378) [`eea235d`](https://github.com/cBioPortal/cbioportal-cell-explorer/commit/eea235d347a025fa11462520582d4c9337214daa) Thanks [@hweej](https://github.com/hweej)! - Admin Ontology mapping: a term search with no match offers the placeholders (e.g. unknown) with a hint, and the Confirm button says how many placeholders it will accept.
+
+- [#376](https://github.com/cBioPortal/cbioportal-cell-explorer/pull/376) [`5dba257`](https://github.com/cBioPortal/cbioportal-cell-explorer/commit/5dba257db51a83fa3a7827b60a03de17eec30668) Thanks [@hweej](https://github.com/hweej)! - Admin: Diagnostics → Storage shows a selected key's decoded values a page at a time (labels for categoricals, null for missing), and asks before a page that would read more than 20 MB. zarrstore can read a page of rows from an array or encoded column.
+
+- Updated dependencies [[`5dba257`](https://github.com/cBioPortal/cbioportal-cell-explorer/commit/5dba257db51a83fa3a7827b60a03de17eec30668)]:
+  - @cbioportal-cell-explorer/zarrstore@0.7.0
+
 ## 0.20.0
 
 ### Minor Changes
