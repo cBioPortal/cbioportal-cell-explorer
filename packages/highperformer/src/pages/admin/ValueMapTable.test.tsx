@@ -66,7 +66,7 @@ const cancerType = fieldMap('cancer_type', [
 ], { ontologies: ['OncoTree'], placeholders: ['unknown', 'na'] })
 
 function renderTable(map: FieldMap, onChanged = vi.fn(async () => {})) {
-  render(<ValueMapTable slug="crc" map={map} onChanged={onChanged} />)
+  render(<ValueMapTable slug="crc" map={map} label="Cancer type" onChanged={onChanged} />)
   return onChanged
 }
 
@@ -144,6 +144,14 @@ describe('ValueMapTable', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Suggest' }))
     await waitFor(() => expect(onChanged).toHaveBeenCalled())
     expect(api.runSuggestions).toHaveBeenCalledWith('crc', 'cancer_type', undefined)
+  })
+
+  it('suggests for every field from the Suggest menu, then reloads', async () => {
+    const onChanged = renderTable(cancerType)
+    fireEvent.click(screen.getByRole('button', { name: 'More suggest options' }))
+    fireEvent.click(await screen.findByText('Suggest for all fields'))
+    await waitFor(() => expect(onChanged).toHaveBeenCalled())
+    expect(api.runSuggestions).toHaveBeenCalledWith('crc', null, undefined)
   })
 
   it('saves a picked target as confirmed, then reloads', async () => {

@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react'
-import { CheckOutlined, CloseOutlined, HistoryOutlined } from '@ant-design/icons'
-import { Button, Segmented, Space, Table, Tag, Tooltip, Typography, message, theme } from 'antd'
+import { CheckOutlined, CloseOutlined, DownOutlined, HistoryOutlined } from '@ant-design/icons'
+import { Button, Dropdown, Segmented, Space, Table, Tag, Tooltip, Typography, message, theme } from 'antd'
 import type { ColumnsType } from 'antd/es/table'
 import { formatCount } from '../../utils/formatCount'
 import { formatServerTime } from './adminFormat'
@@ -120,6 +120,8 @@ interface Props {
   /** A draft store's id: suggest and confirm read that draft's values. Absent for the live store. */
   store?: string
   map: FieldMap
+  /** The field's name as the page shows it, for the Suggest menu. */
+  label: string
   /** Reload the map after a change. */
   onChanged: () => Promise<void>
 }
@@ -128,7 +130,7 @@ interface Props {
  * One field's raw values and what each maps to. Picks save at once as
  * confirmed; suggestions are confirmed together from the header.
  */
-export default function ValueMapTable({ slug, store, map, onChanged }: Props) {
+export default function ValueMapTable({ slug, store, map, label, onChanged }: Props) {
   const { token } = theme.useToken()
   const [busy, setBusy] = useState(false)
   const [historyOpen, setHistoryOpen] = useState<string[]>([])
@@ -266,9 +268,25 @@ export default function ValueMapTable({ slug, store, map, onChanged }: Props) {
           <Segmented<Filter> size="small" value={filter} onChange={setFilter} options={options} />
         </Space>
         <Space size={8}>
-          <Button size="small" disabled={busy} onClick={() => void run(() => runSuggestions(slug, map.field, store))}>
-            Suggest
-          </Button>
+          {/* Harvests suggest on their own; the menu re-runs them for this field or every field */}
+          <Space.Compact size="small">
+            <Button size="small" disabled={busy} onClick={() => void run(() => runSuggestions(slug, map.field, store))}>
+              Suggest
+            </Button>
+            <Dropdown
+              disabled={busy}
+              trigger={['click']}
+              menu={{
+                items: [
+                  { key: 'field', label: `Suggest for ${label}` },
+                  { key: 'all', label: 'Suggest for all fields' },
+                ],
+                onClick: ({ key }) => void run(() => runSuggestions(slug, key === 'all' ? null : map.field, store)),
+              }}
+            >
+              <Button size="small" aria-label="More suggest options" icon={<DownOutlined />} />
+            </Dropdown>
+          </Space.Compact>
           <Button
             size="small"
             type="primary"

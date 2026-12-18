@@ -132,6 +132,12 @@ describe('pickField', () => {
   })
 })
 
+/** Suggest for every field, from the Suggest button's menu. */
+async function suggestAllFields() {
+  fireEvent.click(screen.getByRole('button', { name: 'More suggest options' }))
+  fireEvent.click(await screen.findByText('Suggest for all fields'))
+}
+
 describe('OntologyTab', () => {
   it('lists bound fields with counts and unbound schema fields', async () => {
     vm.getValueMap.mockResolvedValue(crcMap)
@@ -181,7 +187,7 @@ describe('OntologyTab', () => {
     vm.getValueMap.mockResolvedValueOnce(crcMap).mockResolvedValue({ recorded: true, fields: [tissue, disease] })
     renderTab('?field=cancer_type')
     expect(await heading()).toBe('Cancer type')
-    fireEvent.click(screen.getByRole('button', { name: 'Suggest all' }))
+    await suggestAllFields()
     await waitFor(() => expect(vm.getValueMap).toHaveBeenCalledTimes(2))
     await waitFor(async () => expect(await heading()).toBe('Disease'))
   })
@@ -191,7 +197,7 @@ describe('OntologyTab', () => {
     const { onMapChanged } = renderTab()
     expect(await heading()).toBe('Disease')
     expect(onMapChanged).not.toHaveBeenCalled()
-    fireEvent.click(screen.getByRole('button', { name: 'Suggest all' }))
+    await suggestAllFields()
     await waitFor(() => expect(onMapChanged).toHaveBeenCalled())
   })
 
@@ -231,7 +237,6 @@ describe('OntologyTab', () => {
     expect(item('disease').textContent).toContain('values not recorded')
     fireEvent.click(item('disease'))
     expect(await heading()).toBe('Organism')
-    expect(screen.queryByRole('button', { name: 'Suggest all' })).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: /Refresh metadata/ }))
     await waitFor(() => expect(replaceDataset).toHaveBeenCalled())
   })
@@ -249,7 +254,7 @@ describe('OntologyTab', () => {
     renderTab()
     expect(await heading()).toBe('Disease')
     await waitFor(() => expect(vm.listMapHistory).toHaveBeenCalledWith('alpha'))
-    fireEvent.click(screen.getByRole('button', { name: 'Suggest all' }))
+    await suggestAllFields()
     await waitFor(() => expect(vm.getValueMap).toHaveBeenCalledTimes(2))
     expect(vm.runSuggestions).toHaveBeenCalledWith('alpha', null, undefined)
     await waitFor(() => expect(vm.listMapHistory).toHaveBeenCalledTimes(2))
@@ -270,7 +275,7 @@ describe('OntologyTab', () => {
     renderTab('', undefined, undefined, [], undefined, 'draft')
     expect(await heading()).toBe('Disease')
     expect(vm.getValueMap).toHaveBeenCalledWith('alpha', 'draft')
-    fireEvent.click(screen.getByRole('button', { name: 'Suggest all' }))
+    await suggestAllFields()
     await waitFor(() => expect(vm.runSuggestions).toHaveBeenCalledWith('alpha', null, 'draft'))
     await waitFor(() => expect(vm.getValueMap).toHaveBeenCalledTimes(2))
     fireEvent.click(screen.getByRole('button', { name: 'Suggest' }))
@@ -280,13 +285,21 @@ describe('OntologyTab', () => {
     await waitFor(() => expect(vm.confirmSuggestions).toHaveBeenCalledWith('alpha', 'disease', null, 'draft'))
   })
 
-  it('puts Suggest all under the field list, with no instruction bar above', async () => {
+  it('keeps the field list to fields, with no instruction bar above', async () => {
     vm.getValueMap.mockResolvedValue(crcMap)
     renderTab()
     expect(await heading()).toBe('Disease')
     const list = screen.getByText('Fields with values').closest('.ant-card') as HTMLElement
-    expect(within(list).getByRole('button', { name: 'Suggest all' })).toBeTruthy()
+    expect(within(list).queryByRole('button', { name: /Suggest/ })).toBeNull()
     expect(screen.queryByText(/Map each field's values to ontology terms/)).toBeNull()
+  })
+
+  it("names the shown field in the Suggest menu", async () => {
+    vm.getValueMap.mockResolvedValue(crcMap)
+    renderTab()
+    expect(await heading()).toBe('Disease')
+    fireEvent.click(screen.getByRole('button', { name: 'More suggest options' }))
+    expect(await screen.findByText('Suggest for Disease')).toBeTruthy()
   })
 
   it('tags the values with their version only when there is more than one', async () => {
