@@ -96,7 +96,7 @@ export function toStringArray(
  * View a mask's bytes without copying. zarrita returns a BoolArray for bool data (no numeric
  * indexing, one byte per element, exposing buffer/byteOffset/length); plain typed arrays also work.
  */
-function maskBytes(data: zarr.TypedArray<zarr.DataType> | string[]): Uint8Array {
+export function maskBytes(data: zarr.TypedArray<zarr.DataType> | string[]): Uint8Array {
   const d = data as unknown as { buffer: ArrayBuffer; byteOffset: number; length: number };
   return new Uint8Array(d.buffer, d.byteOffset, d.length);
 }

@@ -13,6 +13,13 @@ vi.mock('../../components/ChunkShapeViz', () => ({
   default: (p: { maxWidth?: number }) => <div data-testid="chunk-viz" data-max-width={p.maxWidth} />,
 }))
 
+// Values has its own tests; here only what Storage hands it matters.
+vi.mock('./tabs/StoreValues', () => ({
+  default: (p: { path: string; attrs: Record<string, unknown>; childNames: string[]; url: string }) => (
+    <div data-testid="store-values">{`Values for ${p.path} · ${String(p.attrs['encoding-type'] ?? '')} · ${p.childNames.join(',')} · ${p.url}`}</div>
+  ),
+}))
+
 beforeAll(() => {
   window.matchMedia = ((query: string) => ({
     matches: true, media: query, onchange: null,
@@ -67,6 +74,17 @@ describe('StorageTab', () => {
     expect(ZarrStore.open).toHaveBeenCalledWith(access.url, access.overrides)
   })
 
+  it('hands the selected key to Values, with its attributes and children', async () => {
+    await renderTab()
+    expect(screen.queryByTestId('store-values')).toBeNull()
+    fireEvent.click(screen.getByText('Raw tree'))
+    const tree = screen.getByRole('tree')
+    fireEvent.click(within(tree).getByText('uns'))
+    expect(screen.getByTestId('store-values').textContent).toBe(`Values for uns · dict · cell_type_colors · ${access.url}`)
+    fireEvent.click(within(tree).getByText('X'))
+    expect(screen.getByTestId('store-values').textContent).toBe(`Values for X ·  ·  · ${access.url}`)
+  })
+
   it('sums the store up in one line, with the URL to copy', async () => {
     await renderTab()
     expect(screen.getByText('Zarr v3 · consolidated · anndata 0.1.0')).toBeTruthy()
@@ -106,6 +124,22 @@ describe('StorageTab', () => {
     expect(screen.getByText('1 column · 927,205 rows')).toBeTruthy()
     // Every obs column has the index's length, so there's no Shape column.
     expect(within(obs).queryByRole('columnheader', { name: /Shape/ })).toBeNull()
+  })
+
+  it('decodes the whole column in Values when a part of it is selected', async () => {
+    await renderTab()
+    fireEvent.click(screen.getByRole('button', { name: 'obs section' }))
+    fireEvent.click(within(screen.getByRole('table', { name: 'obs arrays' })).getByText('cell_type'))
+    expect(screen.getByText('obs/cell_type/codes')).toBeTruthy()
+    expect(screen.getByTestId('store-values').textContent).toBe(`Values for obs/cell_type · categorical · codes,categories · ${access.url}`)
+  })
+
+  it('decodes a categorical\'s categories as they are stored', async () => {
+    await renderTab()
+    fireEvent.click(screen.getByRole('button', { name: 'obs section' }))
+    fireEvent.click(within(screen.getByRole('table', { name: 'obs arrays' })).getByText('cell_type'))
+    fireEvent.click(screen.getByRole('button', { name: 'categories' }))
+    expect(screen.getByTestId('store-values').textContent).toBe(`Values for obs/cell_type/categories · string-array ·  · ${access.url}`)
   })
 
   it('opens a categorical at its codes, with a link to its categories', async () => {
