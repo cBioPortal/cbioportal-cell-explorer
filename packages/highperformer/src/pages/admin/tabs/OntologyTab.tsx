@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import VersionTag from '../VersionTag'
 import { Link, useSearchParams } from 'react-router-dom'
-import { Button, Card, Space, Typography, message, Tooltip } from 'antd'
+import { Card, Space, Typography, Tooltip } from 'antd'
 import MapHistoryCard from '../MapHistoryCard'
 import StoreRefreshButton from '../StoreRefreshButton'
 import { useAdminContext } from '../useAdminData'
 import ValueMapTable from '../ValueMapTable'
-import { getValueMap, runSuggestions } from '../valueMapApi'
+import { getValueMap } from '../valueMapApi'
 import { getReference } from '../ontologyApi'
 import type { AdminDataset, FieldMap, ValueMap } from '../types'
 
@@ -106,7 +106,6 @@ export default function OntologyTab({ dataset, store, tagVersion, onChanged, onO
   const sourceNames = useSourceNames()
   const [valueMap, setValueMap] = useState<ValueMap | null>(null)
   const [mapError, setMapError] = useState<string | null>(null)
-  const [suggesting, setSuggesting] = useState(false)
   // Bumps after a value save, so the history card reloads.
   const [historyTick, setHistoryTick] = useState(0)
 
@@ -138,17 +137,6 @@ export default function OntologyTab({ dataset, store, tagVersion, onChanged, onO
     return (key: string) => byKey.get(key) ?? key
   }, [fields])
 
-  const suggestAll = async () => {
-    setSuggesting(true)
-    try {
-      await runSuggestions(dataset.slug, null, store)
-      await mapChanged()
-    } catch (e) {
-      message.error(e instanceof Error ? e.message : String(e))
-    } finally {
-      setSuggesting(false)
-    }
-  }
   const select = (key: string) =>
     setParams(
       (prev) => {
@@ -232,15 +220,6 @@ export default function OntologyTab({ dataset, store, tagVersion, onChanged, onO
               <Text type="secondary" style={{ fontSize: 12 }}>—</Text>
             </div>
           ))}
-          {valueMap.recorded && listed.length > 0 && (
-            <div style={{ padding: '8px 10px 6px', borderTop: '1px solid #f0f0f0', marginTop: 4 }}>
-              <Tooltip title="Suggests terms for every field with values. Suggestions are not used until they are confirmed.">
-                <Button size="small" block loading={suggesting} onClick={() => void suggestAll()}>
-                  Suggest all
-                </Button>
-              </Tooltip>
-            </div>
-          )}
         </Card>
 
         <div style={{ flex: 1, minWidth: 0 }}>
@@ -253,7 +232,7 @@ export default function OntologyTab({ dataset, store, tagVersion, onChanged, onO
                   <VersionTag version={tagVersion} prefix="Values from version" />
                 </div>
                 {/* Keyed by field so the status filter starts at All for each field. */}
-                <ValueMapTable key={shown.field} slug={dataset.slug} store={store} map={shown} onChanged={mapChanged} />
+                <ValueMapTable key={shown.field} slug={dataset.slug} store={store} map={shown} label={labelOf(shown.field)} onChanged={mapChanged} />
               </Card>
               <MapHistoryCard
                 slug={dataset.slug}
