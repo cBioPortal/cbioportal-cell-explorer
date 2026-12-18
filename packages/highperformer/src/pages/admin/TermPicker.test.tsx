@@ -68,6 +68,15 @@ describe('TermPicker', () => {
     expect(searchTerms).not.toHaveBeenCalled()
   })
 
+  it('offers every placeholder, with a hint, when no term matches', async () => {
+    searchTerms.mockResolvedValue([])
+    renderPicker(vi.fn(), { placeholders: ['unknown', 'na'] })
+    fireEvent.mouseDown(box())
+    fireEvent.change(box(), { target: { value: 'doublet' } })
+    await waitFor(() => expect(options().map((o) => o.textContent)).toEqual(['unknown', 'na']))
+    expect(screen.getByText("No matching terms. Use a placeholder instead: its cells won't match any term search.")).toBeTruthy()
+  })
+
   it('searches once typing pauses, listing placeholders first then hits with the matched synonym', async () => {
     searchTerms.mockResolvedValue(hits)
     renderPicker(vi.fn(), { placeholders: ['unknown', 'na'] })

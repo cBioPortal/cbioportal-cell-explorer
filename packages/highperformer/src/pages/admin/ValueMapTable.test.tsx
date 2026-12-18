@@ -110,6 +110,23 @@ describe('ValueMapTable', () => {
     expect(api.confirmSuggestions).toHaveBeenCalledWith('crc', 'disease', null, undefined)
   })
 
+  it('names the placeholders it would confirm', () => {
+    renderTable(fieldMap('cell_type', [
+      row('T cell', 250_000, entry('CL:0000084', 'T cell', { source: 'file_ids' })),
+      row('B cell', 19_000, entry('CL:0000236', 'B cell', { source: 'file_ids' })),
+      row('unknown', 4, entry('unknown', null, { source: 'placeholder', release: null })),
+    ], { ontologies: ['CL'] }))
+    expect(screen.getByRole('button', { name: 'Confirm 2 terms + 1 placeholder' })).toBeTruthy()
+  })
+
+  it('says when every suggestion is a placeholder', () => {
+    renderTable(fieldMap('cell_type', [
+      row('unknown', 4, entry('unknown', null, { source: 'placeholder', release: null })),
+      row('unassigned', 9, entry('unknown', null, { source: 'placeholder', release: null })),
+    ], { ontologies: ['CL'] }))
+    expect(screen.getByRole('button', { name: 'Confirm 2 placeholders' })).toBeTruthy()
+  })
+
   it('disables Confirm with no suggestions', () => {
     renderTable(fieldMap('disease', [row('healthy', 5)]))
     expect((screen.getByRole('button', { name: 'Confirm 0 suggestions' }) as HTMLButtonElement).disabled).toBe(true)
