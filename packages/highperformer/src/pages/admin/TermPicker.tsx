@@ -114,10 +114,15 @@ export default function TermPicker({ field, name, ontologies, placeholders, entr
   }
 
   const q = text.trim().toLowerCase()
-  const shownPlaceholders = placeholders.filter((p) => !q || p.includes(q))
+  // A search that found nothing offers every placeholder, saying what one means
+  const noMatch = !error && !searching && q.length >= MIN_QUERY && hits.length === 0
+  const shownPlaceholders = noMatch ? placeholders : placeholders.filter((p) => !q || p.includes(q))
+  const placeholderGroup = noMatch
+    ? <Text type="secondary" style={{ whiteSpace: 'normal' }}>{"No matching terms. Use a placeholder instead: its cells won't match any term search."}</Text>
+    : 'Placeholders'
   const options = [
     ...(shownPlaceholders.length
-      ? [{ label: 'Placeholders', options: shownPlaceholders.map((p) => ({ value: p, label: <Text italic>{p}</Text> })) }]
+      ? [{ label: placeholderGroup, options: shownPlaceholders.map((p) => ({ value: p, label: <Text italic>{p}</Text> })) }]
       : []),
     ...(hits.length ? [{ label: 'Terms', options: hits.map((h) => ({ value: h.term_id, label: <HitLabel hit={h} /> })) }] : []),
   ]
