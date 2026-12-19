@@ -31,8 +31,8 @@ beforeEach(() => {
   getCoverage.mockResolvedValue([
     { slug: 'alpha', level: 'described', missing: [] },
     { slug: 'delta', level: 'harmonised', missing: [] },
-    { slug: 'gamma', level: 'explorable', missing: [] },
-    { slug: 'epsilon', level: 'explorable', missing: [] },
+    { slug: 'gamma', level: 'explorable', missing: [], fields: [] },
+    { slug: 'epsilon', level: 'explorable', missing: [], fields: [] },
   ])
 })
 

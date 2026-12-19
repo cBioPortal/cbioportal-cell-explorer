@@ -37,6 +37,29 @@ describe('useCoverage', () => {
     expect(byslug.get('b')).toEqual({ schema_version: '', level: 'harmonised', missing: {} })
   })
 
+  it('while core fields are being linked, also files unconfirmed linked core fields under harmonised', async () => {
+    const described = [{ text: 'Assay: no column assigned', tab: 'fields', field: 'assay' }]
+    const fc = (field: string, label: string, o: object) => ({ field, label, bound: true, total: 3, mapped: 3, suggested: 0, unmapped: 0, flagged: 0, orphaned: 0, ...o })
+    const fields = [
+      fc('cell_type', 'Cell type', {}),
+      fc('tissue', 'Tissue', { mapped: 1, suggested: 1, unmapped: 1 }),
+      fc('disease', 'Disease', { total: null, mapped: 0 }),
+      fc('assay', 'Assay', { bound: false, total: null, mapped: 0 }),
+      fc('organism', 'Organism', {}),
+      fc('sex', 'Sex', { mapped: 0, unmapped: 3 }),
+    ]
+    getMock.mockResolvedValueOnce({ data: { datasets: [{ slug: 'a', level: 'explorable', missing: described, fields }] }, response: { ok: true } })
+    const { result } = renderHook(() => useCoverage())
+    await waitFor(() => expect(result.current).toBeInstanceOf(Map))
+    expect((result.current as Map<string, Conformance>).get('a')?.missing).toEqual({
+      described,
+      harmonised: [
+        { text: 'Tissue: 2 values not confirmed', tab: 'ontology', field: 'tissue' },
+        { text: 'Disease: refresh metadata to record values', tab: 'ontology', field: 'disease' },
+      ],
+    })
+  })
+
   it('reports a failed request', async () => {
     getMock.mockResolvedValueOnce({ error: { detail: 'Forbidden' }, response: { ok: false, status: 403 } })
     const { result } = renderHook(() => useCoverage())
