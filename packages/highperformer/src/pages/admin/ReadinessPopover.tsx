@@ -58,7 +58,7 @@ function Section({ view, onOpen }: { view: SectionView; onOpen: (tab: string, se
       <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
         <span style={{ display: 'inline-block', width: 9, height: 9, borderRadius: '50%', background: DOT_HEX[view.color], flexShrink: 0 }} />
         <Text strong>{SECTION_LABEL[view.key]}</Text>
-        <Text type="secondary">— {view.label}</Text>
+        <Text type="secondary">· {view.label}</Text>
       </div>
       <div style={{ marginLeft: 17, marginTop: 2, display: 'flex', flexDirection: 'column', gap: 2 }}>
         {view.rows.map((row) => (
