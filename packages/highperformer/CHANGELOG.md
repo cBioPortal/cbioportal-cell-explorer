@@ -1,5 +1,13 @@
 # @cbioportal-cell-explorer/highperformer
 
+## 0.21.1
+
+### Patch Changes
+
+- [#381](https://github.com/cBioPortal/cbioportal-cell-explorer/pull/381) [`fc24776`](https://github.com/cBioPortal/cbioportal-cell-explorer/commit/fc24776ecbf47fd2b30f6da5c79ded38f81e035a) Thanks [@hweej](https://github.com/hweej)! - Readiness: Ontology mapped shows progress over the linked core fields (green once they are all confirmed), and Metadata is "In progress" (gold) once either step has started.
+
+- [#379](https://github.com/cBioPortal/cbioportal-cell-explorer/pull/379) [`bc7f5b3`](https://github.com/cBioPortal/cbioportal-cell-explorer/commit/bc7f5b38cacc454d20c6525ab831574c34e1fae9) Thanks [@hweej](https://github.com/hweej)! - Admin Ontology mapping: "Suggest all" moves from under the field list into a menu on the Suggest button ("Suggest for <field>" / "Suggest for all fields").
+
 ## 0.21.0
 
 ### Minor Changes
