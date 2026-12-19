@@ -105,33 +105,52 @@ describe('readiness', () => {
       const of = (c: Conformance) => section(dataset(), 'metadata', store(), FIELDS, c)
       expect([of(conf('harmonised')).label, of(conf('harmonised')).color]).toEqual(['Ontology mapped', 'green'])
       expect([of(conf('described')).label, of(conf('described')).color]).toEqual(['Core fields linked', 'gold'])
-      expect([of(conf('explorable')).label, of(conf('explorable')).color]).toEqual(['Not linked', 'grey'])
+      const none = ['cell_type', 'tissue', 'disease', 'assay', 'organism'].map((f) => ({ text: `${f}: no column assigned`, tab: 'fields' as const, field: f }))
+      const genes = { text: 'Gene symbols unknown', tab: 'overview' as const, field: null }
+      expect([of(conf('explorable', { described: [...none, genes] })).label, of(conf('explorable', { described: [...none, genes] })).color]).toEqual(['Not linked', 'grey'])
+    })
+
+    it('in progress (gold) once either step has started', () => {
+      const of = (c: Conformance) => section(dataset(), 'metadata', store(), FIELDS, c)
+      const tissue = { text: 'Tissue: no column assigned', tab: 'fields' as const, field: 'tissue' }
+      expect([of(conf('explorable', { described: [tissue] })).label, of(conf('explorable', { described: [tissue] })).color]).toEqual(['In progress', 'gold'])
+      expect(readiness(dataset(), store(), FIELDS, conf('explorable', { described: [tissue] })).statuses.metadata).toBe('in-progress')
     })
 
     it('no ladder until conformance loads', () => {
       expect(ladderOf(undefined)).toBeUndefined()
     })
 
-    it('the ladder has the two metadata steps and lists what the next one needs', () => {
+    it('the ladder has the two metadata steps and lists what each unreached one needs', () => {
       const b = { text: 'Tissue: no column assigned', tab: 'fields' as const, field: 'tissue' }
       const c = { text: 'Disease: 3 values not confirmed', tab: 'ontology' as const, field: 'disease' }
       const ladder = ladderOf(conf('explorable', { described: [b], harmonised: [c] }))
       expect(ladder?.map((s) => [s.level, s.label, s.reached, s.missing])).toEqual([
         ['described', 'Core fields linked', false, [b]],
-        ['harmonised', 'Ontology mapped', false, []],
+        ['harmonised', 'Ontology mapped', false, [c]],
       ])
       expect(ladder?.[0].meaning).toBe('Cell type, tissue, disease, assay and organism are linked, and gene symbols are known.')
       expect(ladderOf(conf('harmonised'))?.every((s) => s.reached && s.missing.length === 0)).toBe(true)
     })
 
-    it('Ontology mapped counts the core fields fully mapped', () => {
+    it('Ontology mapped counts the linked core fields whose values are all confirmed', () => {
       const m = (field: string, text: string) => ({ text, tab: 'ontology' as const, field })
+      const unlinked = (field: string) => ({ text: `${field}: no column assigned`, tab: 'fields' as const, field })
+      const genes = { text: 'Gene symbols unknown', tab: 'overview' as const, field: null }
       const step = (c: Conformance) => ladderOf(c)?.find((s) => s.level === 'harmonised')
       const two = [m('disease', 'Disease: 3 values not confirmed'), m('disease', 'Disease: 1 value uses deprecated terms'), m('tissue', 'Tissue: 2 values not confirmed')]
       expect(step(conf('described', { harmonised: two }))?.progress).toEqual({ done: 3, total: 5 })
       const all = ['cell_type', 'tissue', 'disease', 'assay', 'organism'].map((f) => m(f, `${f}: 1 value not confirmed`))
       expect(step(conf('described', { harmonised: all }))?.progress).toBeUndefined()
-      expect(step(conf('explorable', { harmonised: two }))?.progress).toBeUndefined()
+      // While core fields are still being linked: out of the linked ones only.
+      expect(step(conf('explorable', { described: [unlinked('assay')], harmonised: two }))?.progress).toEqual({ done: 2, total: 4 })
+      // Every linked field confirmed: green while core fields are still being linked.
+      expect(step(conf('explorable', { described: [unlinked('assay')] }))).toMatchObject({ reached: true, missing: [] })
+      expect(step(conf('explorable', { described: [unlinked('assay')] }))?.progress).toBeUndefined()
+      expect(step(conf('explorable', { described: [genes] }))?.reached).toBe(true)
+      const none = ['cell_type', 'tissue', 'disease', 'assay', 'organism'].map(unlinked)
+      expect(step(conf('explorable', { described: none }))?.progress).toBeUndefined()
+      expect(step(conf('harmonised'))?.progress).toBeUndefined()
     })
 
     it('Core fields linked shows how far along it is: five core fields and gene symbols', () => {

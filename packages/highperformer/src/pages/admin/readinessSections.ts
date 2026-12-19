@@ -7,7 +7,7 @@ import type { AdminDataset } from './types'
 export type Level = Conformance['level']
 export type SectionKey = 'explore' | 'metadata' | 'chat'
 export type ExploreStatus = 'ready' | 'filters-unset' | 'harvest-failed' | 'not-harvested' | 'cant-open'
-export type MetadataStatus = 'mapped' | 'linked' | 'not-linked' | 'unknown' | 'blocked'
+export type MetadataStatus = 'mapped' | 'linked' | 'in-progress' | 'not-linked' | 'unknown' | 'blocked'
 export type ChatStatus = 'fast' | 'slow' | 'strata-unknown' | 'off' | 'blocked'
 
 /** Where a dataset stands in each readiness section. */
@@ -49,6 +49,7 @@ export const STATUS_INFO: {
   metadata: {
     mapped: { label: 'Ontology mapped', color: 'green' },
     linked: { label: 'Core fields linked', color: 'gold', fix: { tab: 'ontology' } },
+    'in-progress': { label: 'In progress', color: 'gold', fix: { tab: 'fields' } },
     'not-linked': { label: 'Not linked', color: 'grey', fix: { tab: 'fields' } },
     unknown: { label: 'Not loaded yet', color: 'grey' },
     blocked: BLOCKED,
@@ -68,10 +69,11 @@ export function statusInfo<K extends SectionKey>(key: K, status: SectionStatuses
 
 /**
  * The three sections of one dataset. `level` is its conformance level (undefined while unknown);
- * `unsetFilters` counts the turned-on filters nothing feeds yet. Metadata and Chat wait on Explore
+ * `unsetFilters` counts the turned-on filters nothing feeds yet; `metadataStarted` says whether either
+ * metadata step has made progress. Metadata and Chat wait on Explore
  * while the dataset has never been harvested or can't open.
  */
-export function sectionStatuses(d: AdminDataset, level: Level | undefined, unsetFilters: number): SectionStatuses {
+export function sectionStatuses(d: AdminDataset, level: Level | undefined, unsetFilters: number, metadataStarted = false): SectionStatuses {
   let explore: ExploreStatus
   if (!isHarvested(d)) explore = 'not-harvested'
   else if (level === 'not_explorable') explore = 'cant-open'
@@ -82,7 +84,7 @@ export function sectionStatuses(d: AdminDataset, level: Level | undefined, unset
   if (explore === 'not-harvested' || explore === 'cant-open') return { explore, metadata: 'blocked', chat: 'blocked' }
 
   const metadata: MetadataStatus =
-    level === 'harmonised' ? 'mapped' : level === 'described' ? 'linked' : level === 'explorable' ? 'not-linked' : 'unknown'
+    level === 'harmonised' ? 'mapped' : level === 'described' ? 'linked' : level === 'explorable' ? (metadataStarted ? 'in-progress' : 'not-linked') : 'unknown'
 
   let chat: ChatStatus
   if (!d.chat_enabled) chat = 'off'

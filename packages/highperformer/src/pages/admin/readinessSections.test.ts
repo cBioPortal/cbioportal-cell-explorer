@@ -41,6 +41,7 @@ describe('sectionStatuses', () => {
     const s = sectionStatuses(dataset(), 'explorable', 2)
     expect(s.explore).toBe('filters-unset')
     expect(s.metadata).toBe('not-linked')
+    expect(sectionStatuses(dataset(), 'explorable', 0, true).metadata).toBe('in-progress')
   })
 
   it('level not known yet', () => {

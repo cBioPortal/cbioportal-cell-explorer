@@ -34,6 +34,25 @@ export function useConformance(slug: string | undefined, storeId: string | undef
   return state && state.key === key ? state.value : undefined
 }
 
+type CoverageRow = Awaited<ReturnType<typeof getCoverage>>[number]
+
+const CORE_FIELDS = new Set(['cell_type', 'tissue', 'disease', 'assay', 'organism'])
+const values = (n: number) => (n === 1 ? '1 value' : `${n} values`)
+
+/**
+ * The linked core fields with values left to confirm, worded as the server words them, from the
+ * row's field counts. Deprecated terms aren't counted here, so those fields count as done.
+ */
+function unconfirmedCore(r: CoverageRow): Conformance['missing']['harmonised'] {
+  return r.fields
+    .filter((f) => f.bound && CORE_FIELDS.has(f.field))
+    .flatMap((f) => {
+      if (f.total == null) return [{ text: `${f.label}: refresh metadata to record values`, tab: 'ontology' as const, field: f.field }]
+      const left = f.suggested + f.unmapped
+      return left > 0 ? [{ text: `${f.label}: ${values(left)} not confirmed`, tab: 'ontology' as const, field: f.field }] : []
+    })
+}
+
 const NEXT: Partial<Record<Conformance['level'], string>> = { not_explorable: 'explorable', explorable: 'described', described: 'harmonised' }
 
 /** Every dataset's conformance by slug; undefined while loading, 'error' when the request failed. */
@@ -41,7 +60,8 @@ export type CoverageConformance = Map<string, Conformance> | 'error' | undefined
 
 /**
  * Each dataset's level for the datasets list, from the ontology coverage report, fetched once. Coverage
- * lists only what blocks the next level up, so that is all `missing` holds.
+ * lists only what blocks the next level up, so that is what `missing` holds; while core fields are still
+ * being linked, the unconfirmed linked core fields are added from the field counts.
  */
 export function useCoverage(): CoverageConformance {
   const [coverage, setCoverage] = useState<CoverageConformance>(undefined)
@@ -54,7 +74,9 @@ export function useCoverage(): CoverageConformance {
         for (const r of rows) {
           const level = r.level as Conformance['level']
           const next = NEXT[level]
-          byslug.set(r.slug, { schema_version: '', level, missing: next ? { [next]: r.missing } : {} })
+          const missing: Conformance['missing'] = next ? { [next]: r.missing } : {}
+          if (level === 'explorable') missing.harmonised = unconfirmedCore(r)
+          byslug.set(r.slug, { schema_version: '', level, missing })
         }
         setCoverage(byslug)
       },

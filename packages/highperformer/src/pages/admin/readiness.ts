@@ -24,15 +24,9 @@ export interface LadderStep {
   progress?: { done: number; total: number }
 }
 
-/**
- * Requirements per level that can be counted, as the server's conformance lists them: Core fields linked
- * needs the five core fields and gene symbols (one missing item each); Ontology mapped needs each core field
- * fully mapped (a field may have several missing items).
- */
-const REQUIREMENTS: Partial<Record<LadderStep['level'], { total: number; left: (missing: MissingItem[]) => number }>> = {
-  described: { total: 6, left: (missing) => missing.length },
-  harmonised: { total: 5, left: (missing) => new Set(missing.map((m) => m.field ?? m.text)).size },
-}
+const CORE_FIELDS = 5
+/** Core fields linked needs the five core fields and gene symbols, one missing item each. */
+const DESCRIBED_TOTAL = CORE_FIELDS + 1
 
 /** One line in a section: what is done or left, and the dataset tab where it is changed. */
 export interface SectionRow {
@@ -71,7 +65,8 @@ export function readiness(dataset: AdminDataset, store: AdminStore, fields: Admi
   const filters = enabledFilters(fields)
   const unset = harvested ? unsetFilters(dataset, store, fields).length : 0
   const level = conformance?.level ?? (harvested && store.explorable_problems.length > 0 ? 'not_explorable' : undefined)
-  const statuses = sectionStatuses(dataset, level, unset)
+  const ladder = conformance && metadataLadder(conformance)
+  const statuses = sectionStatuses(dataset, level, unset, ladder?.some((s) => s.progress) ?? false)
   const blocked = statuses.metadata === 'blocked'
   const filterCounts = { set: filters.length - unset, total: filters.length }
 
@@ -112,7 +107,7 @@ export function readiness(dataset: AdminDataset, store: AdminStore, fields: Admi
     statuses,
     sections: [
       view('explore', [harvestRow, opensRow, filtersRow]),
-      view('metadata', [], conformance && !blocked ? { ladder: metadataLadder(conformance) } : {}),
+      view('metadata', [], ladder && !blocked ? { ladder } : {}),
       view('chat', [chatRow, strataRow(dataset, harvested)], statuses.chat === 'slow' ? { note: 'Chat works, but big questions scan all cells.' } : {}),
     ],
     access: { text: dataset.is_public ? 'Public' : `Private · ${rolesText(dataset)}`, tab: 'overview' },
@@ -131,18 +126,42 @@ function strataRow(dataset: AdminDataset, harvested: boolean): SectionRow {
   return { status: 'ok', text: plural(coarse.length, 'shortcut table'), tab }
 }
 
-/** The two metadata steps, reached or not, with what the first unreached one still needs. */
+/**
+ * The two metadata steps, reached or not, each unreached one with what it still needs and how far along
+ * it is. Ontology mapped counts as reached once every linked core field is confirmed, even while core
+ * fields are still being linked; linking another field takes it back to in progress.
+ */
 function metadataLadder(c: Conformance): LadderStep[] {
   const at = rank(c.level)
-  const next = METADATA_STEPS.find((step) => rank(step) > at)
-  return METADATA_STEPS.map((level) => ({
-    level,
-    label: levelLabel(level),
-    meaning: levelMeaning(level),
-    reached: rank(level) <= at,
-    missing: level === next ? (c.missing[level] ?? []) : [],
-    ...(level === next ? progressOf(level, c.missing[level] ?? []) : {}),
-  }))
+  return METADATA_STEPS.map((level) => {
+    const progress = rank(level) <= at ? undefined : progressOf(level, c)
+    const reached = rank(level) <= at || (progress != null && progress.done === progress.total)
+    return {
+      level,
+      label: levelLabel(level),
+      meaning: levelMeaning(level),
+      reached,
+      missing: reached ? [] : (c.missing[level] ?? []),
+      ...(reached ? {} : { progress }),
+    }
+  })
+}
+
+const fieldsIn = (missing: MissingItem[] = []) => new Set(missing.flatMap((m) => (m.field ? [m.field] : []))).size
+
+/**
+ * How far along a step not yet reached is, when it has started. Core fields linked: the five core
+ * fields and gene symbols. Ontology mapped: the linked core fields whose values are all confirmed, out
+ * of the linked ones.
+ */
+function progressOf(level: LadderStep['level'], c: Conformance): LadderStep['progress'] {
+  if (level === 'described') {
+    const done = DESCRIBED_TOTAL - (c.missing.described?.length ?? 0)
+    return done > 0 && done < DESCRIBED_TOTAL ? { done, total: DESCRIBED_TOTAL } : undefined
+  }
+  const linked = rank(c.level) >= rank('described') ? CORE_FIELDS : CORE_FIELDS - fieldsIn(c.missing.described)
+  const done = linked - fieldsIn(c.missing.harmonised)
+  return done > 0 ? { done, total: linked } : undefined
 }
 
 /**
@@ -160,12 +179,4 @@ export function unsetFilters(dataset: AdminDataset, store: AdminStore, fields: A
     return store.is_active || columns.has(state.column.name)
   }
   return enabledFilters(fields).filter((f) => !isSet(f))
-}
-
-function progressOf(level: LadderStep['level'], missing: MissingItem[]): Pick<LadderStep, 'progress'> {
-  const req = REQUIREMENTS[level]
-  if (req == null) return {}
-  const total = req.total
-  const done = total - req.left(missing)
-  return done > 0 && done < total ? { progress: { done, total } } : {}
 }
